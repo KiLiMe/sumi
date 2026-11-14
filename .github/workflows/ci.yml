@@ -50,6 +50,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     needs: check
+    # The top-level permissions are read-only; creating a release needs write,
+    # and only this job asks for it.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
