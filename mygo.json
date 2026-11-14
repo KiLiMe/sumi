@@ -1,0 +1,9 @@
+{
+  "name": "wt-edit",
+  "identifier": "com.wtedit.desktop",
+  "version": "0.1.0",
+  "main": ".",
+  "out": "build",
+  "resources": [],
+  "i18n": { "dir": "locales", "source": "en" }
+}

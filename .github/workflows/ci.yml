@@ -1,0 +1,89 @@
+# One workflow: every push and pull request must pass the code's shape and the
+# tests; a vX.Y.Z tag additionally packages the Windows build and publishes it.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: gofmt, vet, test (race)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: gofmt
+        run: |
+          out="$(gofmt -l .)"
+          if [ -n "$out" ]; then
+            echo "::error::gofmt needed on:"
+            echo "$out"
+            exit 1
+          fi
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test -race -count=1 ./...
+
+  package:
+    name: package windows/amd64
+    runs-on: windows-latest
+    timeout-minutes: 30
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: version
+        id: version
+        shell: pwsh
+        run: |
+          $json = Get-Content mygo.json -Raw | ConvertFrom-Json
+          "version=$($json.version)" >> $env:GITHUB_OUTPUT
+          "tagged=$($env:GITHUB_REF_TYPE -eq 'tag')" >> $env:GITHUB_OUTPUT
+      - name: build
+        run: go tool mygo build -platform windows/amd64 -skip-installer -skip-dmg -o dist
+      - name: zip
+        shell: pwsh
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          New-Item -ItemType Directory -Force out | Out-Null
+          Compress-Archive -Path dist/windows-amd64/wt-edit.exe -DestinationPath "out/wt-edit_${v}_windows-amd64_portable.zip"
+          Get-FileHash "out/wt-edit_${v}_windows-amd64_portable.zip" -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  wt-edit_${v}_windows-amd64_portable.zip" } |
+            Set-Content out/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wt-edit_${{ steps.version.outputs.version }}_windows-amd64
+          path: out/*
+          if-no-files-found: error
+      - name: release
+        if: steps.version.outputs.tagged == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
