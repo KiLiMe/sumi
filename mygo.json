@@ -1,0 +1,10 @@
+{
+  "name": "sumi",
+  "identifier": "com.sumi.desktop",
+  "version": "0.1.0",
+  "main": ".",
+  "out": "build",
+  "resources": [],
+  "linux": { "comment": "A lightweight native text editor with tabs, syntax highlighting, and a file tree" },
+  "i18n": { "dir": "locales", "source": "en" }
+}

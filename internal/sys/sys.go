@@ -1,0 +1,245 @@
+// Package sys is where the editor touches the machine: where its settings
+// live, reading and writing them, and reading and writing the files the
+// window edits. Every other package is free of the OS.
+package sys
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"sumi/internal/codec"
+	"sumi/internal/fault"
+)
+
+// Name is the directory of the settings, under the user's configuration
+// directory.
+const Name = "sumi"
+
+// wholeLimit is the size past which a file the window reads whole is
+// refused: a session of tabs is a few hundred bytes, and a file of many
+// megabytes picked by mistake should not be read into memory as one.
+const wholeLimit = 4 << 20
+
+// errTooBig is what a file past wholeLimit is refused with.
+var errTooBig = errors.New("the file is too big to be read whole")
+
+// ConfigDir is the directory the settings live in: %APPDATA%\sumi on
+// Windows, ~/.config/sumi on Linux, ~/Library/Application Support on
+// macOS. It is made when it does not exist.
+func ConfigDir() (string, error) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("no configuration directory: %w", err)
+	}
+	dir := filepath.Join(base, Name)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", fmt.Errorf("no configuration directory: %w", err)
+	}
+	return dir, nil
+}
+
+// SettingsFile is the path of settings.json.
+func SettingsFile() (string, error) {
+	dir, err := ConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "settings.json"), nil
+}
+
+// Remove deletes a file the window made for itself. A file that is already
+// gone is not an error: removing it twice leaves what was wanted either way.
+func Remove(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// ReadText reads a file the window edits, as text and the encoding it was
+// written in.
+func ReadText(path string) (codec.Decoded, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return codec.Decoded{}, fmt.Errorf("%s: %w", fault.Line(fault.OpenFile, path), err)
+	}
+	return codec.Decode(data), nil
+}
+
+// WriteText writes text to a file the window edits, in enc. It writes a
+// temporary file beside the target and renames it into place, so a crash
+// mid-write leaves the old file rather than half of a new one; the bytes
+// are flushed before the rename, so the new name never points at nothing.
+func WriteText(path, text string, enc codec.Encoding) error {
+	data, err := codec.Encode(text, enc)
+	if err != nil {
+		return fmt.Errorf("%s: %w", fault.Line(fault.SaveFile, path), err)
+	}
+	return writeAtomic(path, data, fault.SaveFile)
+}
+
+// ReadWhole is the bytes of a file the window reads whole, such as a
+// session: a file that cannot be read, or is too big to be one, is an error
+// rather than a half-read file.
+func ReadWhole(path string, code fault.Code) ([]byte, error) {
+	// Every way this file cannot be read whole is said of the same path and
+	// the same code.
+	fail := func(err error) ([]byte, error) {
+		return nil, fmt.Errorf("%s: %w", fault.Line(code, path), err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fail(err)
+	}
+	if info.Size() > wholeLimit {
+		return fail(errTooBig)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fail(err)
+	}
+	return data, nil
+}
+
+// WriteWhole writes a file the window holds whole, such as a session, the
+// way WriteText writes text: a temporary file beside it, renamed into
+// place, with the mode the file had.
+func WriteWhole(path string, data []byte, code fault.Code) error {
+	return writeAtomic(path, data, code)
+}
+
+// writeAtomic writes data to path through a temporary file beside it, so a
+// crash mid-write leaves the old file rather than half of a new one.
+func writeAtomic(path string, data []byte, code fault.Code) error {
+	mode := os.FileMode(0o644)
+	if info, err := os.Stat(path); err == nil {
+		// Keep the mode the file had: the editor writes the text, not the
+		// permissions the user set on it.
+		mode = info.Mode().Perm()
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
+	if err != nil {
+		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName) // a successful rename leaves nothing to remove
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+	}
+	if err := os.Chmod(tmpName, mode); err != nil {
+		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+	}
+	return nil
+}
+
+// ReadSettings is the bytes of settings.json, and whether there is one.
+func ReadSettings() ([]byte, bool, error) {
+	path, err := SettingsFile()
+	if err != nil {
+		return nil, false, fmt.Errorf("%s: %w", fault.Line(fault.NoSettings, err.Error()), err)
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("%s: %w", fault.Line(fault.NoSettings, path), err)
+	}
+	return data, true, nil
+}
+
+// WriteSettings writes settings.json whole, the way the files the window
+// edits are written: a temporary file beside it, renamed into place, so a
+// crash mid-write leaves the old settings rather than half of new ones.
+func WriteSettings(data []byte) error {
+	path, err := SettingsFile()
+	if err != nil {
+		return fmt.Errorf("%s: %w", fault.Line(fault.SettingsWrite, err.Error()), err)
+	}
+	return writeAtomic(path, data, fault.SettingsWrite)
+}
+
+// DirEntry is one line of a folder the side pane shows: its name, and
+// whether it is a folder rather than a file.
+type DirEntry struct {
+	Name  string
+	IsDir bool
+}
+
+// ListDir reads a folder for the side pane: its entries, folders first and
+// then files, each in the order the file names compare in, whatever the
+// case. It is what the pane shows, not a walk of the tree: a folder is read
+// when it is opened.
+func ListDir(path string) ([]DirEntry, error) {
+	items, err := os.ReadDir(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", fault.Line(fault.ReadDir, path), err)
+	}
+	out := make([]DirEntry, 0, len(items))
+	for _, it := range items {
+		out = append(out, DirEntry{Name: it.Name(), IsDir: itIsDir(path, it)})
+	}
+	slices.SortFunc(out, func(a, b DirEntry) int {
+		if a.IsDir != b.IsDir {
+			if a.IsDir {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
+	return out, nil
+}
+
+// itIsDir tells whether an entry is a folder. A link is read rather than
+// taken at its word: a shortcut to a folder opens, and one that leads
+// nowhere is a file, so the pane does not promise a folder it cannot show.
+func itIsDir(dir string, it os.DirEntry) bool {
+	switch it.Type() {
+	case os.ModeDir:
+		return true
+	case os.ModeSymlink:
+		info, err := os.Stat(filepath.Join(dir, it.Name()))
+		return err == nil && info.IsDir()
+	}
+	return false
+}
+
+// Stamp is what a file looked like when the window read it or wrote it: how
+// big it was and when it was last written. A file whose stamp is no longer
+// the one a tab recorded was written by another program in between, which
+// is what the window tells apart from its own saving.
+type Stamp struct {
+	Size    int64
+	Written int64 // nanoseconds since the epoch
+}
+
+// Known tells whether the stamp was taken of a file at all: the zero stamp
+// is a tab whose file has not been read yet, or is gone.
+func (s Stamp) Known() bool { return s != Stamp{} }
+
+// Stat is the stamp of the file at path; a file that is not there is an
+// error, which is how the window learns a file went away.
+func Stat(path string) (Stamp, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return Stamp{}, fmt.Errorf("%s: %w", fault.Line(fault.OpenFile, path), err)
+	}
+	return Stamp{Size: info.Size(), Written: info.ModTime().UnixNano()}, nil
+}

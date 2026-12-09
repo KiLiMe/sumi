@@ -1,0 +1,17 @@
+/build/
+/.mygo/
+mygo_windows_*.syso
+/dist/
+/tmp_*/
+# mygo generate 写的 TypeScript 客户端：本应用没有前端，生成时只取 Go 侧的
+# 消息访问器，这个文件是顺带产物，不进版本库。
+/locales.ts
+# 本地构建的裸 exe（脚本出的是 build/ 下的，已挡住）；*.exe 也挡住误放的
+*.exe
+# refs/ 的忽略由 refs/.gitignore 自己管：那里只挡第三方克隆，
+# 放行 refs/AGENTS.md 与让 ./... 跳过 refs/ 的空 go.mod。
+
+# 上层目录有自己的 go.work（不包含本模块），这里放一个只 use 自己的，
+# 让 go build/test ./... 在本地照常跑；不进版本库。
+/go.work
+/go.work.sum

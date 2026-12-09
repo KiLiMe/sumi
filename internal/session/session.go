@@ -1,0 +1,107 @@
+// Package session reads and writes a session file: the list of files a
+// window had open, in the order its tabs had them. It is a pure package,
+// like internal/store: it takes bytes and gives bytes back, and internal/app
+// does the reading and the writing.
+package session
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+// Version is the format this package writes. Version 1 named its files
+// without their carets; those files are still read, and written again as
+// version 2 with the carets at the start of their files.
+const Version = 2
+
+// File is one file a session holds: where it is, and where the caret was.
+type File struct {
+	// Path is the file, as an absolute path.
+	Path string `json:"path"`
+	// Caret is the byte offset the caret was at. A text that came back
+	// shorter than it was leaves the caret at its end, which is what
+	// SetSelections does with an offset past the end.
+	Caret int `json:"caret,omitempty"`
+}
+
+// UnmarshalJSON reads a File, and also the bare path a version 1 session
+// wrote in its place: a session the window wrote before carets were kept is
+// still a session the user can open.
+func (f *File) UnmarshalJSON(data []byte) error {
+	var path string
+	if err := json.Unmarshal(data, &path); err == nil {
+		*f = File{Path: path}
+		return nil
+	}
+	type plain File
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	*f = File(p)
+	return nil
+}
+
+// Session is what a session file holds.
+type Session struct {
+	// Version is the format of the file, Version for a file this package
+	// writes.
+	Version int `json:"version"`
+	// Files are the files the window had open, in the order of its tabs.
+	Files []File `json:"files"`
+	// Active is the tab that was in front, an index into Files.
+	Active int `json:"active"`
+}
+
+// Parse reads a session file. A file that is not JSON, or is not a session
+// of a version this package knows, is an error: opening a session means
+// opening the files it names, and a file that cannot be read must not be
+// quietly read as an empty one.
+func Parse(data []byte) (Session, error) {
+	var s Session
+	if err := json.Unmarshal(data, &s); err != nil {
+		return Session{}, err
+	}
+	// Version 1 is read as far as it goes: its files have no carets.
+	if s.Version != Version && s.Version != 1 {
+		return Session{}, fmt.Errorf("session version %d, want %d", s.Version, Version)
+	}
+	s = s.Clean()
+	return s, nil
+}
+
+// Marshal writes the session as the file holds it, one entry per line and a
+// newline at the end.
+func Marshal(s Session) ([]byte, error) {
+	s = s.Clean()
+	b, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(b, '\n'), nil
+}
+
+// Clean drops what a session cannot hold: an empty path, which names no
+// file, and a repeat, which would open a second tab of a file the window
+// already has one tab of. The version is set and Active is kept inside the
+// list, since a hand-written file may say anything.
+func (s Session) Clean() Session {
+	s.Version = Version
+	files := make([]File, 0, len(s.Files))
+	seen := make(map[string]bool, len(s.Files))
+	for _, f := range s.Files {
+		if f.Path == "" || seen[f.Path] {
+			continue
+		}
+		seen[f.Path] = true
+		if f.Caret < 0 {
+			f.Caret = 0
+		}
+		files = append(files, f)
+	}
+	s.Files = files
+	if s.Active < 0 || s.Active >= len(files) {
+		s.Active = 0
+	}
+	return s
+}

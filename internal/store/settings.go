@@ -1,0 +1,110 @@
+// Package store parses, validates and writes settings.json. It is a pure
+// package: it takes bytes and gives bytes back, and internal/sys does the
+// reading and the writing.
+package store
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// Settings is what settings.json holds. Zero values are not the defaults:
+// Default fills them, and Parse starts from it so a file that names one
+// field keeps the rest.
+type Settings struct {
+	// Wrap wraps long lines at the window's width.
+	Wrap bool `json:"wrap"`
+	// FontSize is the size of the editor's text, in DIPs.
+	FontSize float32 `json:"fontSize"`
+	// LineHeight is the height of a line as a multiple of the font's size.
+	LineHeight float32 `json:"lineHeight"`
+	// TabSize is how many columns a tab and a level of indentation take.
+	TabSize int `json:"tabSize"`
+	// Theme is "light", "dark", or "" for the system's appearance.
+	Theme string `json:"theme"`
+	// Language is the language of the interface, "" for the system's.
+	Language string `json:"language"`
+	// ResumeSession opens the files the window had open when it last
+	// closed, each with its caret where it was (see lastSessionFile).
+	ResumeSession bool `json:"resumeSession"`
+	// LineNumbers shows the numbers of the lines in the gutter. It is on
+	// by default: a text without them cannot be talked about by line.
+	LineNumbers bool `json:"lineNumbers"`
+	// ShowWhitespace draws every space and tab, rather than only those of
+	// the selection.
+	ShowWhitespace bool `json:"showWhitespace"`
+}
+
+// Default is the settings of a machine that never ran the editor.
+func Default() Settings {
+	// The tabs of the last window come back by default, as FeatherPad's do:
+	// the window the user left is the one they expect to find.
+	return Settings{FontSize: 13, LineHeight: 1.5, TabSize: 4, ResumeSession: true, LineNumbers: true}
+}
+
+// Limits the numbers of the settings are kept within: a hand-edited file
+// may say anything, and the window clamps rather than refusing to start.
+const (
+	MinFontSize   = 6
+	MaxFontSize   = 48
+	MinLineHeight = 0.8
+	MaxLineHeight = 4
+	MinTabSize    = 1
+	MaxTabSize    = 16
+)
+
+// Parse reads settings.json. A file that is not JSON, or says a field of
+// the wrong type, is an error; a field that is out of range is clamped by
+// Validate.
+func Parse(data []byte) (Settings, error) {
+	s := Default()
+	if err := json.Unmarshal(data, &s); err != nil {
+		return Default(), err
+	}
+	return s, nil
+}
+
+// Marshal writes the settings as the file holds them, one field per line
+// and a newline at the end.
+func Marshal(s Settings) ([]byte, error) {
+	b, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(b, '\n'), nil
+}
+
+// Validate clamps the settings to what the window can show, and says which
+// fields it had to change, as "fontSize 90 → 48": the settings page and the
+// log say the same sentence.
+func Validate(s Settings) (Settings, []string) {
+	var notes []string
+	clamp := func(name string, v, lo, hi float64, set func(float64)) {
+		if v < lo || v > hi || v != v {
+			w := v
+			if w != w || w < lo {
+				w = lo
+			}
+			if w > hi {
+				w = hi
+			}
+			notes = append(notes, fmt.Sprintf("%s %v → %v", name, v, w))
+			set(w)
+		}
+	}
+	clamp("fontSize", float64(s.FontSize), MinFontSize, MaxFontSize, func(v float64) { s.FontSize = float32(v) })
+	clamp("lineHeight", float64(s.LineHeight), MinLineHeight, MaxLineHeight, func(v float64) { s.LineHeight = float32(v) })
+	clamp("tabSize", float64(s.TabSize), MinTabSize, MaxTabSize, func(v float64) { s.TabSize = int(v) })
+	switch s.Theme {
+	case "", "light", "dark":
+	default:
+		notes = append(notes, fmt.Sprintf("theme %q → \"\"", s.Theme))
+		s.Theme = ""
+	}
+	return s, notes
+}
+
+// Note joins what Validate changed into one line, "" when it changed
+// nothing.
+func Note(notes []string) string { return strings.Join(notes, ", ") }

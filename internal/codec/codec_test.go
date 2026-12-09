@@ -1,0 +1,76 @@
+package codec
+
+import (
+	"bytes"
+	"testing"
+)
+
+// The bytes of the same text, as each encoding writes them.
+var samples = []struct {
+	name string
+	data []byte
+	enc  Encoding
+	text string
+}{
+	{"utf8", []byte("hello\nworld"), UTF8, "hello\nworld"},
+	{"utf8 bom", []byte("\xef\xbb\xbfhi"), UTF8BOM, "hi"},
+	{"utf16le", []byte("\xff\xfeh\x00i\x00"), UTF16LE, "hi"},
+	{"utf16be", []byte("\xfe\xff\x00h\x00i"), UTF16BE, "hi"},
+	{"gb18030", []byte{0xd6, 0xd0, 0xce, 0xc4}, GB18030, "中文"},
+	{"empty", nil, UTF8, ""},
+}
+
+func TestDecodeNamesTheEncoding(t *testing.T) {
+	for _, s := range samples {
+		got := Decode(s.data)
+		if got.Encoding != s.enc || got.Text != s.text {
+			t.Errorf("Decode(%s) = %q as %s, want %q as %s", s.name, got.Text, got.Encoding, s.text, s.enc)
+		}
+	}
+}
+
+// A file read and saved again with no change must come out byte for byte:
+// anything else rewrites the user's file behind their back.
+func TestDecodeThenEncodeKeepsTheBytes(t *testing.T) {
+	for _, s := range samples {
+		if s.name == "empty" {
+			continue
+		}
+		got := Decode(s.data)
+		out, err := Encode(got.Text, got.Encoding)
+		if err != nil {
+			t.Fatalf("Encode(%s): %v", s.name, err)
+		}
+		if !bytes.Equal(out, s.data) {
+			t.Errorf("%s came back as % x, want % x", s.name, out, s.data)
+		}
+	}
+}
+
+// Bytes in no encoding the editor knows still read as text: the marks say
+// which bytes were bad, and the file opens rather than refusing.
+func TestUndecodableBytesReadAsUtf8(t *testing.T) {
+	got := Decode([]byte{0xff, 0xff})
+	if got.Encoding != UTF8 {
+		t.Errorf("Decode of undecodable bytes named %s, want %s", got.Encoding, UTF8)
+	}
+	if got.Text != "\uFFFD" {
+		// A run of bad bytes is one mark, not one per byte.
+		t.Errorf("Decode of undecodable bytes = %q, want a replacement character", got.Text)
+	}
+}
+
+func TestEncodeUnknownEncoding(t *testing.T) {
+	if _, err := Encode("text", Encoding("EBCDIC")); err != ErrUnknownEncoding {
+		t.Errorf("Encode in an unknown encoding returned %v, want %v", err, ErrUnknownEncoding)
+	}
+}
+
+// A text with no encoding named is written as UTF-8: a new file has no
+// other source of truth.
+func TestEncodeWithoutAnEncodingIsUtf8(t *testing.T) {
+	out, err := Encode("中文", "")
+	if err != nil || string(out) != "中文" {
+		t.Errorf("Encode with no encoding = %q, %v", out, err)
+	}
+}

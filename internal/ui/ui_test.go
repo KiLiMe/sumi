@@ -1,0 +1,198 @@
+package ui
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+)
+
+// recorder is the app as the view sees it: it remembers which tab a click
+// asked for, and which action it ran.
+type recorder struct {
+	done     map[string]int
+	selected int
+	closed   int
+}
+
+func (r *recorder) Do(id string) {
+	if r.done == nil {
+		r.done = map[string]int{}
+	}
+	r.done[id]++
+}
+func (r *recorder) CloseTab(i int)  { r.closed = i }
+func (r *recorder) SelectTab(i int) { r.selected = i }
+
+func tabOf(title, text string) Tab {
+	buf := editor.NewBuffer(text)
+	return Tab{Title: title, Editor: &editor.State{Buffer: buf}, Modified: buf.Modified()}
+}
+
+// TestTabsAreClickedAndClosed drives the tab strip: the second tab comes
+// to the front when its name is clicked, and the cross that appears under
+// the pointer closes the tab it is on.
+func TestTabsAreClickedAndClosed(t *testing.T) {
+	acts := &recorder{selected: -1, closed: -1}
+	s := State{Tabs: []Tab{tabOf("one.go", "package one\n"), tabOf("two.md", "# two\n")}}
+	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+
+	if !tt.HasText("one.go") || !tt.HasText("two.md") {
+		t.Fatalf("texts %q: the tab strip names the tabs", tt.Texts())
+	}
+	// A tab keeps one mark's width: a cross under the pointer, nothing
+	// without it, so the names do not shift as the pointer moves.
+	if _, ok := tt.Find("×"); ok {
+		t.Fatalf("texts %q: no tab is hovered, so no cross shows", tt.Texts())
+	}
+	if err := tt.Click("two.md"); err != nil {
+		t.Fatal(err)
+	}
+	if acts.selected != 1 {
+		t.Errorf("selected %d after clicking the second tab, want 1", acts.selected)
+	}
+	r, _ := tt.Find("one.go")
+	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	x, ok := tt.Find("×")
+	if !ok {
+		t.Fatalf("texts %q: the tab under the pointer shows a cross", tt.Texts())
+	}
+	tt.ClickAt(x.X+x.W/2, x.Y+x.H/2)
+	if acts.closed != 0 {
+		t.Errorf("closed %d after clicking the first cross, want 0", acts.closed)
+	}
+}
+
+// TestModifiedTabShowsADot keeps the change mark in the same slot as the
+// cross: a file with unsaved changes says so until the pointer offers to
+// close it.
+func TestModifiedTabShowsADot(t *testing.T) {
+	acts := &recorder{}
+	tab := tabOf("notes.txt", "alpha")
+	tab.Modified = true
+	s := State{Tabs: []Tab{tab}}
+	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	if !tt.HasText("•") {
+		t.Errorf("texts %q: a changed file shows a dot", tt.Texts())
+	}
+}
+
+// TestStatusBarSaysWhereTheCaretIs checks the line under the editor.
+func TestStatusBarSaysWhereTheCaretIs(t *testing.T) {
+	acts := &recorder{}
+	tab := tabOf("notes.txt", "alpha\nbeta")
+	s := State{Tabs: []Tab{tab}, Message: "hello", Zoom: 100}
+	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	for _, want := range []string{"Line 1/2", "Col 1", "Chars 1/0", "Sel lines 0", "100%", "10 bytes", "hello"} {
+		if !tt.HasText(want) {
+			t.Errorf("texts %q: the status bar should say %q", tt.Texts(), want)
+		}
+	}
+}
+
+// TestStatusBarCountsCharactersNotBytes puts the caret after two Chinese
+// characters, three bytes: the bar must call that column 3, not 4.
+func TestStatusBarCountsCharactersNotBytes(t *testing.T) {
+	acts := &recorder{}
+	tab := tabOf("cn.txt", "中文\nab")
+	tab.Editor.Select(7, 9)
+	s := State{Tabs: []Tab{tab}}
+	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	for _, want := range []string{"Line 2/2", "Col 3", "Chars 6/2", "Sel lines 1"} {
+		if !tt.HasText(want) {
+			t.Errorf("texts %q: the status bar should say %q", tt.Texts(), want)
+		}
+	}
+}
+
+// TestStatusBarCountsWords: the bar counts words in the file and in the
+// selection, as FeatherPad's does, so "how long is this" needs no export.
+func TestStatusBarCountsWords(t *testing.T) {
+	acts := &recorder{}
+	text := "alpha beta gamma"
+	tab := tabOf("notes.txt", text)
+	// "beta" runs from 6 to 10 of the text.
+	tab.Editor.Select(6, 10)
+	s := State{Tabs: []Tab{tab}}
+	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	for _, want := range []string{"Words 3/1"} {
+		if !tt.HasText(want) {
+			t.Errorf("texts %q: the status bar should say %q", tt.Texts(), want)
+		}
+	}
+}
+
+// TestCountWords: a word is a run of letters, digits or underscores, so a
+// Chinese sentence without spaces counts each run once, and punctuation
+// separates words of its own.
+func TestCountWords(t *testing.T) {
+	for _, tc := range []struct {
+		text string
+		want int
+	}{
+		{"", 0},
+		{"alpha beta", 2},
+		{"a-b_c", 2},
+		{"中文 两个", 2},
+		{"  ...  ", 0},
+		{"f(x) = 2x", 3},
+	} {
+		if got := countWords(tc.text); got != tc.want {
+			t.Errorf("countWords(%q) = %d, want %d", tc.text, got, tc.want)
+		}
+	}
+}
+
+// TestStatusBarOpensTheEncodings: the cell that names the encoding is the
+// place the file's encoding changes, without a walk through the menus.
+func TestStatusBarOpensTheEncodings(t *testing.T) {
+	acts := &recorder{}
+	tab := tabOf("notes.txt", "alpha")
+	tab.Encoding = "UTF-8"
+	s := State{Tabs: []Tab{tab}, Zoom: 100, Encodings: []string{"UTF-8", "GB18030"}}
+	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+
+	if _, ok := tt.Find("GB18030"); ok {
+		t.Fatalf("texts %q: the list waits for the cell to be pressed", tt.Texts())
+	}
+	if err := tt.Click("UTF-8"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("GB18030"); err != nil {
+		t.Fatalf("%v: texts %q", err, tt.Texts())
+	}
+	if acts.done["encoding:GB18030"] != 1 {
+		t.Errorf("done %v, want encoding:GB18030 once", acts.done)
+	}
+}
+
+// TestStatusBarOpensTheLineEndings runs the actions the menu already has for
+// the endings, so the two places cannot drift apart.
+func TestStatusBarOpensTheLineEndings(t *testing.T) {
+	acts := &recorder{}
+	tab := tabOf("notes.txt", "alpha")
+	s := State{Tabs: []Tab{tab}, Zoom: 100}
+	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+
+	if err := tt.Click("LF"); err != nil {
+		t.Fatalf("%v: texts %q", err, tt.Texts())
+	}
+	if err := tt.Click("CR+LF"); err != nil {
+		t.Fatalf("%v: texts %q", err, tt.Texts())
+	}
+	if acts.done["lineEndingCrLf"] != 1 {
+		t.Errorf("done %v, want lineEndingCrLf once", acts.done)
+	}
+}
+
+// TestEmptyWindowOffersOpen shows the one way forward when no file is open.
+func TestEmptyWindowOffersOpen(t *testing.T) {
+	acts := &recorder{}
+	tt := ui.NewTester(View(func() State { return State{} }, acts), 900, 600)
+	if err := tt.Click("Open File…"); err != nil {
+		t.Fatalf("%v: texts %q", err, tt.Texts())
+	}
+	if acts.done["openFile"] != 1 {
+		t.Errorf("done %v, want openFile once", acts.done)
+	}
+}
