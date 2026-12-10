@@ -8,8 +8,18 @@
 
 ## 路径
 
-- [`main.go`](main.go) 是程序入口。
-- [`internal/`](internal/) 存放应用代码。`app/` 管理应用状态和动作，`ui/` 绘制界面，`sys/` 封装系统操作，`action/` 定义动作和默认键位。
-- [`locales/`](locales/) 存放中英文文案和生成的 Go 代码。
-- [`Scripts/`](Scripts/) 存放构建和打包脚本。
-- [`docs/`](docs/) 存放使用与开发文档。开发细则见[代码导读](docs/代码导读.md)，完整目录说明见 [README](README.md#结构)。
+- [`main.go`](main.go) 程序入口，一行 `app.Run()`。
+- [`internal/app/`](internal/app/) 应用状态与动作：标签、文件读写、设置读写、会话、文件树、菜单。
+- [`internal/ui/`](internal/ui/) 纯绘制：标签栏、编辑器、状态栏、文件树、设置页、命令面板；动作经 `ui.Actions` 回传。
+- [`internal/action/`](internal/action/) 动作目录：id、分组、默认键位（纯函数，id 就是文案 key）。
+- [`internal/palette/`](internal/palette/) 命令面板的匹配与排序（纯函数）。
+- [`internal/symbols/`](internal/symbols/) 一个文本里的符号：Go 的声明、Markdown 的标题（纯函数）。
+- [`internal/session/`](internal/session/) 会话文件 `.sumisession` 的解析与序列化（纯函数）。
+- [`internal/store/`](internal/store/) `settings.json` 的解析、序列化、范围校验（纯函数）。
+- [`internal/codec/`](internal/codec/) 字节与文本互转：认编码、按编码写回（纯函数）。
+- [`internal/sys/`](internal/sys/) 全部 OS 副作用：配置目录、原子写、读文件、列文件夹。
+- [`internal/i18n/`](internal/i18n/) 按 key 说一句话，语言跟随 mygo。
+- [`internal/fault/`](internal/fault/) 故障码与一行含义（纯函数）。
+- [`locales/`](locales/) `en.json` / `zh-Hans.json` 与 `mygo generate` 写出的 `catalog_gen.go`。
+- [`Scripts/`](Scripts/) 构建与打包脚本：`build.sh`、`build.ps1`。
+- [`docs/`](docs/) 使用与开发文档：[使用说明](docs/使用说明.md)、[配置参考](docs/配置参考.md)、[故障排查](docs/故障排查.md)、[代码导读](docs/代码导读.md)、[决策记录](docs/decisions.md)、[mygo 1.0 迁移](docs/mygo-1.0-迁移.md)。
