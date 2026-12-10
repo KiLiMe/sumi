@@ -28,4 +28,4 @@ require (
 // library and `go tool mygo` come from the same place (see docs/decisions.md).
 // The branch is the fork's `my-go-custom-rebased`: the same patches, on top of
 // upstream mygo v0.11.1.
-replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261203030123-00f8da06c853
+replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261204082120-680cb128acef
