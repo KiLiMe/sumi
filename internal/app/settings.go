@@ -8,9 +8,25 @@ import (
 	"sumi/internal/i18n"
 	"sumi/internal/store"
 	"sumi/internal/sys"
+	uiw "sumi/internal/ui"
 )
 
-func newApp() *App { return &App{settings: store.Default()} }
+func newApp() *App {
+	a := &App{settings: store.Default(), view: uiw.NewModel(), search: uiw.NewSearchPanel()}
+	a.side.view = uiw.NewSide(sideWidth)
+	a.side.view.Children = a.side.children
+	a.side.view.Read = func(path string) { a.readSide(path) }
+	return a
+}
+
+// readSide reads a folder as the tree opens it, unless its listing is
+// already there.
+func (a *App) readSide(path string) {
+	if _, read := a.side.dirs[path]; read {
+		return
+	}
+	a.read(path)
+}
 
 // loadSettings reads settings.json. A file that cannot be read or is not
 // settings is logged and the defaults stand: the editor starts either way,
@@ -62,6 +78,9 @@ func (a *App) apply(t *tab) {
 			p.apply(t.st, a.settings)
 		}
 	}
+	// An editor reads its options as it is made, and keeps them until it is
+	// asked to read them again.
+	t.st.Refresh()
 }
 
 // ToggleWrap, ToggleLineNumbers and ToggleWhitespace turn a switch of the

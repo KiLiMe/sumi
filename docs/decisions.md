@@ -20,15 +20,15 @@
 
 **背景**：`store` 是纯函数，`sys` 碰 OS。若 `ui` 直接读设置，界面就有副作用，测试要真磁盘。
 
-**决定**：`app` 读入 `store.Settings`，投影成 `ui.State` 注入；写回走 `sys.WriteSettings`（临时文件 + rename）。
+**决定**：`app` 读入 `store.Settings`，在动作里 `publish()` 成 `internal/ui` 的 `Model`——一组信号（标签、当前标签、消息、主题、侧栏、设置页、命令面板）——再交给视图跟随；写回走 `sys.WriteSettings`（临时文件 + rename）。
 
 **后果**：界面可无窗口测试；`deps_test.go` 守住这条线。
 
 ## ADR-004 mygo 依赖指向 KiLiMe 的 fork
 
-**背景**：上游 `github.com/egoist/mygo` 的行尾、剪贴板、控制台各有不足；工作区里 `wt-go` 已在用 `github.com/KiLiMe/mygo` 的分支 `my-go-custom-rebased`（同一批补丁压在上游之上），用 `replace` 指过去，库与 `go tool mygo` 就来自同一处。
+**背景**：上游 `github.com/egoist/mygo` 的行尾、剪贴板、控制台各有不足；工作区里 `wt-go` 已在用 `github.com/KiLiMe/mygo` 的分支 `my-go-custom`（同一批补丁压在上游之上），用 `replace` 指过去，库与 `go tool mygo` 就来自同一处。
 
-**决定**：`go.mod` 里 `require github.com/egoist/mygo v0.8.3` 与 `replace` 指向的 fork 提交（`v0.9.1-0.20261203030123-00f8da06c853`）都和 `wt-go` 逐字一致，`go tool mygo` 的 `tool` 行同样在；import 路径不改，换版本只改 `replace` 那一行（`require` 的版本号在 `replace` 生效时只是占位，与 `wt-go` 保持一致是为了两边 diff 时能一眼看出是不是同一个）。
+**决定**：`go.mod` 里 `require github.com/egoist/mygo v0.8.3` 是占位，`replace` 指向 fork 的 `my-go-custom` 分支（上游 `v1.0.0-beta.10` 之上的伪版本），`go tool mygo` 的 `tool` 行同样在；import 路径不改，换版本只改 `replace` 那一行（分支每次 rebase 都换伪版本，见 ADR-017）。
 
 **后果**：`go build` / `go test` / `go tool mygo` 全走 fork；上游发了新版不会自动跟（`go mod tidy` 也不会删这条）。fork 的 `ui/editor` 逐行记行尾（`LineEnding`/`MixedLineEndings`/`SetLineEnding`，`WriteTo` 按每行原样写回），本项目只取它的 `LineEnding` 做读入时的识别，写出见 ADR-005。
 
@@ -44,9 +44,9 @@
 
 **背景**：FeatherPad 的 `SidePane` 是一个带遍历模型的部件，自己记哪些文件夹开着，列目录也在部件里（`getFiles`）。sumi 的 `internal/ui` 只许纯绘制、不碰文件系统（ADR-001 的 `deps_test.go` 守着），照搬就会把 OS 副作用搬进视图层。
 
-**决定**：`internal/app/side.go` 的 `sidePane` 记 `root`、`dirs`（每个已读过文件夹的 `[]sys.DirEntry`）、`open`（哪些文件夹展开）。`rows()` 只读已经读过的条目，拼出 `ui.TreeRow` 切片；文件夹在读入 `SideRow` 时才 `sys.ListDir`，读不到就 `fault.ListDir`（`E303`）报上当行并收起。视图侧的 `internal/ui/side.go` 拿 `ui.TreeBase` 逐行画，点击与方向键开合都回流成 `Actions.Do("sideRow:<路径>")`——与菜单同一条分发路径，侧栏与菜单不会各说各话。
+**决定**：`internal/app/side.go` 的 `sidePane` 记 `root`、`dirs`（每个已读过文件夹的 `[]sys.DirEntry`）与树自己的 `Expanded` 集合（哪些文件夹展开）。`roots()` / `children()` 只读已经读过的条目，列出 `ui.TreeRow`；文件夹在第一次展开时读 `sys.ListDir`，读不到就 `fault.ListDir`（`E303`）报上当行并收起。视图侧的 `internal/ui/side.go` 用 `ui.TreeBase` 的 roots/children/Expanded 画真树：引擎的开合写 `Expanded`，`ui.Watch` 听到新键就回调 `Side.Read` 读目录，读到的行写回 `Roots` 信号；点击回流成 `Actions.Do("sideRow:<路径>")`——与菜单同一条分发路径，侧栏与菜单不会各说各话。
 
-**后果**：目录读取有缓存，展开一个大文件夹只付一次 `ListDir`；磁盘在外部变了，要收起再展开才看得到（刷新按钮以后再说）。`ui.Split` 的分隔条写回 `Side.Width` 的指针，拖宽的宽度随 `App` 活着，但不进 `settings.json`（见 plan：宽度持久化待定）。
+**后果**：目录读取有缓存，展开一个大文件夹只付一次 `ListDir`；磁盘在外部变了，要收起再展开才看得到（刷新按钮以后再说）。`ui.Split` 的分隔条写 `Side.Width` 信号，拖宽的宽度随 `App` 活着，但不进 `settings.json`（见 plan：宽度持久化待定）。
 
 ## ADR-007 会话是一个文件，不是设置里的命名列表
 
@@ -68,7 +68,7 @@
 
 **背景**：FeatherPad 自己写了一个替换面板（`replace.cpp`：面板、正则、区分大小写、整词、仅选区、替换/全部替换、跳转方向）。mygo 的 `ui/editor` 已经带 `ed.find`：同样的选项（`FindBar.CaseSensitive/WholeWord/Regexp/InSelection`）、替换字段、`Replace/ReplaceAll`（正则替换展开 `$1`）、计数与上/下一个，界面由 `DefaultFindBar` 画，`Find`/`FindReplace` 命令（`editor.Find`、`editor.FindReplace`）打开它。sumi 的 `internal/app/search.go` 早就在 `runEditor` 上转发这四条动作。
 
-**决定**：不重造替换面板——重造一个只会比 `DefaultFindBar` 少功能。要改它的样子时用 `editor.State.RenderFindBar` 覆盖（可以调 `DefaultFindBar` 再包一层），不新起一套状态。字数则在 `internal/ui/status.go` 的 `countWords` 里数：一段字母／数字／下划线（`unicode.IsLetter || IsDigit || '_'`）是一个词，其余字符都分隔；中文没有空格，一段连续汉字算一个词，与 FeatherPad 的 `documentWords` 取向一致但规则更简单。
+**决定**：不重造替换面板——重造一个只会比 `DefaultFindBar` 少功能。要改它的样子时用 `editor.State.RenderFindBar` 覆盖，不新起一套状态：`SearchPanel.Bind` 把编辑器的 bar 收成 0×0 的透明块，留下 `*editor.FindBar`；面板自己的查询、替换、选项是信号，经 `ui.Watch` 推给 bar 的信号，bar 的 `Status`/`Invalid` 直接绑回面板。1.0 的 bar 只在打开时由视图构造一次，所以面板在捕获到 bar 后用 `Post` 重建一次，并在跟随另一个标签时用同一个 `gen` 信号重建。字数则在 `internal/ui/status.go` 的 `countWords` 里数：一段字母／数字／下划线（`unicode.IsLetter || IsDigit || '_'`）是一个词，其余字符都分隔；中文没有空格，一段连续汉字算一个词，与 FeatherPad 的 `documentWords` 取向一致但规则更简单。
 
 **后果**：替换功能的边界就是 mygo 的边界（没有 FeatherPad 的“反向查找”按钮和“全部替换前先问”）；字数与字符数一样受 `ui.CountLimit`（1 MB）限制，超过就显示 `…`，等后台计数。后台计数已实现（见 ADR-011）：`App.countStats` 在文本停稳 250 ms 后，用 `ui.CountText` 在别的 goroutine 里走一遍，把“每行起始字节、每行之前的字符数、总词数”交给状态栏；状态栏于是用 `TextStats` 的 `CharsTo` / `CharsBetween` / `WordsIn` 取数，只对选区本身走路。
 
@@ -84,7 +84,7 @@
 
 **背景**：`ui.CountLimit`（1 MB）以上的文件里，状态栏原本把字符数、选中、字数都显示成 `…`：逐字的走路不能放在每帧的绘制里。大文件又是最需要“我在哪一行、选了多少”的时候。
 
-**决定**：`internal/app/count.go` 的 `App.countStats`（每帧在 `App.state()` 里调）看每个标签的 `buf.Version()`：文本没变、已经数过、正在数，都直接返回；变了就记下这个版本、`time.AfterFunc(250ms)` 后回到主线程，文本仍是这个版本才取一份 `buf.String()`，在 goroutine 里跑 `ui.CountText`，结果回主线程存进 `tab.stats`（带 `statsVer`）。`ui.CountText` 一次遍历产出三样东西：`Starts`（每行起始字节）、`Chars`（每行之前的字符数）、`Words`（总词数）；状态栏用 `CharsTo`（二分找行 + 只数光标所在行的一段）、`CharsBetween`、`WordsIn`（只数选区）取数，于是光标移动、选择都是 O(行内字符) 而不是 O(文件)。
+**决定**：`internal/app/count.go` 的 `App.maybeCount` 看每个标签的 `buf.Version()`，由标签行的 `ui.Watch`（`ui.Tab.Touch`）在版本变化时调：文本没变、已经数过、正在数，都直接返回；变了就记下这个版本、`time.AfterFunc(250ms)` 后回到主线程，文本仍是这个版本才取一份 `buf.String()`，在 goroutine 里跑 `ui.CountText`，结果回主线程存进 `tab.stats`（带 `statsVer`）。`ui.CountText` 一次遍历产出三样东西：`Starts`（每行起始字节）、`Chars`（每行之前的字符数）、`Words`（总词数）；状态栏用 `CharsTo`（二分找行 + 只数光标所在行的一段）、`CharsBetween`、`WordsIn`（只数选区）取数，于是光标移动、选择都是 O(行内字符) 而不是 O(文件)。
 
 **后果**：大文件的计数在一次 250 ms 的停顿后出现，之后打字时显示的是上一次的数（可能少一两个词），停稳后再更新；这是有意的取舍——每次按键都数会让状态栏在 10 MB 文件上卡顿。代价是每个大文件标签在内存里多一张行表（每行两个 int，20 MB / 40 万行约 6 MB），标签关掉就随 `tab` 一起没了。行走在别的 goroutine 前，先把文本 `String()` 出来一份，`editor.Buffer` 只在主线程上碰。
 
@@ -153,3 +153,19 @@
 **决定**：`Run` 的第一件事是 `mygo.App.RequestSingleInstanceLock()`，拿不到就直接返回（那个进程的活已经交给第一个实例了）。第二个实例注册 `OnSecondInstance`：只把窗口 `Restore` + `Focus`，不自己解析参数——打开文件是 mygo 的 `fileArgs` 与 sumi 的 `OnOpenFile` 的活，同一份代码也为“把文件拖到图标上”“`sumi a.txt`”服务，写两遍只会两份行为。相对路径按转发时的工作目录解析，这也是 mygo 做的。
 
 **后果**：一个用户一个窗口，第二次双击是把文件加进已有窗口的标签里并把它提到前面，会话文件只有一个写者。代价：`mygo dev` 的热重载与测试里的并行启动也走这把锁，mygo 自己为这两者留了口子（`MYGO_GENERATE`、dev 的日志分支），所以调试时不会卡住；如果锁文件所在目录不可写（比如只读的 HOME），mygo 记一行日志并当作拿到锁，编辑器照常开两个窗口——那比拒绝启动好。
+
+## ADR-017 界面迁到 mygo 1.0：保留式引擎与信号
+
+**背景**：mygo 1.0 把 `ui` 从即时模式换成保留式 + 信号：视图只运行一次，组件不再收 `*ui.Context`，样式搬到 `style` 属性，`Pressed()`/`Hovered()`/`Clicked()` 这类每帧查询没了。sumi 的 `internal/ui` 原本是“每帧重读一份 `ui.State` 再画一遍”，`internal/app.state()` 每帧投影一次，状态栏甚至每帧数一遍字数。继续用旧写法只能把整棵树塞进一个 `Dynamic` 每帧重建，那会丢焦点、丢滚动，也把引擎的优势扔了。
+
+**决定**：
+- `internal/ui` 的 `State` 快照换成 `Model`：`Tabs`/`Active`/`Message`/`Zoom`/`Encodings`/`Theme`/`Side`/`Settings`/`Palette` 各是一个信号。`internal/app` 的动作用完照旧改自己的字段，然后调 `publish()` 把状态写进信号；`redraw()` = `publish()` + `Invalidate()`，`refresh()` 再多一次重建菜单。
+- 视图只建一次：结构变化用 `ui.Show`/`ui.For`/`ui.Dynamic`，字与颜色用绑定（`ui.Text(func() string)`、`s.TextColor(func() s.Color)`）；鼠标下的外观改用 `s.Hover`/`s.Pressed`/`s.FocusVisible`，标签上的 `×`/`•` 由 `OnHover` 信号决定。
+- 编辑器：`editorOf` 是当前标签的 `editor.State` 的 memo，切标签时 `Dynamic` 重建编辑器并 `AutoFocus`；编辑、光标、选区由编辑器自己的信号驱动，状态栏的每个格子绑定读 `Version()`/`CursorPos()`/`Selections()`，跟随编辑。
+- `ui.Tab` 带 `Modified func() bool`（标签上的 `•`）与 `Touch func()`（版本变化时让 `App.maybeCount` 启动大文件计数），取代每帧调 `countStats`。
+- 侧栏是真树：`Side.Roots`/`children`/`Expanded`，引擎写 `Expanded`，`ui.Watch` 听到新键就 `Side.Read` 读目录并把行写回 `Roots`。
+- 查找替换：面板把编辑器的 `FindBar` 收成 0×0 的透明块并留下它，面板的信号经 `ui.Watch` 推给 bar，bar 的 `Status`/`Invalid` 直接绑回面板；捕获到 bar 后 `Post` 重建一次面板，跟随标签时用同一个 `gen` 信号重建。
+- 主题仍是两个 `*ui.Theme`，`ui.Effect` 跟着 `Theme` 信号与系统明暗 `SetTheme`；界面颜色用 `s.Palette.*`。`editor.State` 的字段（字体、行高、Tab、换行、行号、空白、语言）改完必须 `Refresh()`。
+- 迁移工具：mygo 的 `internal/uimigrate` 机械改掉了 12 个文件（69 个扫描、71 条 TODO），其余按依赖自底向上手改；`gofmt`/`go vet`/`go test` 全过。
+
+**后果**：窗口只在状态变化时重建，打字不再触碰整棵树；`Model` 与信号住在一个包里，视图里读信号只能在绑定里（`mygo vet` 与 `Tester.Untracked()` 会报），测试里读状态改成读 `a.view.*` 信号。代价是与 1.0 的形态绑死：`editor.State` 改成“先改字段再 `Refresh`”，`FindBar` 的信号只在编辑器画过一次之后才有，面板因此有一次 `Post` 重建；真机验收仍要人工过一遍（标签、文件树、菜单、查找替换、命令面板、设置页、会话、字数、大文件）。

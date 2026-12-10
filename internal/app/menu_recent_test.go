@@ -12,7 +12,7 @@ import (
 // submenu, and it sits right after the action that opens a file rather than
 // at the end of the menu, where a menu of one kind of action reads as two.
 func TestFileMenuOffersTheRecentFilesBesideOpen(t *testing.T) {
-	a := &App{}
+	a := newApp()
 	var file *mygo.MenuItem
 	for _, it := range a.menu().Items() {
 		if it.Label == i18n.T("fileMenu") {

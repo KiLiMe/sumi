@@ -6,14 +6,13 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"sumi/internal/codec"
-	"sumi/internal/store"
 )
 
 // TestFillPutsTheFileInItsTab: a file read in the background lands in the
 // tab that waited for it, with its encoding and its scheme.
 func TestFillPutsTheFileInItsTab(t *testing.T) {
 	noRealSettings(t)
-	a := &App{settings: store.Default()}
+	a := newApp()
 	tab := a.place("main.go", codec.Decoded{})
 	tab.loading = true
 	version := tab.buf.Version()
@@ -42,7 +41,7 @@ func TestFillPutsTheFileInItsTab(t *testing.T) {
 // the file is not pasted over it.
 func TestFillLeavesTheTextOfAUserWhoTypedFirst(t *testing.T) {
 	noRealSettings(t)
-	a := &App{settings: store.Default()}
+	a := newApp()
 	tab := a.place("notes.txt", codec.Decoded{})
 	tab.loading = true
 	version := tab.buf.Version()
@@ -62,7 +61,7 @@ func TestFillLeavesTheTextOfAUserWhoTypedFirst(t *testing.T) {
 // is gone, and the file must not bring it back.
 func TestFillDropsAFileWhoseTabWasClosed(t *testing.T) {
 	noRealSettings(t)
-	a := &App{settings: store.Default()}
+	a := newApp()
 	tab := a.place("notes.txt", codec.Decoded{})
 	version := tab.buf.Version()
 	a.CloseTab(a.indexOf(tab))

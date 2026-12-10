@@ -68,7 +68,7 @@ func TestLineActionsDoNothingWithoutATab(t *testing.T) {
 	for _, id := range []string{"moveLineUp", "moveLineDown", "duplicateLine", "toggleComment"} {
 		a.Do(id)
 	}
-	if tabs := a.state().Tabs; len(tabs) != 0 {
+	if tabs := a.view.Tabs.Peek(); len(tabs) != 0 {
 		t.Errorf("the actions opened %d tabs, want none", len(tabs))
 	}
 }

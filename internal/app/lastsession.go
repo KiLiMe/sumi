@@ -79,6 +79,9 @@ func (a *App) restoreLastSession() bool {
 	if gone > 0 {
 		a.say(i18n.F("sessionPartlyOpened", map[string]any{"opened": opened, "gone": gone}))
 	}
+	// The tabs are open, and the one that was in front comes back in front:
+	// the window hears of both now that it has them.
+	a.refresh()
 	return true
 }
 

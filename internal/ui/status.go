@@ -5,6 +5,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -19,67 +20,134 @@ const unknownNumber = "…"
 // is and how much is selected on the left, the file's format on the right.
 // Each field is its own cell, as Notepad4's bar is, and the four that say
 // how the file is read and shown open the list of what they can say.
-func statusBar(c *ui.Context, s State, tab Tab, m *barMenus, acts Actions) {
-	t := c.Theme()
-	buf := tab.Editor.Buffer
-	pos := tab.Editor.CursorPos()
-	stats := caretStatsOf(tab.Editor, tab.Stats)
-	// The scheme is known by its name; the bar and its list show the name of
-	// the language of the window for the tab that has none.
-	language := ""
-	if l := buf.Language(); l != nil {
-		language = l.Name
-	}
-	row := ui.Row(c).FillWidth().Shrink(0).Height(26).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(t.Border)
-	row.Children(func() {
-		cell(c, i18n.F("statusLine", map[string]any{"line": pos.Line + 1, "lines": buf.LineCount()}), t.TextMuted)
-		rule(c, t)
-		cell(c, i18n.F("statusColumn", map[string]any{"col": columnOf(buf.Line(pos.Line), pos.Col)}), t.TextMuted)
-		rule(c, t)
-		cell(c, i18n.F("statusChars", map[string]any{
-			"chars":    number(stats.chars, stats.known),
-			"selected": number(stats.selected, stats.known),
-		}), t.TextMuted)
-		rule(c, t)
-		cell(c, i18n.F("statusWords", map[string]any{
-			"words":    number(stats.words, stats.known),
-			"selected": number(stats.wordsSel, stats.known),
-		}), t.TextMuted)
-		rule(c, t)
-		cell(c, i18n.F("statusSelectedLines", map[string]any{"count": number(stats.lines, stats.known)}), t.TextMuted)
-		if s.Message != "" {
-			rule(c, t)
-			cell(c, s.Message, t.Text)
-		}
-		ui.Box(c).Grow(1)
-		if tab.Editor.SoftWrap {
-			cell(c, i18n.T("statusWrap"), t.TextMuted)
-			rule(c, t)
-		}
-		choiceCell(c, t, languageLabel(language), &m.language, languageChoices(acts, language))
-		rule(c, t)
-		choiceCell(c, t, tab.Encoding, &m.encoding, encodingChoices(acts, tab.Encoding, s.Encodings))
-		rule(c, t)
-		choiceCell(c, t, lineEndingName(tab.Ending), &m.ending, endingChoices(acts, tab.Ending))
-		rule(c, t)
-		choiceCell(c, t, i18n.F("statusZoom", map[string]any{"percent": s.Zoom}), &m.zoom, zoomChoices(acts, s.Zoom))
-		rule(c, t)
-		cell(c, i18n.F("statusBytes", map[string]any{"count": number(buf.Len(), !tab.Loading)}), t.TextMuted)
+func statusBar(m *Model, acts Actions, menus *barMenus, caret *ui.Memo[caretStats]) {
+	ui.Show(func() bool { return current(m) != nil }, func() {
+		ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Height(26), s.Align(s.Center),
+			s.BorderColor(s.Palette.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+			cell(func() string {
+				t := current(m)
+				if t == nil {
+					return ""
+				}
+				buf := t.Editor.Buffer
+				pos := t.Editor.CursorPos()
+				return i18n.F("statusLine", map[string]any{"line": pos.Line + 1, "lines": buf.LineCount()})
+			}, s.Palette.TextMuted)
+			rule()
+			cell(func() string {
+				t := current(m)
+				if t == nil {
+					return ""
+				}
+				buf := t.Editor.Buffer
+				pos := t.Editor.CursorPos()
+				return i18n.F("statusColumn", map[string]any{"col": columnOf(buf.Line(pos.Line), pos.Col)})
+			}, s.Palette.TextMuted)
+			rule()
+			cell(func() string {
+				stats := caret.Get()
+				return i18n.F("statusChars", map[string]any{
+					"chars":    number(stats.chars, stats.known),
+					"selected": number(stats.selected, stats.known),
+				})
+			}, s.Palette.TextMuted)
+			rule()
+			cell(func() string {
+				stats := caret.Get()
+				return i18n.F("statusWords", map[string]any{
+					"words":    number(stats.words, stats.known),
+					"selected": number(stats.wordsSel, stats.known),
+				})
+			}, s.Palette.TextMuted)
+			rule()
+			cell(func() string {
+				stats := caret.Get()
+				return i18n.F("statusSelectedLines", map[string]any{"count": number(stats.lines, stats.known)})
+			}, s.Palette.TextMuted)
+			ui.Show(func() bool { return m.Message.Get() != "" }, func() {
+				rule()
+				cell(func() string { return m.Message.Get() }, s.Palette.Text)
+			})
+			ui.Box().Style(s.Grow(1))
+			ui.Show(func() bool {
+				t := current(m)
+				return t != nil && t.Wrap
+			}, func() {
+				cell(i18n.T("statusWrap"), s.Palette.TextMuted)
+				rule()
+			})
+			choiceCell(func() string {
+				if t := current(m); t != nil {
+					return languageLabel(t.Language)
+				}
+				return languageLabel("")
+			}, menus.language, func() []choice {
+				return languageChoices(acts, currentLanguageOf(currentPeek(m)))
+			})
+			rule()
+			choiceCell(func() string {
+				if t := current(m); t != nil {
+					return t.Encoding
+				}
+				return ""
+			}, menus.encoding, func() []choice {
+				t := currentPeek(m)
+				if t == nil {
+					return nil
+				}
+				return encodingChoices(acts, t.Encoding, m.Encodings.Peek())
+			})
+			rule()
+			choiceCell(func() string {
+				if t := current(m); t != nil {
+					return lineEndingName(t.Ending)
+				}
+				return ""
+			}, menus.ending, func() []choice {
+				t := currentPeek(m)
+				if t == nil {
+					return nil
+				}
+				return endingChoices(acts, t.Ending)
+			})
+			rule()
+			choiceCell(func() string {
+				return i18n.F("statusZoom", map[string]any{"percent": m.Zoom.Get()})
+			}, menus.zoom, func() []choice {
+				return zoomChoices(acts, m.Zoom.Peek())
+			})
+			rule()
+			cell(func() string {
+				t := current(m)
+				if t == nil {
+					return ""
+				}
+				t.Editor.Version()
+				return i18n.F("statusBytes", map[string]any{"count": number(t.Editor.Buffer.Len(), !t.Loading)})
+			}, s.Palette.TextMuted)
+		})
 	})
+}
+
+// currentLanguageOf is the scheme of a tab, "" for plain text.
+func currentLanguageOf(t *Tab) string {
+	if t == nil {
+		return ""
+	}
+	return t.Language
 }
 
 // cell is one field of the bar. Tabular digits keep the fields beside it
 // still as the numbers grow and shrink.
-func cell(c *ui.Context, text string, color ui.Color) ui.Element {
-	return ui.Text(c, text).FontSize(11).FontFeatures("tnum").SingleLine().TextColor(color).Padding(0, 10)
+func cell[V s.StringValue, C s.ColorValue](text V, color C) ui.Element {
+	return ui.Text(text).Style(s.FontSize(11), s.FontFeatures("tnum"), s.SingleLine(true), s.TextColor(color), s.Padding(0, 10))
 }
 
 // barMenus remembers which list of the bar is open. It lives with the view
-// rather than with State, which the app builds afresh every frame: a list
-// that closed itself as the caret moved would be no use.
+// rather than with the model, which the app builds afresh as a tab moves: a
+// list that closed itself as the caret moved would be no use.
 type barMenus struct {
-	language, encoding, ending, zoom bool
+	language, encoding, ending, zoom *ui.Signal[bool]
 }
 
 // choice is one line of such a list.
@@ -95,25 +163,20 @@ type choice struct {
 //
 // The field is a box rather than the text alone: the whole cell takes the
 // pointer, and a press on the padding beside the words counts too.
-func choiceCell(c *ui.Context, t *ui.Theme, text string, open *bool, items []choice) {
-	e := ui.Box(c).Height(26).Padding(0, 10).Center()
-	if e.Hovered() {
-		e.Background(t.Border)
-	}
-	e.OnClick(func() { *open = !*open })
+func choiceCell(text func() string, open *ui.Signal[bool], items func() []choice) {
+	e := ui.Box().Style(s.Height(26), s.Padding(0, 10), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.Border)))
+	e.OnClick(func() { open.Set(!open.Peek()) })
 	e.Children(func() {
-		color := t.TextMuted
-		if e.Hovered() {
-			color = t.Text
-		}
-		ui.Text(c, text).FontSize(11).FontFeatures("tnum").SingleLine().TextColor(color)
+		ui.Text(text).Style(s.FontSize(11), s.FontFeatures("tnum"), s.SingleLine(true),
+			s.TextColor(s.Palette.TextMuted), s.Hover(s.TextColor(s.Palette.Text)))
 	})
-	ui.Popover(c, e, open, func() {
+	ui.Popover(e, open, func(ui.Element) {
 		// The editor knows more schemes than fit beside a file, so the
 		// list scrolls within the window rather than running off it.
-		ui.Scroll(c).MaxHeight(320).Children(func() {
-			for _, it := range items {
-				choiceItem(c, t, it, open)
+		ui.ScrollView().Style(s.MaxHeight(320)).Children(func() {
+			for _, it := range items() {
+				choiceItem(it, open)
 			}
 		})
 	})
@@ -121,27 +184,22 @@ func choiceCell(c *ui.Context, t *ui.Theme, text string, open *bool, items []cho
 
 // choiceItem is one line of a list: a tick where the file stands now, and
 // the choice to take instead.
-func choiceItem(c *ui.Context, t *ui.Theme, it choice, open *bool) {
-	entry := ui.Row(c.Key(it.label)).Gap(6).Padding(5, 10).Radius(4).Width(170).
-		AlignItems(ui.Center)
-	if entry.Hovered() {
-		entry.Background(t.Accent)
-	}
-	if entry.Clicked() {
-		*open = false
+func choiceItem(it choice, open *ui.Signal[bool]) {
+	entry := ui.Row().Key(it.label).Style(s.Gap(6), s.Padding(5, 10), s.Radius(4), s.Width(170), s.Align(s.Center),
+		s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.Accent)))
+	entry.OnClick(func() {
+		open.Set(false)
 		it.on()
-	}
+	})
 	entry.Children(func() {
-		color := t.Text
-		if entry.Hovered() {
-			color = t.AccentText
-		}
 		mark := ""
 		if it.checked {
 			mark = "✓"
 		}
-		ui.Text(c, mark).Width(12).FontSize(11).TextColor(color)
-		ui.Text(c, it.label).FontSize(12).TextColor(color)
+		ui.Text(mark).Style(s.Width(12), s.FontSize(11),
+			s.TextColor(s.Palette.Text), s.Hover(s.TextColor(s.Palette.AccentText)))
+		ui.Text(it.label).Style(s.FontSize(12),
+			s.TextColor(s.Palette.Text), s.Hover(s.TextColor(s.Palette.AccentText)))
 	})
 }
 
@@ -199,8 +257,8 @@ func zoomChoices(acts Actions, current int) []choice {
 }
 
 // rule separates two fields.
-func rule(c *ui.Context, t *ui.Theme) {
-	ui.Box(c).Width(1).Height(12).Background(t.Border)
+func rule() {
+	ui.Box().Style(s.Width(1), s.Height(12), s.Background(s.Palette.Border))
 }
 
 // caretStats is what the bar says about the caret and the selection.
@@ -295,16 +353,15 @@ func number(n int, known bool) string {
 
 // emptyHint fills the window while no file is open: the one thing to do
 // next, with the key that does it.
-func emptyHint(c *ui.Context, acts Actions) {
-	t := c.Theme()
+func emptyHint(acts Actions) {
 	keys := ""
 	if a, ok := action.ByID("openFile"); ok {
 		keys = a.Key
 	}
-	ui.Column(c).Grow(1).FillWidth().Center().Gap(12).Children(func() {
-		ui.Text(c, i18n.T("appName")).FontSize(20).Bold().TextColor(t.TextMuted)
-		ui.Text(c, i18n.F("emptyHint", map[string]any{"keys": keys})).
-			FontSize(12).TextColor(t.TextMuted)
-		ui.Button(c, i18n.T("openFile")).OnClick(func() { acts.Do("openFile") })
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(12)).Children(func() {
+		ui.Text(i18n.T("appName")).Style(s.FontSize(20), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted))
+		ui.Text(i18n.F("emptyHint", map[string]any{"keys": keys})).
+			Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		ui.Button(i18n.T("openFile")).OnClick(func() { acts.Do("openFile") })
 	})
 }

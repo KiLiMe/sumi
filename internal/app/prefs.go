@@ -4,7 +4,6 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"sumi/internal/i18n"
@@ -46,7 +45,7 @@ var prefs = []pref{
 		value: func(s store.Settings) string { return decimal(s.FontSize) },
 		step: numberStep(1, func(s *store.Settings) *float32 { return &s.FontSize },
 			store.MinFontSize, store.MaxFontSize),
-		apply: func(st *editor.State, s store.Settings) { st.Font = ui.Font{Size: s.FontSize} },
+		apply: func(st *editor.State, s store.Settings) { st.Font = editor.Font{Size: s.FontSize} },
 	},
 	{
 		name: "lineHeight", kind: uiw.SettingNumber, label: "settingLineHeight",

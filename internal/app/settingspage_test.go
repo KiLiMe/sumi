@@ -241,15 +241,15 @@ func TestChangingASettingReachesTheTabsAndTheFile(t *testing.T) {
 func TestPreferencesOpensThePage(t *testing.T) {
 	noRealSettings(t)
 	a := newApp()
-	if a.state().Settings != nil {
+	if a.view.Settings.Peek() != nil {
 		t.Fatal("the settings page is open before it is asked for")
 	}
 	a.Do("preferences")
-	if a.state().Settings == nil {
+	if a.view.Settings.Peek() == nil {
 		t.Fatal("the settings page did not open")
 	}
 	a.Do("preferences")
-	if a.state().Settings != nil {
+	if a.view.Settings.Peek() != nil {
 		t.Fatal("the settings page is still open after being closed")
 	}
 }

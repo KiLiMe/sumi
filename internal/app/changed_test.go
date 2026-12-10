@@ -9,7 +9,6 @@ import (
 
 	"sumi/internal/codec"
 	"sumi/internal/i18n"
-	"sumi/internal/store"
 	"sumi/internal/sys"
 )
 
@@ -22,7 +21,7 @@ func TestStampFollowsTheFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("one\n"), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.open(path)
 	t0 := a.tabs[0]
 	if !t0.stamp.Known() {
@@ -57,7 +56,7 @@ func TestSavingRecordsTheNewStamp(t *testing.T) {
 	if err := os.WriteFile(path, []byte("one\n"), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.open(path)
 	tab := a.tabs[0]
 	tab.buf.Set("one\ntwo\n")
@@ -81,7 +80,7 @@ func TestCheckDiskOfAnUnchangedFileSaysNothing(t *testing.T) {
 	if err := os.WriteFile(path, []byte("one\n"), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.open(path)
 	a.message = ""
 	a.CheckDisk()
@@ -98,7 +97,7 @@ func TestCheckDiskSaysWhenAFileIsGoneOnce(t *testing.T) {
 	if err := os.WriteFile(path, []byte("one\n"), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.open(path)
 	if err := os.Remove(path); err != nil {
 		t.Fatalf("Remove: %v", err)
@@ -126,7 +125,7 @@ func TestReloadReadsTheFileAgain(t *testing.T) {
 	if err := os.WriteFile(path, []byte("one\n"), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.open(path)
 	tab := a.tabs[0]
 	tab.buf.Set("mine\n")
@@ -160,7 +159,7 @@ func TestReloadFileReadsTheTabInFrontAgain(t *testing.T) {
 	if err := os.WriteFile(path, []byte("one\n"), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.open(path)
 	a.active = 0
 
@@ -180,7 +179,7 @@ func TestReloadFileReadsTheTabInFrontAgain(t *testing.T) {
 // nothing to read, and says so rather than doing nothing.
 func TestReloadFileSaysWhenTheTabHasNoFile(t *testing.T) {
 	noRealSettings(t)
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.tabs = []*tab{a.newTab("", "draft", codec.Decoded{Text: "draft\n"})}
 	a.active = 0
 

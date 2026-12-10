@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -33,9 +34,9 @@ func bigText(size int) string {
 
 // frameTester draws a frame of a view holding st, in memory.
 func frameTester(st *editor.State) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			editor.View(c, st).Grow(1).FillWidth()
+	return ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			editor.View(st).Style(s.Grow(1), s.Width(s.Fill))
 		})
 	}, 1200, 800)
 }

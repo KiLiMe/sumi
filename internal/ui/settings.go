@@ -3,6 +3,7 @@ package ui
 import (
 	"strconv"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -67,24 +68,25 @@ func toggleSetting(name string) string { return "settingToggle:" + name }
 // The card is bounded by the window: a window shorter than the settings makes
 // the rows scroll, and the button that closes the page stays on it — a card
 // that ran past the bottom would hide the one way out.
-func settingsPage(c *ui.Context, p SettingsPage, acts Actions) {
-	t := c.Theme()
-	ui.Overlay(c, func() {
-		ui.Box(c).Absolute().Fill().Center().Background(ui.RGBA(0, 0, 0, 0.35)).Children(func() {
-			ui.Column(c).Width(460).MaxHeightPercent(94).Padding(20, 18).Gap(2).Radius(10).Background(t.Surface).
-				Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.35)).Children(func() {
-				ui.Text(c, p.Title).FontSize(15).Bold().TextColor(t.Text).Padding(0, 0, 0, 10)
-				ui.Scroll(c).Grow(1).Shrink(1).Width(420).Children(func() {
+func settingsPage(p SettingsPage, acts Actions) {
+	ui.Overlay(func() {
+		ui.Box().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center),
+			s.Background(s.RGBA(0, 0, 0, 0.35))).Children(func() {
+			ui.Column().Style(s.Width(460), s.MaxHeight(s.Percent(94)), s.Padding(20, 18), s.Gap(2), s.Radius(10),
+				s.Background(s.Palette.Surface),
+				s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: 0, Color: s.RGBA(0, 0, 0, 0.35)})).Children(func() {
+				ui.Text(p.Title).Style(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Padding(0, 0, 0, 10))
+				ui.ScrollView().Style(s.Grow(1), s.Shrink(1), s.Width(420)).Children(func() {
 					for _, row := range p.Rows {
-						settingLine(c, t, row, acts)
+						settingLine(row, acts)
 					}
 				})
 				if p.File != "" {
-					ui.Text(c, p.FileLabel+" "+p.File).FontSize(11).SingleLine().Ellipsis("…").
-						TextColor(t.TextMuted).Padding(0, 10, 0, 0)
+					ui.Text(p.FileLabel+" "+p.File).Style(s.FontSize(11), s.SingleLine(true), s.Ellipsis("…"),
+						s.TextColor(s.Palette.TextMuted), s.Padding(0, 10, 0, 0))
 				}
-				ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Padding(0, 12, 0, 0).Children(func() {
-					button(c, t, p.Done, func() { acts.Do("preferences") })
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.Padding(0, 12, 0, 0)).Children(func() {
+					pageButton(p.Done, func() { acts.Do("preferences") })
 				})
 			})
 		})
@@ -94,13 +96,13 @@ func settingsPage(c *ui.Context, p SettingsPage, acts Actions) {
 // settingLine draws one line: its name on the left and what is set now on
 // the right, with what changes it beside it. A switch answers a press on the
 // whole line, since the line is what it turns over.
-func settingLine(c *ui.Context, t *ui.Theme, row Setting, acts Actions) {
-	line := ui.Row(c).FillWidth().Height(32).AlignItems(ui.Center)
+func settingLine(row Setting, acts Actions) {
+	line := ui.Row().Style(s.Width(s.Fill), s.Height(32), s.Align(s.Center))
 	if row.Kind == SettingSwitch {
 		line.OnClick(func() { acts.Do(toggleSetting(row.Name)) })
 	}
 	line.Children(func() {
-		ui.Text(c, row.Label).FontSize(13).SingleLine().TextColor(t.Text).Grow(1)
+		ui.Text(row.Label).Style(s.FontSize(13), s.SingleLine(true), s.TextColor(s.Palette.Text), s.Grow(1))
 		switch row.Kind {
 		case SettingNumber, SettingChoice:
 			// The arrows carry the name of what they move, so that a reader
@@ -110,44 +112,38 @@ func settingLine(c *ui.Context, t *ui.Theme, row Setting, acts Actions) {
 				change = chooseSetting
 			}
 			step := func(dir int, glyph string) {
-				b := ui.Box(c).Size(24, 24).Radius(4).Center().Label(row.Label + " " + glyph).Shrink(0).
-					Background(t.Surface).OnClick(func() {
-					acts.Do(change(row.Name, dir))
-				})
-				if b.Hovered() {
-					b.Background(t.Border)
-				}
-				b.Children(func() {
-					ui.Text(c, glyph).FontSize(12).TextColor(t.Text)
-				})
+				ui.Box().
+					Style(s.Width(24), s.Height(24), s.Radius(4), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+						s.Cursor(s.CursorPointer), s.Background(s.Palette.Surface),
+						s.Hover(s.Background(s.Palette.Border))).
+					Label(row.Label + " " + glyph).
+					OnClick(func() { acts.Do(change(row.Name, dir)) }).
+					Children(func() {
+						ui.Text(glyph).Style(s.FontSize(12), s.TextColor(s.Palette.Text))
+					})
 			}
 			step(-1, "◂")
-			ui.Text(c, row.Value).FontSize(13).SingleLine().Width(96).TextAlign(ui.Center).
-				TextColor(t.Accent)
+			ui.Text(row.Value).Style(s.FontSize(13), s.SingleLine(true), s.Width(96), s.TextAlign(s.Center),
+				s.TextColor(s.Palette.Accent))
 			step(1, "▸")
 		case SettingSwitch:
 			// The line itself answers the press; the chip only shows what is
 			// set, lit when it is on.
-			chip := ui.Box(c).Height(24).Padding(8, 4).Radius(4).Center().
-				Background(t.Surface)
-			if line.Hovered() {
-				chip.Background(t.Border)
-			}
-			chip.Children(func() {
-				ui.Text(c, row.Value).FontSize(13).TextColor(t.Accent)
+			ui.Box().Style(s.Height(24), s.Padding(8, 4), s.Radius(4), s.Align(s.Center), s.Justify(s.Center),
+				s.Background(s.Palette.Surface), s.GroupHover(s.Background(s.Palette.Border))).Children(func() {
+				ui.Text(row.Value).Style(s.FontSize(13), s.TextColor(s.Palette.Accent))
 			})
 		}
 	})
 }
 
-// button is a pressable label, as the page's one button is.
-func button(c *ui.Context, t *ui.Theme, label string, on func()) {
-	b := ui.Box(c).Height(28).Padding(14, 4).Radius(5).Center().Label(label).
-		Background(t.Surface).OnClick(on)
-	if b.Hovered() {
-		b.Background(t.Border)
-	}
-	b.Children(func() {
-		ui.Text(c, label).FontSize(13).TextColor(t.Text)
-	})
+// pageButton is a pressable label, as the page's one button is.
+func pageButton(label string, on func()) {
+	ui.Box().Style(s.Height(28), s.Padding(14, 4), s.Radius(5), s.Align(s.Center), s.Justify(s.Center),
+		s.Cursor(s.CursorPointer), s.Background(s.Palette.Surface),
+		s.Hover(s.Background(s.Palette.Border))).
+		Label(label).OnClick(on).
+		Children(func() {
+			ui.Text(label).Style(s.FontSize(13), s.TextColor(s.Palette.Text))
+		})
 }

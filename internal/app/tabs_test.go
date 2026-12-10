@@ -7,13 +7,12 @@ import (
 	"testing"
 
 	"sumi/internal/codec"
-	"sumi/internal/store"
 )
 
 // tabsOf makes an app of the tabs named, with the middle one in front: the
 // commands on groups of tabs need a row to work on, and nothing else.
 func tabsOf(names ...string) *App {
-	a := &App{settings: store.Default()}
+	a := newApp()
 	for _, name := range names {
 		a.tabs = append(a.tabs, a.newTab("", name, codec.Decoded{}))
 	}
@@ -90,7 +89,7 @@ func TestSaveAllWritesEveryTabThatChanged(t *testing.T) {
 		}
 	}
 
-	a := &App{settings: store.Default()}
+	a := newApp()
 	for _, path := range []string{changed, quiet} {
 		a.tabs = append(a.tabs, a.newTab(path, filepath.Base(path), codec.Decoded{Text: "one\n"}))
 	}

@@ -16,8 +16,8 @@ func (a *App) openSearch(replace bool) {
 	if t == nil || a.win == nil {
 		return
 	}
+	a.search.SetTheme(a.settings.Theme)
 	a.search.Open(t.st, replace)
-	a.redraw()
 	if a.searchWindow != nil {
 		a.setSearchMode(replace)
 		a.searchWindow.Focus()
@@ -28,16 +28,13 @@ func (a *App) openSearch(replace bool) {
 		UseContentSize: true, MinWidth: 620, MinHeight: 248,
 		Parent: a.win, SkipTaskbar: true, AutoHideMenuBar: true,
 		DisableMinimize: true, DisableMaximize: true,
-		Content: ui.View(func(c *ui.Context) {
-			a.search.View(c, a.settings.Theme, a.redraw, a.closeSearch, a.setSearchMode)
-		}),
+		Content: ui.View(a.search.View(a.closeSearch, a.setSearchMode)),
 	})
 	a.searchWindow = w
 	w.OnClosed(func() {
 		if a.searchWindow == w {
 			a.searchWindow = nil
 			a.search.Close()
-			a.redraw()
 		}
 	})
 }

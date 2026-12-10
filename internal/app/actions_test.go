@@ -66,7 +66,7 @@ func TestMenuBarShowsTheGroupsInOrder(t *testing.T) {
 			want = append(want, i18n.T("languageMenu"))
 		}
 	}
-	a := &App{}
+	a := newApp()
 	var got []string
 	for _, it := range a.menu().Items() {
 		if it.Role != "" {

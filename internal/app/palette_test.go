@@ -26,20 +26,20 @@ func goFile(t *testing.T) *App {
 func TestPaletteListsTheCommands(t *testing.T) {
 	a := newApp()
 	a.TogglePalette()
-	page := a.state().Palette
+	page := a.palettePage()
 	if page == nil {
 		t.Fatal("the palette is open, and the view is given none")
 	}
-	if len(page.Items) != len(action.All) {
-		t.Errorf("the palette holds %d items, want the %d actions of the catalog", len(page.Items), len(action.All))
+	if len(page.Items.Peek()) != len(action.All) {
+		t.Errorf("the palette holds %d items, want the %d actions of the catalog", len(page.Items.Peek()), len(action.All))
 	}
-	for _, item := range page.Items {
+	for _, item := range page.Items.Peek() {
 		if item.Title == "" {
 			t.Errorf("an item of the palette has no title: %+v", item)
 		}
 	}
-	if !strings.Contains(strings.Join(titles(page), " "), i18n.T("newFile")) {
-		t.Errorf("the palette holds %v, want the command that opens a file", titles(page))
+	if !strings.Contains(strings.Join(titles(page.Items.Peek()), " "), i18n.T("newFile")) {
+		t.Errorf("the palette holds %v, want the command that opens a file", titles(page.Items.Peek()))
 	}
 }
 
@@ -48,10 +48,10 @@ func TestPaletteListsTheCommands(t *testing.T) {
 func TestPaletteOffersTheSymbolsOfTheTabInFront(t *testing.T) {
 	a := goFile(t)
 	a.TogglePalette()
-	page := a.state().Palette
+	page := a.palettePage()
 
 	got := map[string]string{}
-	for _, it := range page.Items {
+	for _, it := range page.Items.Peek() {
 		got[it.ID] = it.Title + " " + it.Detail
 	}
 	for _, want := range []string{"symbol:2", "symbol:4", "symbol:6"} {
@@ -72,14 +72,15 @@ func TestPaletteOffersTheSymbolsOfTheTabInFront(t *testing.T) {
 func TestPaletteKeepsWhatTheQueryNames(t *testing.T) {
 	a := newApp()
 	a.TogglePalette()
-	a.palette.query = "newfile"
+	a.palette.page.Query.Set("newfile")
+	a.PaletteQuery()
 
-	page := a.state().Palette
-	if len(page.Items) != 1 || page.Items[0].ID != "newFile" {
-		t.Fatalf("the query kept %v, want the command it names", titles(page))
+	page := a.palettePage()
+	if len(page.Items.Peek()) != 1 || page.Items.Peek()[0].ID != "newFile" {
+		t.Fatalf("the query kept %v, want the command it names", titles(page.Items.Peek()))
 	}
 	before := len(a.tabs)
-	a.PickPalette(a.palette.selected)
+	a.PickPalette(a.palette.page.Selected.Peek())
 	if len(a.tabs) != before+1 {
 		t.Errorf("%d tabs after picking New File, want %d", len(a.tabs), before+1)
 	}
@@ -102,7 +103,7 @@ func TestPickingASymbolGoesToItsLine(t *testing.T) {
 		}
 	}
 	if at < 0 {
-		t.Fatalf("the palette holds %v, want the item of the second function", titles(a.state().Palette))
+		t.Fatalf("the palette holds %v, want the item of the second function", titles(a.palettePage().Items.Peek()))
 	}
 	a.PickPalette(at)
 	if got := a.current().st.CursorPos().Line; got != 6 {
@@ -118,19 +119,20 @@ func TestPaletteMovesThroughTheWholeList(t *testing.T) {
 	n := len(a.kept())
 
 	a.MovePalette(-1)
-	if a.palette.selected != n-1 {
-		t.Errorf("selected %d after stepping back from the first item, want %d", a.palette.selected, n-1)
+	if a.palette.page.Selected.Peek() != n-1 {
+		t.Errorf("selected %d after stepping back from the first item, want %d", a.palette.page.Selected.Peek(), n-1)
 	}
 	a.MovePalette(1)
-	if a.palette.selected != 0 {
-		t.Errorf("selected %d after stepping on from the last, want 0", a.palette.selected)
+	if a.palette.page.Selected.Peek() != 0 {
+		t.Errorf("selected %d after stepping on from the last, want 0", a.palette.page.Selected.Peek())
 	}
 
 	// A query that keeps less than what was highlighted leaves the highlight
 	// in the list, as the view draws it.
 	a.MovePalette(5)
-	a.palette.query = "newfile"
-	if got := a.state().Palette.Selected; got != 0 {
+	a.palette.page.Query.Set("newfile")
+	a.PaletteQuery()
+	if got := a.palette.page.Selected.Peek(); got != 0 {
 		t.Errorf("the view highlights item %d of a list of one, want 0", got)
 	}
 }
@@ -153,12 +155,13 @@ func TestPalettePickingNothingRunsNothing(t *testing.T) {
 func TestPaletteKeysReachTheApp(t *testing.T) {
 	a := newApp()
 	a.TogglePalette()
-	a.palette.query = "newfile"
+	a.palette.page.Query.Set("newfile")
+	a.PaletteQuery()
 
 	before := len(a.tabs)
 	a.Do("paletteMove:1")
 	a.Do("paletteMove:-1")
-	a.Do("palettePick:" + strconv.Itoa(a.palette.selected))
+	a.Do("palettePick:" + strconv.Itoa(a.palette.page.Selected.Peek()))
 	if len(a.tabs) != before+1 {
 		t.Errorf("%d tabs after Enter on New File, want %d", len(a.tabs), before+1)
 	}
@@ -182,16 +185,16 @@ func TestPaletteTogglesAndCloses(t *testing.T) {
 		t.Fatal("the palette is not open after the action that opens it")
 	}
 	a.TogglePalette()
-	if a.palette.open || a.state().Palette != nil {
+	if a.palette.open || a.palettePage() != nil {
 		t.Error("the palette is still open after the action that closes it")
 	}
 	a.ClosePalette() // closing a closed palette changes nothing
 }
 
 // titles is the titles of the items of a palette, for a message.
-func titles(page *uiw.CommandPalette) []string {
-	out := make([]string, len(page.Items))
-	for i, it := range page.Items {
+func titles(items []uiw.PaletteItem) []string {
+	out := make([]string, len(items))
+	for i, it := range items {
 		out[i] = it.Title
 	}
 	return out
@@ -212,7 +215,7 @@ func TestALongTextKeepsTheCommands(t *testing.T) {
 	a.active = 0
 	a.TogglePalette()
 
-	items := a.state().Palette.Items
+	items := a.palettePage().Items.Peek()
 	if len(items) > palette.Limit {
 		t.Errorf("the palette holds %d items, want at most %d", len(items), palette.Limit)
 	}

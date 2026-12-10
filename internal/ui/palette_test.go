@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -16,10 +17,10 @@ func paletteOf(query string, selected int, n int) *CommandPalette {
 	}
 	return &CommandPalette{
 		Title:       "Command Palette",
-		Query:       &query,
+		Query:       ui.NewSignal(query),
 		Placeholder: "Type a command",
-		Items:       items,
-		Selected:    selected,
+		Items:       ui.NewSignalFunc(items, slices.Equal),
+		Selected:    ui.NewSignal(selected),
 		Empty:       "Nothing matches",
 		Hint:        "Enter runs",
 	}
@@ -29,8 +30,10 @@ func paletteOf(query string, selected int, n int) *CommandPalette {
 // shows every item with what it is on the right, and says which keys work.
 func TestPaletteSaysWhatItHolds(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Palette: paletteOf("", 0, 3)}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	p := paletteOf("", 0, 3)
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Palette.Set(p)
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	for _, text := range []string{"Command Palette", "Item 0", "Item 2", "Ctrl+A", "Enter runs"} {
 		if !tt.HasText(text) {
@@ -47,8 +50,9 @@ func TestPaletteSaysWhatItHolds(t *testing.T) {
 // rather than showing an empty card.
 func TestPaletteSaysWhenNothingMatches(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Palette: paletteOf("zzz", 0, 0)}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Palette.Set(paletteOf("zzz", 0, 0))
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	if !tt.HasText("Nothing matches") {
 		t.Errorf("texts %q: the palette says nothing matches", tt.Texts())
@@ -59,8 +63,10 @@ func TestPaletteSaysWhenNothingMatches(t *testing.T) {
 // holds in what the query kept.
 func TestPaletteRowsAreClicked(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Palette: paletteOf("", 0, 3)}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	p := paletteOf("", 0, 3)
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Palette.Set(p)
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	if err := tt.Click("Item 2"); err != nil {
 		t.Fatalf("clicking a row: %v (texts %q)", err, tt.Texts())
@@ -74,9 +80,10 @@ func TestPaletteRowsAreClicked(t *testing.T) {
 // highlight, Enter picks, Escape closes, and the letters go to the field.
 func TestPaletteKeysMoveAndPick(t *testing.T) {
 	acts := &recorder{}
-	query := ""
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Palette: paletteOf(query, 0, 3)}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	p := paletteOf("", 0, 3)
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Palette.Set(p)
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	for _, k := range []ui.Key{ui.KeyDown, ui.KeyUp, ui.KeyPageDown, ui.KeyPageUp, ui.KeyEnter, ui.KeyEscape} {
 		tt.Key(0, k)
@@ -90,10 +97,10 @@ func TestPaletteKeysMoveAndPick(t *testing.T) {
 
 	// A letter is the field's: it is typed in, not taken as a command.
 	tt.Type("save")
-	if s.Palette.Query == nil || *s.Palette.Query != "save" {
-		t.Errorf("query %q after typing, want save", *s.Palette.Query)
+	if got := p.Query.Peek(); got != "save" {
+		t.Errorf("query %q after typing, want save", got)
 	}
-	if len(acts.done) != len(want) {
+	if len(acts.done) != len(want)+1 || acts.done["paletteQuery"] != 1 {
 		t.Errorf("ran %v: a letter ran a command", acts.done)
 	}
 }
@@ -102,8 +109,9 @@ func TestPaletteKeysMoveAndPick(t *testing.T) {
 // the items around the highlighted one, not the first of them.
 func TestPaletteWindowFollowsTheSelection(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Palette: paletteOf("", 12, 14)}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Palette.Set(paletteOf("", 12, 14))
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	if tt.HasText("Item 0") {
 		t.Errorf("texts %q: the card slid past the first items", tt.Texts())
@@ -116,8 +124,7 @@ func TestPaletteWindowFollowsTheSelection(t *testing.T) {
 // TestPaletteClosedDrawsNothing: a nil palette is a window like any other.
 func TestPaletteClosedDrawsNothing(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	tt := ui.NewTester(View(modelOf(tabOf("one.go", "package one\n")), acts), 900, 600)
 
 	if tt.HasText("Command Palette") || tt.HasText("Enter runs") {
 		t.Errorf("texts %q: no palette is open, so none is drawn", tt.Texts())
@@ -129,8 +136,10 @@ func TestPaletteClosedDrawsNothing(t *testing.T) {
 // keys work with it there.
 func TestPaletteIsOverTheWindow(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Palette: paletteOf("", 0, 3)}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	p := paletteOf("", 0, 3)
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Palette.Set(p)
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	title, ok := tt.Find("Command Palette")
 	if !ok {

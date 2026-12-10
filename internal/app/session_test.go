@@ -8,14 +8,13 @@ import (
 
 	"sumi/internal/codec"
 	"sumi/internal/session"
-	"sumi/internal/store"
 )
 
 // TestSessionFilesListTabsInOrder: a session names the files of the window
 // in the order of its tabs, says which tab was in front, and leaves out a
 // tab that was never written.
 func TestSessionFilesListTabsInOrder(t *testing.T) {
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.tabs = []*tab{
 		a.newTab("/notes/a.txt", "a.txt", codec.Decoded{Text: "a"}),
 		a.newTab("", "untitled", codec.Decoded{}),
@@ -37,7 +36,7 @@ func TestSessionFilesListTabsInOrder(t *testing.T) {
 func TestWriteSessionFileIsReadBack(t *testing.T) {
 	noRealSettings(t)
 	path := filepath.Join(t.TempDir(), "session.sumisession")
-	a := &App{settings: store.Default()}
+	a := newApp()
 
 	if err := a.writeSession(path, []session.File{{Path: "/notes/a.txt", Caret: 2}, {Path: "/notes/b.txt"}}, 1); err != nil {
 		t.Fatal("writing the session failed")
@@ -72,13 +71,13 @@ func TestOpenSessionOpensTabsAndCountsGone(t *testing.T) {
 
 	// The session names a file that is no longer there between the two that
 	// are, so the tabs and the file in front both have to be found again.
-	a := &App{settings: store.Default()}
+	a := newApp()
 	spath := filepath.Join(dir, "mixed."+sessionExt)
 	if err := a.writeSession(spath, []session.File{{Path: first}, {Path: gone}, {Path: second}}, 2); err != nil {
 		t.Fatal("writing the session failed")
 	}
 
-	a = &App{settings: store.Default()}
+	a = newApp()
 	a.openSession(spath)
 	if len(a.tabs) != 2 {
 		t.Fatalf("the session opened %d tabs, want 2", len(a.tabs))
@@ -104,12 +103,12 @@ func TestOpenSessionOfRelativePaths(t *testing.T) {
 		t.Fatalf("WriteFile: %v", err)
 	}
 	spath := filepath.Join(dir, "session."+sessionExt)
-	a := &App{settings: store.Default()}
+	a := newApp()
 	if err := a.writeSession(spath, []session.File{{Path: "notes.txt"}}, 0); err != nil {
 		t.Fatal("writing the session failed")
 	}
 
-	a = &App{settings: store.Default()}
+	a = newApp()
 	a.openSession(spath)
 	if len(a.tabs) != 1 {
 		t.Fatalf("the session opened %d tabs, want 1", len(a.tabs))
@@ -127,7 +126,7 @@ func TestOpenSessionOfABrokenFileSaysSo(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{\"version\": 99}"), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.openSession(path)
 	if len(a.tabs) != 0 {
 		t.Errorf("a broken session opened %d tabs, want none", len(a.tabs))

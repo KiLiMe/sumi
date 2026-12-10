@@ -39,7 +39,7 @@ func TestLastSessionComesBackWithCarets(t *testing.T) {
 		}
 	}
 
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.tabs = []*tab{
 		a.newTab(first, "one.txt", codec.Decoded{Text: "first line\nsecond line\n"}),
 		a.newTab(second, "two.txt", codec.Decoded{Text: "first line\nsecond line\n"}),
@@ -54,7 +54,7 @@ func TestLastSessionComesBackWithCarets(t *testing.T) {
 		t.Fatalf("the session was not written: %v", err)
 	}
 
-	b := &App{settings: store.Default()}
+	b := newApp()
 	if !b.restoreLastSession() {
 		t.Fatal("the session of the last window did not come back")
 	}
@@ -83,14 +83,14 @@ func TestLastSessionIsRemovedWhenNoFileIsOpen(t *testing.T) {
 		t.Fatalf("WriteFile: %v", err)
 	}
 
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.tabs = []*tab{a.newTab("", "untitled", codec.Decoded{})}
 	a.saveLastSession()
 
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("the session of the last window is still there (%v)", err)
 	}
-	if b := (&App{settings: store.Default()}); b.restoreLastSession() {
+	if b := (newApp()); b.restoreLastSession() {
 		t.Error("a window with no session opened tabs")
 	}
 }
@@ -100,7 +100,7 @@ func TestLastSessionIsRemovedWhenNoFileIsOpen(t *testing.T) {
 func TestNoLastSessionOnTheFirstStart(t *testing.T) {
 	noRealSettings(t)
 	configHome(t)
-	a := &App{settings: store.Default()}
+	a := newApp()
 	if a.restoreLastSession() {
 		t.Error("a first start opened tabs")
 	}
@@ -119,7 +119,7 @@ func TestResumeSessionOffKeepsNoSession(t *testing.T) {
 	configHome(t)
 	settings := store.Default()
 	settings.ResumeSession = false
-	a := &App{settings: settings}
+	a := newTestApp(settings)
 	a.tabs = []*tab{a.newTab("/notes/a.txt", "a.txt", codec.Decoded{Text: "a"})}
 	a.saveLastSession()
 	if _, err := os.Stat(lastSessionFile()); !os.IsNotExist(err) {

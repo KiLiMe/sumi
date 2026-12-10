@@ -36,7 +36,9 @@ func In(locale string) Messages { return Messages{locale} }
 
 // AboutApp says "About Sumi"
 // in the language the app shows.
-func AboutApp() string { return In(i18n.Locale()).AboutApp() }
+func AboutApp() string {
+	return i18n.Say(func(l string) string { return In(l).AboutApp() })
+}
 
 // AboutApp says "About Sumi"
 // in the language of msgs.
@@ -46,7 +48,9 @@ func (msgs Messages) AboutApp() string {
 
 // AboutVersion says "Version {version}"
 // in the language the app shows.
-func AboutVersion(version string) string { return In(i18n.Locale()).AboutVersion(version) }
+func AboutVersion(version string) string {
+	return i18n.Say(func(l string) string { return In(l).AboutVersion(version) })
+}
 
 // AboutVersion says "Version {version}"
 // in the language of msgs.
@@ -56,7 +60,9 @@ func (msgs Messages) AboutVersion(version string) string {
 
 // AppName says "sumi"
 // in the language the app shows.
-func AppName() string { return In(i18n.Locale()).AppName() }
+func AppName() string {
+	return i18n.Say(func(l string) string { return In(l).AppName() })
+}
 
 // AppName says "sumi"
 // in the language of msgs.
@@ -66,7 +72,9 @@ func (msgs Messages) AppName() string {
 
 // Cancel says "Cancel"
 // in the language the app shows.
-func Cancel() string { return In(i18n.Locale()).Cancel() }
+func Cancel() string {
+	return i18n.Say(func(l string) string { return In(l).Cancel() })
+}
 
 // Cancel says "Cancel"
 // in the language of msgs.
@@ -76,7 +84,9 @@ func (msgs Messages) Cancel() string {
 
 // ChangedOnDisk says "{name} was changed by another program. Read it again?"
 // in the language the app shows.
-func ChangedOnDisk(name string) string { return In(i18n.Locale()).ChangedOnDisk(name) }
+func ChangedOnDisk(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ChangedOnDisk(name) })
+}
 
 // ChangedOnDisk says "{name} was changed by another program. Read it again?"
 // in the language of msgs.
@@ -86,7 +96,9 @@ func (msgs Messages) ChangedOnDisk(name string) string {
 
 // ChangedOnDiskTitle says "File Changed"
 // in the language the app shows.
-func ChangedOnDiskTitle() string { return In(i18n.Locale()).ChangedOnDiskTitle() }
+func ChangedOnDiskTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ChangedOnDiskTitle() })
+}
 
 // ChangedOnDiskTitle says "File Changed"
 // in the language of msgs.
@@ -96,7 +108,9 @@ func (msgs Messages) ChangedOnDiskTitle() string {
 
 // ChangedOnDiskUnsaved says "{name} was changed by another program, and this window has changes of its own. Keep what is here, or read the file ag…"
 // in the language the app shows.
-func ChangedOnDiskUnsaved(name string) string { return In(i18n.Locale()).ChangedOnDiskUnsaved(name) }
+func ChangedOnDiskUnsaved(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ChangedOnDiskUnsaved(name) })
+}
 
 // ChangedOnDiskUnsaved says "{name} was changed by another program, and this window has changes of its own. Keep what is here, or read the file ag…"
 // in the language of msgs.
@@ -106,7 +120,9 @@ func (msgs Messages) ChangedOnDiskUnsaved(name string) string {
 
 // CloseAllTabs says "Close All Tabs"
 // in the language the app shows.
-func CloseAllTabs() string { return In(i18n.Locale()).CloseAllTabs() }
+func CloseAllTabs() string {
+	return i18n.Say(func(l string) string { return In(l).CloseAllTabs() })
+}
 
 // CloseAllTabs says "Close All Tabs"
 // in the language of msgs.
@@ -116,7 +132,9 @@ func (msgs Messages) CloseAllTabs() string {
 
 // CloseOtherTabs says "Close Other Tabs"
 // in the language the app shows.
-func CloseOtherTabs() string { return In(i18n.Locale()).CloseOtherTabs() }
+func CloseOtherTabs() string {
+	return i18n.Say(func(l string) string { return In(l).CloseOtherTabs() })
+}
 
 // CloseOtherTabs says "Close Other Tabs"
 // in the language of msgs.
@@ -126,7 +144,9 @@ func (msgs Messages) CloseOtherTabs() string {
 
 // CloseTab says "Close Tab"
 // in the language the app shows.
-func CloseTab() string { return In(i18n.Locale()).CloseTab() }
+func CloseTab() string {
+	return i18n.Say(func(l string) string { return In(l).CloseTab() })
+}
 
 // CloseTab says "Close Tab"
 // in the language of msgs.
@@ -136,7 +156,9 @@ func (msgs Messages) CloseTab() string {
 
 // CloseTabAsk says "{name} has changes. Close it and lose them?"
 // in the language the app shows.
-func CloseTabAsk(name string) string { return In(i18n.Locale()).CloseTabAsk(name) }
+func CloseTabAsk(name string) string {
+	return i18n.Say(func(l string) string { return In(l).CloseTabAsk(name) })
+}
 
 // CloseTabAsk says "{name} has changes. Close it and lose them?"
 // in the language of msgs.
@@ -146,7 +168,9 @@ func (msgs Messages) CloseTabAsk(name string) string {
 
 // CloseTabsLeft says "Close Tabs to the Left"
 // in the language the app shows.
-func CloseTabsLeft() string { return In(i18n.Locale()).CloseTabsLeft() }
+func CloseTabsLeft() string {
+	return i18n.Say(func(l string) string { return In(l).CloseTabsLeft() })
+}
 
 // CloseTabsLeft says "Close Tabs to the Left"
 // in the language of msgs.
@@ -156,7 +180,9 @@ func (msgs Messages) CloseTabsLeft() string {
 
 // CloseTabsRight says "Close Tabs to the Right"
 // in the language the app shows.
-func CloseTabsRight() string { return In(i18n.Locale()).CloseTabsRight() }
+func CloseTabsRight() string {
+	return i18n.Say(func(l string) string { return In(l).CloseTabsRight() })
+}
 
 // CloseTabsRight says "Close Tabs to the Right"
 // in the language of msgs.
@@ -166,7 +192,9 @@ func (msgs Messages) CloseTabsRight() string {
 
 // CommandPalette says "Command Palette…"
 // in the language the app shows.
-func CommandPalette() string { return In(i18n.Locale()).CommandPalette() }
+func CommandPalette() string {
+	return i18n.Say(func(l string) string { return In(l).CommandPalette() })
+}
 
 // CommandPalette says "Command Palette…"
 // in the language of msgs.
@@ -176,7 +204,9 @@ func (msgs Messages) CommandPalette() string {
 
 // Copy says "Copy"
 // in the language the app shows.
-func Copy() string { return In(i18n.Locale()).Copy() }
+func Copy() string {
+	return i18n.Say(func(l string) string { return In(l).Copy() })
+}
 
 // Copy says "Copy"
 // in the language of msgs.
@@ -186,7 +216,9 @@ func (msgs Messages) Copy() string {
 
 // CopyName says "Copy File Name"
 // in the language the app shows.
-func CopyName() string { return In(i18n.Locale()).CopyName() }
+func CopyName() string {
+	return i18n.Say(func(l string) string { return In(l).CopyName() })
+}
 
 // CopyName says "Copy File Name"
 // in the language of msgs.
@@ -196,7 +228,9 @@ func (msgs Messages) CopyName() string {
 
 // CopyPath says "Copy File Path"
 // in the language the app shows.
-func CopyPath() string { return In(i18n.Locale()).CopyPath() }
+func CopyPath() string {
+	return i18n.Say(func(l string) string { return In(l).CopyPath() })
+}
 
 // CopyPath says "Copy File Path"
 // in the language of msgs.
@@ -206,7 +240,9 @@ func (msgs Messages) CopyPath() string {
 
 // Cut says "Cut"
 // in the language the app shows.
-func Cut() string { return In(i18n.Locale()).Cut() }
+func Cut() string {
+	return i18n.Say(func(l string) string { return In(l).Cut() })
+}
 
 // Cut says "Cut"
 // in the language of msgs.
@@ -216,7 +252,9 @@ func (msgs Messages) Cut() string {
 
 // Discard says "Close Without Saving"
 // in the language the app shows.
-func Discard() string { return In(i18n.Locale()).Discard() }
+func Discard() string {
+	return i18n.Say(func(l string) string { return In(l).Discard() })
+}
 
 // Discard says "Close Without Saving"
 // in the language of msgs.
@@ -226,7 +264,9 @@ func (msgs Messages) Discard() string {
 
 // DroppedFolder says "{path} is a folder, and the editor opens files."
 // in the language the app shows.
-func DroppedFolder(path string) string { return In(i18n.Locale()).DroppedFolder(path) }
+func DroppedFolder(path string) string {
+	return i18n.Say(func(l string) string { return In(l).DroppedFolder(path) })
+}
 
 // DroppedFolder says "{path} is a folder, and the editor opens files."
 // in the language of msgs.
@@ -236,7 +276,9 @@ func (msgs Messages) DroppedFolder(path string) string {
 
 // DuplicateLine says "Duplicate Line"
 // in the language the app shows.
-func DuplicateLine() string { return In(i18n.Locale()).DuplicateLine() }
+func DuplicateLine() string {
+	return i18n.Say(func(l string) string { return In(l).DuplicateLine() })
+}
 
 // DuplicateLine says "Duplicate Line"
 // in the language of msgs.
@@ -246,7 +288,9 @@ func (msgs Messages) DuplicateLine() string {
 
 // EditMenu says "Edit"
 // in the language the app shows.
-func EditMenu() string { return In(i18n.Locale()).EditMenu() }
+func EditMenu() string {
+	return i18n.Say(func(l string) string { return In(l).EditMenu() })
+}
 
 // EditMenu says "Edit"
 // in the language of msgs.
@@ -256,7 +300,9 @@ func (msgs Messages) EditMenu() string {
 
 // EmptyHint says "Press {keys} to open a file."
 // in the language the app shows.
-func EmptyHint(keys string) string { return In(i18n.Locale()).EmptyHint(keys) }
+func EmptyHint(keys string) string {
+	return i18n.Say(func(l string) string { return In(l).EmptyHint(keys) })
+}
 
 // EmptyHint says "Press {keys} to open a file."
 // in the language of msgs.
@@ -266,7 +312,9 @@ func (msgs Messages) EmptyHint(keys string) string {
 
 // EncodingMenu says "Encoding"
 // in the language the app shows.
-func EncodingMenu() string { return In(i18n.Locale()).EncodingMenu() }
+func EncodingMenu() string {
+	return i18n.Say(func(l string) string { return In(l).EncodingMenu() })
+}
 
 // EncodingMenu says "Encoding"
 // in the language of msgs.
@@ -276,7 +324,9 @@ func (msgs Messages) EncodingMenu() string {
 
 // FileGone says "{path} is no longer on the disk"
 // in the language the app shows.
-func FileGone(path string) string { return In(i18n.Locale()).FileGone(path) }
+func FileGone(path string) string {
+	return i18n.Say(func(l string) string { return In(l).FileGone(path) })
+}
 
 // FileGone says "{path} is no longer on the disk"
 // in the language of msgs.
@@ -286,7 +336,9 @@ func (msgs Messages) FileGone(path string) string {
 
 // FileMenu says "File"
 // in the language the app shows.
-func FileMenu() string { return In(i18n.Locale()).FileMenu() }
+func FileMenu() string {
+	return i18n.Say(func(l string) string { return In(l).FileMenu() })
+}
 
 // FileMenu says "File"
 // in the language of msgs.
@@ -296,7 +348,9 @@ func (msgs Messages) FileMenu() string {
 
 // Find says "Find"
 // in the language the app shows.
-func Find() string { return In(i18n.Locale()).Find() }
+func Find() string {
+	return i18n.Say(func(l string) string { return In(l).Find() })
+}
 
 // Find says "Find"
 // in the language of msgs.
@@ -306,7 +360,9 @@ func (msgs Messages) Find() string {
 
 // FindNext says "Find Next"
 // in the language the app shows.
-func FindNext() string { return In(i18n.Locale()).FindNext() }
+func FindNext() string {
+	return i18n.Say(func(l string) string { return In(l).FindNext() })
+}
 
 // FindNext says "Find Next"
 // in the language of msgs.
@@ -316,7 +372,9 @@ func (msgs Messages) FindNext() string {
 
 // FindPrevious says "Find Previous"
 // in the language the app shows.
-func FindPrevious() string { return In(i18n.Locale()).FindPrevious() }
+func FindPrevious() string {
+	return i18n.Say(func(l string) string { return In(l).FindPrevious() })
+}
 
 // FindPrevious says "Find Previous"
 // in the language of msgs.
@@ -326,7 +384,9 @@ func (msgs Messages) FindPrevious() string {
 
 // FirstTab says "First Tab"
 // in the language the app shows.
-func FirstTab() string { return In(i18n.Locale()).FirstTab() }
+func FirstTab() string {
+	return i18n.Say(func(l string) string { return In(l).FirstTab() })
+}
 
 // FirstTab says "First Tab"
 // in the language of msgs.
@@ -336,7 +396,9 @@ func (msgs Messages) FirstTab() string {
 
 // FormatMenu says "Format"
 // in the language the app shows.
-func FormatMenu() string { return In(i18n.Locale()).FormatMenu() }
+func FormatMenu() string {
+	return i18n.Say(func(l string) string { return In(l).FormatMenu() })
+}
 
 // FormatMenu says "Format"
 // in the language of msgs.
@@ -346,7 +408,9 @@ func (msgs Messages) FormatMenu() string {
 
 // GoToLine says "Go to Line…"
 // in the language the app shows.
-func GoToLine() string { return In(i18n.Locale()).GoToLine() }
+func GoToLine() string {
+	return i18n.Say(func(l string) string { return In(l).GoToLine() })
+}
 
 // GoToLine says "Go to Line…"
 // in the language of msgs.
@@ -356,7 +420,9 @@ func (msgs Messages) GoToLine() string {
 
 // HelpMenu says "Help"
 // in the language the app shows.
-func HelpMenu() string { return In(i18n.Locale()).HelpMenu() }
+func HelpMenu() string {
+	return i18n.Say(func(l string) string { return In(l).HelpMenu() })
+}
 
 // HelpMenu says "Help"
 // in the language of msgs.
@@ -366,7 +432,9 @@ func (msgs Messages) HelpMenu() string {
 
 // KeepAsIs says "Leave It"
 // in the language the app shows.
-func KeepAsIs() string { return In(i18n.Locale()).KeepAsIs() }
+func KeepAsIs() string {
+	return i18n.Say(func(l string) string { return In(l).KeepAsIs() })
+}
 
 // KeepAsIs says "Leave It"
 // in the language of msgs.
@@ -376,7 +444,9 @@ func (msgs Messages) KeepAsIs() string {
 
 // KeepMine says "Keep Mine"
 // in the language the app shows.
-func KeepMine() string { return In(i18n.Locale()).KeepMine() }
+func KeepMine() string {
+	return i18n.Say(func(l string) string { return In(l).KeepMine() })
+}
 
 // KeepMine says "Keep Mine"
 // in the language of msgs.
@@ -386,7 +456,9 @@ func (msgs Messages) KeepMine() string {
 
 // LanguageMenu says "Syntax Highlighting"
 // in the language the app shows.
-func LanguageMenu() string { return In(i18n.Locale()).LanguageMenu() }
+func LanguageMenu() string {
+	return i18n.Say(func(l string) string { return In(l).LanguageMenu() })
+}
 
 // LanguageMenu says "Syntax Highlighting"
 // in the language of msgs.
@@ -396,7 +468,9 @@ func (msgs Messages) LanguageMenu() string {
 
 // LastTab says "Last Tab"
 // in the language the app shows.
-func LastTab() string { return In(i18n.Locale()).LastTab() }
+func LastTab() string {
+	return i18n.Say(func(l string) string { return In(l).LastTab() })
+}
 
 // LastTab says "Last Tab"
 // in the language of msgs.
@@ -406,7 +480,9 @@ func (msgs Messages) LastTab() string {
 
 // LineEndingCrLf says "Convert to CR+LF"
 // in the language the app shows.
-func LineEndingCrLf() string { return In(i18n.Locale()).LineEndingCrLf() }
+func LineEndingCrLf() string {
+	return i18n.Say(func(l string) string { return In(l).LineEndingCrLf() })
+}
 
 // LineEndingCrLf says "Convert to CR+LF"
 // in the language of msgs.
@@ -416,7 +492,9 @@ func (msgs Messages) LineEndingCrLf() string {
 
 // LineEndingLf says "Convert to LF"
 // in the language the app shows.
-func LineEndingLf() string { return In(i18n.Locale()).LineEndingLf() }
+func LineEndingLf() string {
+	return i18n.Say(func(l string) string { return In(l).LineEndingLf() })
+}
 
 // LineEndingLf says "Convert to LF"
 // in the language of msgs.
@@ -426,7 +504,9 @@ func (msgs Messages) LineEndingLf() string {
 
 // Modified says "Edited"
 // in the language the app shows.
-func Modified() string { return In(i18n.Locale()).Modified() }
+func Modified() string {
+	return i18n.Say(func(l string) string { return In(l).Modified() })
+}
 
 // Modified says "Edited"
 // in the language of msgs.
@@ -436,7 +516,9 @@ func (msgs Messages) Modified() string {
 
 // MoveLineDown says "Move Line Down"
 // in the language the app shows.
-func MoveLineDown() string { return In(i18n.Locale()).MoveLineDown() }
+func MoveLineDown() string {
+	return i18n.Say(func(l string) string { return In(l).MoveLineDown() })
+}
 
 // MoveLineDown says "Move Line Down"
 // in the language of msgs.
@@ -446,7 +528,9 @@ func (msgs Messages) MoveLineDown() string {
 
 // MoveLineUp says "Move Line Up"
 // in the language the app shows.
-func MoveLineUp() string { return In(i18n.Locale()).MoveLineUp() }
+func MoveLineUp() string {
+	return i18n.Say(func(l string) string { return In(l).MoveLineUp() })
+}
 
 // MoveLineUp says "Move Line Up"
 // in the language of msgs.
@@ -456,7 +540,9 @@ func (msgs Messages) MoveLineUp() string {
 
 // NewFile says "New File"
 // in the language the app shows.
-func NewFile() string { return In(i18n.Locale()).NewFile() }
+func NewFile() string {
+	return i18n.Say(func(l string) string { return In(l).NewFile() })
+}
 
 // NewFile says "New File"
 // in the language of msgs.
@@ -466,7 +552,9 @@ func (msgs Messages) NewFile() string {
 
 // NextTab says "Next Tab"
 // in the language the app shows.
-func NextTab() string { return In(i18n.Locale()).NextTab() }
+func NextTab() string {
+	return i18n.Say(func(l string) string { return In(l).NextTab() })
+}
 
 // NextTab says "Next Tab"
 // in the language of msgs.
@@ -476,7 +564,9 @@ func (msgs Messages) NextTab() string {
 
 // OpenFailed says "Could not open {path}"
 // in the language the app shows.
-func OpenFailed(path string) string { return In(i18n.Locale()).OpenFailed(path) }
+func OpenFailed(path string) string {
+	return i18n.Say(func(l string) string { return In(l).OpenFailed(path) })
+}
 
 // OpenFailed says "Could not open {path}"
 // in the language of msgs.
@@ -486,7 +576,9 @@ func (msgs Messages) OpenFailed(path string) string {
 
 // OpenFile says "Open File…"
 // in the language the app shows.
-func OpenFile() string { return In(i18n.Locale()).OpenFile() }
+func OpenFile() string {
+	return i18n.Say(func(l string) string { return In(l).OpenFile() })
+}
 
 // OpenFile says "Open File…"
 // in the language of msgs.
@@ -496,7 +588,9 @@ func (msgs Messages) OpenFile() string {
 
 // OpenFolder says "Open Folder…"
 // in the language the app shows.
-func OpenFolder() string { return In(i18n.Locale()).OpenFolder() }
+func OpenFolder() string {
+	return i18n.Say(func(l string) string { return In(l).OpenFolder() })
+}
 
 // OpenFolder says "Open Folder…"
 // in the language of msgs.
@@ -506,7 +600,9 @@ func (msgs Messages) OpenFolder() string {
 
 // OpenSession says "Open Session…"
 // in the language the app shows.
-func OpenSession() string { return In(i18n.Locale()).OpenSession() }
+func OpenSession() string {
+	return i18n.Say(func(l string) string { return In(l).OpenSession() })
+}
 
 // OpenSession says "Open Session…"
 // in the language of msgs.
@@ -516,7 +612,9 @@ func (msgs Messages) OpenSession() string {
 
 // Overwrite says "Overwrite"
 // in the language the app shows.
-func Overwrite() string { return In(i18n.Locale()).Overwrite() }
+func Overwrite() string {
+	return i18n.Say(func(l string) string { return In(l).Overwrite() })
+}
 
 // Overwrite says "Overwrite"
 // in the language of msgs.
@@ -526,7 +624,9 @@ func (msgs Messages) Overwrite() string {
 
 // OverwriteAsk says "{name} was changed by another program since this window read it. Saving writes over that change."
 // in the language the app shows.
-func OverwriteAsk(name string) string { return In(i18n.Locale()).OverwriteAsk(name) }
+func OverwriteAsk(name string) string {
+	return i18n.Say(func(l string) string { return In(l).OverwriteAsk(name) })
+}
 
 // OverwriteAsk says "{name} was changed by another program since this window read it. Saving writes over that change."
 // in the language of msgs.
@@ -536,7 +636,9 @@ func (msgs Messages) OverwriteAsk(name string) string {
 
 // OverwriteTitle says "Overwrite a File?"
 // in the language the app shows.
-func OverwriteTitle() string { return In(i18n.Locale()).OverwriteTitle() }
+func OverwriteTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OverwriteTitle() })
+}
 
 // OverwriteTitle says "Overwrite a File?"
 // in the language of msgs.
@@ -546,7 +648,9 @@ func (msgs Messages) OverwriteTitle() string {
 
 // PaletteEmpty says "Nothing matches"
 // in the language the app shows.
-func PaletteEmpty() string { return In(i18n.Locale()).PaletteEmpty() }
+func PaletteEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).PaletteEmpty() })
+}
 
 // PaletteEmpty says "Nothing matches"
 // in the language of msgs.
@@ -556,7 +660,9 @@ func (msgs Messages) PaletteEmpty() string {
 
 // PaletteHint says "↑ ↓ choose · Enter run · Esc close"
 // in the language the app shows.
-func PaletteHint() string { return In(i18n.Locale()).PaletteHint() }
+func PaletteHint() string {
+	return i18n.Say(func(l string) string { return In(l).PaletteHint() })
+}
 
 // PaletteHint says "↑ ↓ choose · Enter run · Esc close"
 // in the language of msgs.
@@ -566,7 +672,9 @@ func (msgs Messages) PaletteHint() string {
 
 // PalettePlaceholder says "Type a command, or the name of something in this file"
 // in the language the app shows.
-func PalettePlaceholder() string { return In(i18n.Locale()).PalettePlaceholder() }
+func PalettePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).PalettePlaceholder() })
+}
 
 // PalettePlaceholder says "Type a command, or the name of something in this file"
 // in the language of msgs.
@@ -576,7 +684,9 @@ func (msgs Messages) PalettePlaceholder() string {
 
 // PaletteTitle says "Command Palette"
 // in the language the app shows.
-func PaletteTitle() string { return In(i18n.Locale()).PaletteTitle() }
+func PaletteTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PaletteTitle() })
+}
 
 // PaletteTitle says "Command Palette"
 // in the language of msgs.
@@ -586,7 +696,9 @@ func (msgs Messages) PaletteTitle() string {
 
 // Paste says "Paste"
 // in the language the app shows.
-func Paste() string { return In(i18n.Locale()).Paste() }
+func Paste() string {
+	return i18n.Say(func(l string) string { return In(l).Paste() })
+}
 
 // Paste says "Paste"
 // in the language of msgs.
@@ -596,7 +708,9 @@ func (msgs Messages) Paste() string {
 
 // Preferences says "Preferences…"
 // in the language the app shows.
-func Preferences() string { return In(i18n.Locale()).Preferences() }
+func Preferences() string {
+	return i18n.Say(func(l string) string { return In(l).Preferences() })
+}
 
 // Preferences says "Preferences…"
 // in the language of msgs.
@@ -606,7 +720,9 @@ func (msgs Messages) Preferences() string {
 
 // PreviousTab says "Previous Tab"
 // in the language the app shows.
-func PreviousTab() string { return In(i18n.Locale()).PreviousTab() }
+func PreviousTab() string {
+	return i18n.Say(func(l string) string { return In(l).PreviousTab() })
+}
 
 // PreviousTab says "Previous Tab"
 // in the language of msgs.
@@ -616,7 +732,9 @@ func (msgs Messages) PreviousTab() string {
 
 // Quit says "Quit"
 // in the language the app shows.
-func Quit() string { return In(i18n.Locale()).Quit() }
+func Quit() string {
+	return i18n.Say(func(l string) string { return In(l).Quit() })
+}
 
 // Quit says "Quit"
 // in the language of msgs.
@@ -626,7 +744,9 @@ func (msgs Messages) Quit() string {
 
 // QuitAsk says "{count} files have changes that are not saved. Quit anyway?"
 // in the language the app shows.
-func QuitAsk(count string) string { return In(i18n.Locale()).QuitAsk(count) }
+func QuitAsk(count string) string {
+	return i18n.Say(func(l string) string { return In(l).QuitAsk(count) })
+}
 
 // QuitAsk says "{count} files have changes that are not saved. Quit anyway?"
 // in the language of msgs.
@@ -636,7 +756,9 @@ func (msgs Messages) QuitAsk(count string) string {
 
 // Redo says "Redo"
 // in the language the app shows.
-func Redo() string { return In(i18n.Locale()).Redo() }
+func Redo() string {
+	return i18n.Say(func(l string) string { return In(l).Redo() })
+}
 
 // Redo says "Redo"
 // in the language of msgs.
@@ -646,7 +768,9 @@ func (msgs Messages) Redo() string {
 
 // Reload says "Read Again"
 // in the language the app shows.
-func Reload() string { return In(i18n.Locale()).Reload() }
+func Reload() string {
+	return i18n.Say(func(l string) string { return In(l).Reload() })
+}
 
 // Reload says "Read Again"
 // in the language of msgs.
@@ -656,7 +780,9 @@ func (msgs Messages) Reload() string {
 
 // ReloadFile says "Read Again from Disk"
 // in the language the app shows.
-func ReloadFile() string { return In(i18n.Locale()).ReloadFile() }
+func ReloadFile() string {
+	return i18n.Say(func(l string) string { return In(l).ReloadFile() })
+}
 
 // ReloadFile says "Read Again from Disk"
 // in the language of msgs.
@@ -666,7 +792,9 @@ func (msgs Messages) ReloadFile() string {
 
 // ReloadNoFile says "This tab has no file yet, so there is nothing to read again."
 // in the language the app shows.
-func ReloadNoFile() string { return In(i18n.Locale()).ReloadNoFile() }
+func ReloadNoFile() string {
+	return i18n.Say(func(l string) string { return In(l).ReloadNoFile() })
+}
 
 // ReloadNoFile says "This tab has no file yet, so there is nothing to read again."
 // in the language of msgs.
@@ -676,7 +804,9 @@ func (msgs Messages) ReloadNoFile() string {
 
 // ReloadTitle says "Read Again"
 // in the language the app shows.
-func ReloadTitle() string { return In(i18n.Locale()).ReloadTitle() }
+func ReloadTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ReloadTitle() })
+}
 
 // ReloadTitle says "Read Again"
 // in the language of msgs.
@@ -686,7 +816,9 @@ func (msgs Messages) ReloadTitle() string {
 
 // ReloadUnsaved says "{name} has changes that are not saved. Reading the file again throws them away."
 // in the language the app shows.
-func ReloadUnsaved(name string) string { return In(i18n.Locale()).ReloadUnsaved(name) }
+func ReloadUnsaved(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ReloadUnsaved(name) })
+}
 
 // ReloadUnsaved says "{name} has changes that are not saved. Reading the file again throws them away."
 // in the language of msgs.
@@ -696,7 +828,9 @@ func (msgs Messages) ReloadUnsaved(name string) string {
 
 // Reloaded says "Read {path} again from the disk"
 // in the language the app shows.
-func Reloaded(path string) string { return In(i18n.Locale()).Reloaded(path) }
+func Reloaded(path string) string {
+	return i18n.Say(func(l string) string { return In(l).Reloaded(path) })
+}
 
 // Reloaded says "Read {path} again from the disk"
 // in the language of msgs.
@@ -706,7 +840,9 @@ func (msgs Messages) Reloaded(path string) string {
 
 // Replace says "Replace"
 // in the language the app shows.
-func Replace() string { return In(i18n.Locale()).Replace() }
+func Replace() string {
+	return i18n.Say(func(l string) string { return In(l).Replace() })
+}
 
 // Replace says "Replace"
 // in the language of msgs.
@@ -716,7 +852,9 @@ func (msgs Messages) Replace() string {
 
 // ResumeSession says "Reopen the Files of the Last Window"
 // in the language the app shows.
-func ResumeSession() string { return In(i18n.Locale()).ResumeSession() }
+func ResumeSession() string {
+	return i18n.Say(func(l string) string { return In(l).ResumeSession() })
+}
 
 // ResumeSession says "Reopen the Files of the Last Window"
 // in the language of msgs.
@@ -726,7 +864,9 @@ func (msgs Messages) ResumeSession() string {
 
 // SaveAllFiles says "Save All"
 // in the language the app shows.
-func SaveAllFiles() string { return In(i18n.Locale()).SaveAllFiles() }
+func SaveAllFiles() string {
+	return i18n.Say(func(l string) string { return In(l).SaveAllFiles() })
+}
 
 // SaveAllFiles says "Save All"
 // in the language of msgs.
@@ -736,7 +876,9 @@ func (msgs Messages) SaveAllFiles() string {
 
 // SaveFailed says "Could not save {path}"
 // in the language the app shows.
-func SaveFailed(path string) string { return In(i18n.Locale()).SaveFailed(path) }
+func SaveFailed(path string) string {
+	return i18n.Say(func(l string) string { return In(l).SaveFailed(path) })
+}
 
 // SaveFailed says "Could not save {path}"
 // in the language of msgs.
@@ -746,7 +888,9 @@ func (msgs Messages) SaveFailed(path string) string {
 
 // SaveFile says "Save"
 // in the language the app shows.
-func SaveFile() string { return In(i18n.Locale()).SaveFile() }
+func SaveFile() string {
+	return i18n.Say(func(l string) string { return In(l).SaveFile() })
+}
 
 // SaveFile says "Save"
 // in the language of msgs.
@@ -756,7 +900,9 @@ func (msgs Messages) SaveFile() string {
 
 // SaveFileAs says "Save As…"
 // in the language the app shows.
-func SaveFileAs() string { return In(i18n.Locale()).SaveFileAs() }
+func SaveFileAs() string {
+	return i18n.Say(func(l string) string { return In(l).SaveFileAs() })
+}
 
 // SaveFileAs says "Save As…"
 // in the language of msgs.
@@ -766,7 +912,9 @@ func (msgs Messages) SaveFileAs() string {
 
 // SaveSession says "Save Session…"
 // in the language the app shows.
-func SaveSession() string { return In(i18n.Locale()).SaveSession() }
+func SaveSession() string {
+	return i18n.Say(func(l string) string { return In(l).SaveSession() })
+}
 
 // SaveSession says "Save Session…"
 // in the language of msgs.
@@ -776,7 +924,9 @@ func (msgs Messages) SaveSession() string {
 
 // SearchClearHistory says "Clear History"
 // in the language the app shows.
-func SearchClearHistory() string { return In(i18n.Locale()).SearchClearHistory() }
+func SearchClearHistory() string {
+	return i18n.Say(func(l string) string { return In(l).SearchClearHistory() })
+}
 
 // SearchClearHistory says "Clear History"
 // in the language of msgs.
@@ -786,7 +936,9 @@ func (msgs Messages) SearchClearHistory() string {
 
 // SearchCloseAfter says "Close after action"
 // in the language the app shows.
-func SearchCloseAfter() string { return In(i18n.Locale()).SearchCloseAfter() }
+func SearchCloseAfter() string {
+	return i18n.Say(func(l string) string { return In(l).SearchCloseAfter() })
+}
 
 // SearchCloseAfter says "Close after action"
 // in the language of msgs.
@@ -796,7 +948,9 @@ func (msgs Messages) SearchCloseAfter() string {
 
 // SearchEmptyReplacement says "Empty replacement"
 // in the language the app shows.
-func SearchEmptyReplacement() string { return In(i18n.Locale()).SearchEmptyReplacement() }
+func SearchEmptyReplacement() string {
+	return i18n.Say(func(l string) string { return In(l).SearchEmptyReplacement() })
+}
 
 // SearchEmptyReplacement says "Empty replacement"
 // in the language of msgs.
@@ -806,7 +960,9 @@ func (msgs Messages) SearchEmptyReplacement() string {
 
 // SearchFindAll says "Find All"
 // in the language the app shows.
-func SearchFindAll() string { return In(i18n.Locale()).SearchFindAll() }
+func SearchFindAll() string {
+	return i18n.Say(func(l string) string { return In(l).SearchFindAll() })
+}
 
 // SearchFindAll says "Find All"
 // in the language of msgs.
@@ -816,7 +972,9 @@ func (msgs Messages) SearchFindAll() string {
 
 // SearchFindTitle says "Find Text"
 // in the language the app shows.
-func SearchFindTitle() string { return In(i18n.Locale()).SearchFindTitle() }
+func SearchFindTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SearchFindTitle() })
+}
 
 // SearchFindTitle says "Find Text"
 // in the language of msgs.
@@ -826,7 +984,9 @@ func (msgs Messages) SearchFindTitle() string {
 
 // SearchMatchCase says "Match case"
 // in the language the app shows.
-func SearchMatchCase() string { return In(i18n.Locale()).SearchMatchCase() }
+func SearchMatchCase() string {
+	return i18n.Say(func(l string) string { return In(l).SearchMatchCase() })
+}
 
 // SearchMatchCase says "Match case"
 // in the language of msgs.
@@ -836,7 +996,9 @@ func (msgs Messages) SearchMatchCase() string {
 
 // SearchMenu says "Search"
 // in the language the app shows.
-func SearchMenu() string { return In(i18n.Locale()).SearchMenu() }
+func SearchMenu() string {
+	return i18n.Say(func(l string) string { return In(l).SearchMenu() })
+}
 
 // SearchMenu says "Search"
 // in the language of msgs.
@@ -846,7 +1008,9 @@ func (msgs Messages) SearchMenu() string {
 
 // SearchMonospace says "Use monospace font"
 // in the language the app shows.
-func SearchMonospace() string { return In(i18n.Locale()).SearchMonospace() }
+func SearchMonospace() string {
+	return i18n.Say(func(l string) string { return In(l).SearchMonospace() })
+}
 
 // SearchMonospace says "Use monospace font"
 // in the language of msgs.
@@ -856,7 +1020,9 @@ func (msgs Messages) SearchMonospace() string {
 
 // SearchQueryHistory says "Search history"
 // in the language the app shows.
-func SearchQueryHistory() string { return In(i18n.Locale()).SearchQueryHistory() }
+func SearchQueryHistory() string {
+	return i18n.Say(func(l string) string { return In(l).SearchQueryHistory() })
+}
 
 // SearchQueryHistory says "Search history"
 // in the language of msgs.
@@ -866,7 +1032,9 @@ func (msgs Messages) SearchQueryHistory() string {
 
 // SearchRegexp says "Regular expression"
 // in the language the app shows.
-func SearchRegexp() string { return In(i18n.Locale()).SearchRegexp() }
+func SearchRegexp() string {
+	return i18n.Say(func(l string) string { return In(l).SearchRegexp() })
+}
 
 // SearchRegexp says "Regular expression"
 // in the language of msgs.
@@ -876,7 +1044,9 @@ func (msgs Messages) SearchRegexp() string {
 
 // SearchReplaceAll says "Replace All"
 // in the language the app shows.
-func SearchReplaceAll() string { return In(i18n.Locale()).SearchReplaceAll() }
+func SearchReplaceAll() string {
+	return i18n.Say(func(l string) string { return In(l).SearchReplaceAll() })
+}
 
 // SearchReplaceAll says "Replace All"
 // in the language of msgs.
@@ -886,7 +1056,9 @@ func (msgs Messages) SearchReplaceAll() string {
 
 // SearchReplaceInSelection says "Replace in Selection"
 // in the language the app shows.
-func SearchReplaceInSelection() string { return In(i18n.Locale()).SearchReplaceInSelection() }
+func SearchReplaceInSelection() string {
+	return i18n.Say(func(l string) string { return In(l).SearchReplaceInSelection() })
+}
 
 // SearchReplaceInSelection says "Replace in Selection"
 // in the language of msgs.
@@ -896,7 +1068,9 @@ func (msgs Messages) SearchReplaceInSelection() string {
 
 // SearchReplaceOnce says "Replace Once"
 // in the language the app shows.
-func SearchReplaceOnce() string { return In(i18n.Locale()).SearchReplaceOnce() }
+func SearchReplaceOnce() string {
+	return i18n.Say(func(l string) string { return In(l).SearchReplaceOnce() })
+}
 
 // SearchReplaceOnce says "Replace Once"
 // in the language of msgs.
@@ -906,7 +1080,9 @@ func (msgs Messages) SearchReplaceOnce() string {
 
 // SearchReplaceTitle says "Replace Text"
 // in the language the app shows.
-func SearchReplaceTitle() string { return In(i18n.Locale()).SearchReplaceTitle() }
+func SearchReplaceTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SearchReplaceTitle() })
+}
 
 // SearchReplaceTitle says "Replace Text"
 // in the language of msgs.
@@ -916,7 +1092,9 @@ func (msgs Messages) SearchReplaceTitle() string {
 
 // SearchReplacementHistory says "Replacement history"
 // in the language the app shows.
-func SearchReplacementHistory() string { return In(i18n.Locale()).SearchReplacementHistory() }
+func SearchReplacementHistory() string {
+	return i18n.Say(func(l string) string { return In(l).SearchReplacementHistory() })
+}
 
 // SearchReplacementHistory says "Replacement history"
 // in the language of msgs.
@@ -926,7 +1104,9 @@ func (msgs Messages) SearchReplacementHistory() string {
 
 // SearchReplacementText says "Replace with"
 // in the language the app shows.
-func SearchReplacementText() string { return In(i18n.Locale()).SearchReplacementText() }
+func SearchReplacementText() string {
+	return i18n.Say(func(l string) string { return In(l).SearchReplacementText() })
+}
 
 // SearchReplacementText says "Replace with"
 // in the language of msgs.
@@ -936,7 +1116,9 @@ func (msgs Messages) SearchReplacementText() string {
 
 // SearchSelectAll says "Select All Matches"
 // in the language the app shows.
-func SearchSelectAll() string { return In(i18n.Locale()).SearchSelectAll() }
+func SearchSelectAll() string {
+	return i18n.Say(func(l string) string { return In(l).SearchSelectAll() })
+}
 
 // SearchSelectAll says "Select All Matches"
 // in the language of msgs.
@@ -946,7 +1128,9 @@ func (msgs Messages) SearchSelectAll() string {
 
 // SearchSelectionScope says "Search in selection"
 // in the language the app shows.
-func SearchSelectionScope() string { return In(i18n.Locale()).SearchSelectionScope() }
+func SearchSelectionScope() string {
+	return i18n.Say(func(l string) string { return In(l).SearchSelectionScope() })
+}
 
 // SearchSelectionScope says "Search in selection"
 // in the language of msgs.
@@ -956,7 +1140,9 @@ func (msgs Messages) SearchSelectionScope() string {
 
 // SearchSwitchToFind says "Switch to Find"
 // in the language the app shows.
-func SearchSwitchToFind() string { return In(i18n.Locale()).SearchSwitchToFind() }
+func SearchSwitchToFind() string {
+	return i18n.Say(func(l string) string { return In(l).SearchSwitchToFind() })
+}
 
 // SearchSwitchToFind says "Switch to Find"
 // in the language of msgs.
@@ -966,7 +1152,9 @@ func (msgs Messages) SearchSwitchToFind() string {
 
 // SearchSwitchToReplace says "Switch to Replace"
 // in the language the app shows.
-func SearchSwitchToReplace() string { return In(i18n.Locale()).SearchSwitchToReplace() }
+func SearchSwitchToReplace() string {
+	return i18n.Say(func(l string) string { return In(l).SearchSwitchToReplace() })
+}
 
 // SearchSwitchToReplace says "Switch to Replace"
 // in the language of msgs.
@@ -976,7 +1164,9 @@ func (msgs Messages) SearchSwitchToReplace() string {
 
 // SearchText says "Search for"
 // in the language the app shows.
-func SearchText() string { return In(i18n.Locale()).SearchText() }
+func SearchText() string {
+	return i18n.Say(func(l string) string { return In(l).SearchText() })
+}
 
 // SearchText says "Search for"
 // in the language of msgs.
@@ -986,7 +1176,9 @@ func (msgs Messages) SearchText() string {
 
 // SearchTotal says "Matches: {count}"
 // in the language the app shows.
-func SearchTotal(count string) string { return In(i18n.Locale()).SearchTotal(count) }
+func SearchTotal(count string) string {
+	return i18n.Say(func(l string) string { return In(l).SearchTotal(count) })
+}
 
 // SearchTotal says "Matches: {count}"
 // in the language of msgs.
@@ -996,7 +1188,9 @@ func (msgs Messages) SearchTotal(count string) string {
 
 // SearchWholeWord says "Whole word only"
 // in the language the app shows.
-func SearchWholeWord() string { return In(i18n.Locale()).SearchWholeWord() }
+func SearchWholeWord() string {
+	return i18n.Say(func(l string) string { return In(l).SearchWholeWord() })
+}
 
 // SearchWholeWord says "Whole word only"
 // in the language of msgs.
@@ -1006,7 +1200,9 @@ func (msgs Messages) SearchWholeWord() string {
 
 // SelectAll says "Select All"
 // in the language the app shows.
-func SelectAll() string { return In(i18n.Locale()).SelectAll() }
+func SelectAll() string {
+	return i18n.Say(func(l string) string { return In(l).SelectAll() })
+}
 
 // SelectAll says "Select All"
 // in the language of msgs.
@@ -1016,7 +1212,9 @@ func (msgs Messages) SelectAll() string {
 
 // SessionFile says "Session"
 // in the language the app shows.
-func SessionFile() string { return In(i18n.Locale()).SessionFile() }
+func SessionFile() string {
+	return i18n.Say(func(l string) string { return In(l).SessionFile() })
+}
 
 // SessionFile says "Session"
 // in the language of msgs.
@@ -1026,7 +1224,9 @@ func (msgs Messages) SessionFile() string {
 
 // SessionNeedsFiles says "Save the tabs with a name first: a session lists files on disk"
 // in the language the app shows.
-func SessionNeedsFiles() string { return In(i18n.Locale()).SessionNeedsFiles() }
+func SessionNeedsFiles() string {
+	return i18n.Say(func(l string) string { return In(l).SessionNeedsFiles() })
+}
 
 // SessionNeedsFiles says "Save the tabs with a name first: a session lists files on disk"
 // in the language of msgs.
@@ -1037,7 +1237,7 @@ func (msgs Messages) SessionNeedsFiles() string {
 // SessionNothingOpened says "Nothing to open: {count} files of {path} are gone"
 // in the language the app shows.
 func SessionNothingOpened(count string, path string) string {
-	return In(i18n.Locale()).SessionNothingOpened(count, path)
+	return i18n.Say(func(l string) string { return In(l).SessionNothingOpened(count, path) })
 }
 
 // SessionNothingOpened says "Nothing to open: {count} files of {path} are gone"
@@ -1048,7 +1248,9 @@ func (msgs Messages) SessionNothingOpened(count string, path string) string {
 
 // SessionOpened says "Opened {count} files from the session"
 // in the language the app shows.
-func SessionOpened(count string) string { return In(i18n.Locale()).SessionOpened(count) }
+func SessionOpened(count string) string {
+	return i18n.Say(func(l string) string { return In(l).SessionOpened(count) })
+}
 
 // SessionOpened says "Opened {count} files from the session"
 // in the language of msgs.
@@ -1059,7 +1261,7 @@ func (msgs Messages) SessionOpened(count string) string {
 // SessionPartlyOpened says "Opened {opened} files; {gone} are gone"
 // in the language the app shows.
 func SessionPartlyOpened(opened string, gone string) string {
-	return In(i18n.Locale()).SessionPartlyOpened(opened, gone)
+	return i18n.Say(func(l string) string { return In(l).SessionPartlyOpened(opened, gone) })
 }
 
 // SessionPartlyOpened says "Opened {opened} files; {gone} are gone"
@@ -1071,7 +1273,7 @@ func (msgs Messages) SessionPartlyOpened(opened string, gone string) string {
 // SessionSaved says "Saved {count} files as {path}"
 // in the language the app shows.
 func SessionSaved(count string, path string) string {
-	return In(i18n.Locale()).SessionSaved(count, path)
+	return i18n.Say(func(l string) string { return In(l).SessionSaved(count, path) })
 }
 
 // SessionSaved says "Saved {count} files as {path}"
@@ -1082,7 +1284,9 @@ func (msgs Messages) SessionSaved(count string, path string) string {
 
 // SettingFileLabel says "Settings file:"
 // in the language the app shows.
-func SettingFileLabel() string { return In(i18n.Locale()).SettingFileLabel() }
+func SettingFileLabel() string {
+	return i18n.Say(func(l string) string { return In(l).SettingFileLabel() })
+}
 
 // SettingFileLabel says "Settings file:"
 // in the language of msgs.
@@ -1092,7 +1296,9 @@ func (msgs Messages) SettingFileLabel() string {
 
 // SettingFontSize says "Text size"
 // in the language the app shows.
-func SettingFontSize() string { return In(i18n.Locale()).SettingFontSize() }
+func SettingFontSize() string {
+	return i18n.Say(func(l string) string { return In(l).SettingFontSize() })
+}
 
 // SettingFontSize says "Text size"
 // in the language of msgs.
@@ -1102,7 +1308,9 @@ func (msgs Messages) SettingFontSize() string {
 
 // SettingLanguage says "Interface language"
 // in the language the app shows.
-func SettingLanguage() string { return In(i18n.Locale()).SettingLanguage() }
+func SettingLanguage() string {
+	return i18n.Say(func(l string) string { return In(l).SettingLanguage() })
+}
 
 // SettingLanguage says "Interface language"
 // in the language of msgs.
@@ -1112,7 +1320,9 @@ func (msgs Messages) SettingLanguage() string {
 
 // SettingLineHeight says "Line spacing"
 // in the language the app shows.
-func SettingLineHeight() string { return In(i18n.Locale()).SettingLineHeight() }
+func SettingLineHeight() string {
+	return i18n.Say(func(l string) string { return In(l).SettingLineHeight() })
+}
 
 // SettingLineHeight says "Line spacing"
 // in the language of msgs.
@@ -1122,7 +1332,9 @@ func (msgs Messages) SettingLineHeight() string {
 
 // SettingLineNumbers says "Line numbers"
 // in the language the app shows.
-func SettingLineNumbers() string { return In(i18n.Locale()).SettingLineNumbers() }
+func SettingLineNumbers() string {
+	return i18n.Say(func(l string) string { return In(l).SettingLineNumbers() })
+}
 
 // SettingLineNumbers says "Line numbers"
 // in the language of msgs.
@@ -1132,7 +1344,9 @@ func (msgs Messages) SettingLineNumbers() string {
 
 // SettingOff says "Off"
 // in the language the app shows.
-func SettingOff() string { return In(i18n.Locale()).SettingOff() }
+func SettingOff() string {
+	return i18n.Say(func(l string) string { return In(l).SettingOff() })
+}
 
 // SettingOff says "Off"
 // in the language of msgs.
@@ -1142,7 +1356,9 @@ func (msgs Messages) SettingOff() string {
 
 // SettingOn says "On"
 // in the language the app shows.
-func SettingOn() string { return In(i18n.Locale()).SettingOn() }
+func SettingOn() string {
+	return i18n.Say(func(l string) string { return In(l).SettingOn() })
+}
 
 // SettingOn says "On"
 // in the language of msgs.
@@ -1152,7 +1368,9 @@ func (msgs Messages) SettingOn() string {
 
 // SettingResume says "Reopen the files of the last window"
 // in the language the app shows.
-func SettingResume() string { return In(i18n.Locale()).SettingResume() }
+func SettingResume() string {
+	return i18n.Say(func(l string) string { return In(l).SettingResume() })
+}
 
 // SettingResume says "Reopen the files of the last window"
 // in the language of msgs.
@@ -1162,7 +1380,9 @@ func (msgs Messages) SettingResume() string {
 
 // SettingSystem says "System"
 // in the language the app shows.
-func SettingSystem() string { return In(i18n.Locale()).SettingSystem() }
+func SettingSystem() string {
+	return i18n.Say(func(l string) string { return In(l).SettingSystem() })
+}
 
 // SettingSystem says "System"
 // in the language of msgs.
@@ -1172,7 +1392,9 @@ func (msgs Messages) SettingSystem() string {
 
 // SettingTabSize says "Tab width"
 // in the language the app shows.
-func SettingTabSize() string { return In(i18n.Locale()).SettingTabSize() }
+func SettingTabSize() string {
+	return i18n.Say(func(l string) string { return In(l).SettingTabSize() })
+}
 
 // SettingTabSize says "Tab width"
 // in the language of msgs.
@@ -1182,7 +1404,9 @@ func (msgs Messages) SettingTabSize() string {
 
 // SettingTheme says "Appearance"
 // in the language the app shows.
-func SettingTheme() string { return In(i18n.Locale()).SettingTheme() }
+func SettingTheme() string {
+	return i18n.Say(func(l string) string { return In(l).SettingTheme() })
+}
 
 // SettingTheme says "Appearance"
 // in the language of msgs.
@@ -1192,7 +1416,9 @@ func (msgs Messages) SettingTheme() string {
 
 // SettingWhitespace says "Show whitespace"
 // in the language the app shows.
-func SettingWhitespace() string { return In(i18n.Locale()).SettingWhitespace() }
+func SettingWhitespace() string {
+	return i18n.Say(func(l string) string { return In(l).SettingWhitespace() })
+}
 
 // SettingWhitespace says "Show whitespace"
 // in the language of msgs.
@@ -1202,7 +1428,9 @@ func (msgs Messages) SettingWhitespace() string {
 
 // SettingWrap says "Wrap long lines"
 // in the language the app shows.
-func SettingWrap() string { return In(i18n.Locale()).SettingWrap() }
+func SettingWrap() string {
+	return i18n.Say(func(l string) string { return In(l).SettingWrap() })
+}
 
 // SettingWrap says "Wrap long lines"
 // in the language of msgs.
@@ -1212,7 +1440,9 @@ func (msgs Messages) SettingWrap() string {
 
 // SettingsDone says "Done"
 // in the language the app shows.
-func SettingsDone() string { return In(i18n.Locale()).SettingsDone() }
+func SettingsDone() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsDone() })
+}
 
 // SettingsDone says "Done"
 // in the language of msgs.
@@ -1222,7 +1452,9 @@ func (msgs Messages) SettingsDone() string {
 
 // SettingsFailed says "Could not write the settings: {detail}"
 // in the language the app shows.
-func SettingsFailed(detail string) string { return In(i18n.Locale()).SettingsFailed(detail) }
+func SettingsFailed(detail string) string {
+	return i18n.Say(func(l string) string { return In(l).SettingsFailed(detail) })
+}
 
 // SettingsFailed says "Could not write the settings: {detail}"
 // in the language of msgs.
@@ -1232,7 +1464,9 @@ func (msgs Messages) SettingsFailed(detail string) string {
 
 // SettingsTitle says "Settings"
 // in the language the app shows.
-func SettingsTitle() string { return In(i18n.Locale()).SettingsTitle() }
+func SettingsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTitle() })
+}
 
 // SettingsTitle says "Settings"
 // in the language of msgs.
@@ -1242,7 +1476,9 @@ func (msgs Messages) SettingsTitle() string {
 
 // SideNoFolder says "No folder open yet — File ▸ Open Folder"
 // in the language the app shows.
-func SideNoFolder() string { return In(i18n.Locale()).SideNoFolder() }
+func SideNoFolder() string {
+	return i18n.Say(func(l string) string { return In(l).SideNoFolder() })
+}
 
 // SideNoFolder says "No folder open yet — File ▸ Open Folder"
 // in the language of msgs.
@@ -1252,7 +1488,9 @@ func (msgs Messages) SideNoFolder() string {
 
 // StatusBytes says "{count} bytes"
 // in the language the app shows.
-func StatusBytes(count string) string { return In(i18n.Locale()).StatusBytes(count) }
+func StatusBytes(count string) string {
+	return i18n.Say(func(l string) string { return In(l).StatusBytes(count) })
+}
 
 // StatusBytes says "{count} bytes"
 // in the language of msgs.
@@ -1263,7 +1501,7 @@ func (msgs Messages) StatusBytes(count string) string {
 // StatusChars says "Chars {chars}/{selected}"
 // in the language the app shows.
 func StatusChars(chars string, selected string) string {
-	return In(i18n.Locale()).StatusChars(chars, selected)
+	return i18n.Say(func(l string) string { return In(l).StatusChars(chars, selected) })
 }
 
 // StatusChars says "Chars {chars}/{selected}"
@@ -1274,7 +1512,9 @@ func (msgs Messages) StatusChars(chars string, selected string) string {
 
 // StatusColumn says "Col {col}"
 // in the language the app shows.
-func StatusColumn(col string) string { return In(i18n.Locale()).StatusColumn(col) }
+func StatusColumn(col string) string {
+	return i18n.Say(func(l string) string { return In(l).StatusColumn(col) })
+}
 
 // StatusColumn says "Col {col}"
 // in the language of msgs.
@@ -1284,7 +1524,9 @@ func (msgs Messages) StatusColumn(col string) string {
 
 // StatusLine says "Line {line}/{lines}"
 // in the language the app shows.
-func StatusLine(line string, lines string) string { return In(i18n.Locale()).StatusLine(line, lines) }
+func StatusLine(line string, lines string) string {
+	return i18n.Say(func(l string) string { return In(l).StatusLine(line, lines) })
+}
 
 // StatusLine says "Line {line}/{lines}"
 // in the language of msgs.
@@ -1294,7 +1536,9 @@ func (msgs Messages) StatusLine(line string, lines string) string {
 
 // StatusNoLanguage says "Plain Text"
 // in the language the app shows.
-func StatusNoLanguage() string { return In(i18n.Locale()).StatusNoLanguage() }
+func StatusNoLanguage() string {
+	return i18n.Say(func(l string) string { return In(l).StatusNoLanguage() })
+}
 
 // StatusNoLanguage says "Plain Text"
 // in the language of msgs.
@@ -1304,7 +1548,9 @@ func (msgs Messages) StatusNoLanguage() string {
 
 // StatusSelectedLines says "Sel lines {count}"
 // in the language the app shows.
-func StatusSelectedLines(count string) string { return In(i18n.Locale()).StatusSelectedLines(count) }
+func StatusSelectedLines(count string) string {
+	return i18n.Say(func(l string) string { return In(l).StatusSelectedLines(count) })
+}
 
 // StatusSelectedLines says "Sel lines {count}"
 // in the language of msgs.
@@ -1315,7 +1561,7 @@ func (msgs Messages) StatusSelectedLines(count string) string {
 // StatusWords says "Words {words}/{selected}"
 // in the language the app shows.
 func StatusWords(words string, selected string) string {
-	return In(i18n.Locale()).StatusWords(words, selected)
+	return i18n.Say(func(l string) string { return In(l).StatusWords(words, selected) })
 }
 
 // StatusWords says "Words {words}/{selected}"
@@ -1326,7 +1572,9 @@ func (msgs Messages) StatusWords(words string, selected string) string {
 
 // StatusWrap says "Wrap"
 // in the language the app shows.
-func StatusWrap() string { return In(i18n.Locale()).StatusWrap() }
+func StatusWrap() string {
+	return i18n.Say(func(l string) string { return In(l).StatusWrap() })
+}
 
 // StatusWrap says "Wrap"
 // in the language of msgs.
@@ -1336,7 +1584,9 @@ func (msgs Messages) StatusWrap() string {
 
 // StatusZoom says "{percent}%"
 // in the language the app shows.
-func StatusZoom(percent string) string { return In(i18n.Locale()).StatusZoom(percent) }
+func StatusZoom(percent string) string {
+	return i18n.Say(func(l string) string { return In(l).StatusZoom(percent) })
+}
 
 // StatusZoom says "{percent}%"
 // in the language of msgs.
@@ -1346,7 +1596,9 @@ func (msgs Messages) StatusZoom(percent string) string {
 
 // SymbolFunc says "function"
 // in the language the app shows.
-func SymbolFunc() string { return In(i18n.Locale()).SymbolFunc() }
+func SymbolFunc() string {
+	return i18n.Say(func(l string) string { return In(l).SymbolFunc() })
+}
 
 // SymbolFunc says "function"
 // in the language of msgs.
@@ -1356,7 +1608,9 @@ func (msgs Messages) SymbolFunc() string {
 
 // SymbolHeading says "heading"
 // in the language the app shows.
-func SymbolHeading() string { return In(i18n.Locale()).SymbolHeading() }
+func SymbolHeading() string {
+	return i18n.Say(func(l string) string { return In(l).SymbolHeading() })
+}
 
 // SymbolHeading says "heading"
 // in the language of msgs.
@@ -1366,7 +1620,9 @@ func (msgs Messages) SymbolHeading() string {
 
 // SymbolType says "type"
 // in the language the app shows.
-func SymbolType() string { return In(i18n.Locale()).SymbolType() }
+func SymbolType() string {
+	return i18n.Say(func(l string) string { return In(l).SymbolType() })
+}
 
 // SymbolType says "type"
 // in the language of msgs.
@@ -1376,7 +1632,9 @@ func (msgs Messages) SymbolType() string {
 
 // SymbolValue says "variable"
 // in the language the app shows.
-func SymbolValue() string { return In(i18n.Locale()).SymbolValue() }
+func SymbolValue() string {
+	return i18n.Say(func(l string) string { return In(l).SymbolValue() })
+}
 
 // SymbolValue says "variable"
 // in the language of msgs.
@@ -1386,7 +1644,9 @@ func (msgs Messages) SymbolValue() string {
 
 // TabMenu says "Tab"
 // in the language the app shows.
-func TabMenu() string { return In(i18n.Locale()).TabMenu() }
+func TabMenu() string {
+	return i18n.Say(func(l string) string { return In(l).TabMenu() })
+}
 
 // TabMenu says "Tab"
 // in the language of msgs.
@@ -1396,7 +1656,9 @@ func (msgs Messages) TabMenu() string {
 
 // ThemeDark says "Dark"
 // in the language the app shows.
-func ThemeDark() string { return In(i18n.Locale()).ThemeDark() }
+func ThemeDark() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeDark() })
+}
 
 // ThemeDark says "Dark"
 // in the language of msgs.
@@ -1406,7 +1668,9 @@ func (msgs Messages) ThemeDark() string {
 
 // ThemeLight says "Light"
 // in the language the app shows.
-func ThemeLight() string { return In(i18n.Locale()).ThemeLight() }
+func ThemeLight() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeLight() })
+}
 
 // ThemeLight says "Light"
 // in the language of msgs.
@@ -1416,7 +1680,9 @@ func (msgs Messages) ThemeLight() string {
 
 // ToggleComment says "Toggle Comment"
 // in the language the app shows.
-func ToggleComment() string { return In(i18n.Locale()).ToggleComment() }
+func ToggleComment() string {
+	return i18n.Say(func(l string) string { return In(l).ToggleComment() })
+}
 
 // ToggleComment says "Toggle Comment"
 // in the language of msgs.
@@ -1426,7 +1692,9 @@ func (msgs Messages) ToggleComment() string {
 
 // ToggleFullScreen says "Full Screen"
 // in the language the app shows.
-func ToggleFullScreen() string { return In(i18n.Locale()).ToggleFullScreen() }
+func ToggleFullScreen() string {
+	return i18n.Say(func(l string) string { return In(l).ToggleFullScreen() })
+}
 
 // ToggleFullScreen says "Full Screen"
 // in the language of msgs.
@@ -1436,7 +1704,9 @@ func (msgs Messages) ToggleFullScreen() string {
 
 // ToggleLineNumbers says "Line Numbers"
 // in the language the app shows.
-func ToggleLineNumbers() string { return In(i18n.Locale()).ToggleLineNumbers() }
+func ToggleLineNumbers() string {
+	return i18n.Say(func(l string) string { return In(l).ToggleLineNumbers() })
+}
 
 // ToggleLineNumbers says "Line Numbers"
 // in the language of msgs.
@@ -1446,7 +1716,9 @@ func (msgs Messages) ToggleLineNumbers() string {
 
 // ToggleSide says "Side Pane"
 // in the language the app shows.
-func ToggleSide() string { return In(i18n.Locale()).ToggleSide() }
+func ToggleSide() string {
+	return i18n.Say(func(l string) string { return In(l).ToggleSide() })
+}
 
 // ToggleSide says "Side Pane"
 // in the language of msgs.
@@ -1456,7 +1728,9 @@ func (msgs Messages) ToggleSide() string {
 
 // ToggleWhitespace says "Show Whitespace"
 // in the language the app shows.
-func ToggleWhitespace() string { return In(i18n.Locale()).ToggleWhitespace() }
+func ToggleWhitespace() string {
+	return i18n.Say(func(l string) string { return In(l).ToggleWhitespace() })
+}
 
 // ToggleWhitespace says "Show Whitespace"
 // in the language of msgs.
@@ -1466,7 +1740,9 @@ func (msgs Messages) ToggleWhitespace() string {
 
 // ToggleWrap says "Soft Wrap"
 // in the language the app shows.
-func ToggleWrap() string { return In(i18n.Locale()).ToggleWrap() }
+func ToggleWrap() string {
+	return i18n.Say(func(l string) string { return In(l).ToggleWrap() })
+}
 
 // ToggleWrap says "Soft Wrap"
 // in the language of msgs.
@@ -1476,7 +1752,9 @@ func (msgs Messages) ToggleWrap() string {
 
 // Undo says "Undo"
 // in the language the app shows.
-func Undo() string { return In(i18n.Locale()).Undo() }
+func Undo() string {
+	return i18n.Say(func(l string) string { return In(l).Undo() })
+}
 
 // Undo says "Undo"
 // in the language of msgs.
@@ -1486,7 +1764,9 @@ func (msgs Messages) Undo() string {
 
 // Untitled says "Untitled"
 // in the language the app shows.
-func Untitled() string { return In(i18n.Locale()).Untitled() }
+func Untitled() string {
+	return i18n.Say(func(l string) string { return In(l).Untitled() })
+}
 
 // Untitled says "Untitled"
 // in the language of msgs.
@@ -1496,7 +1776,9 @@ func (msgs Messages) Untitled() string {
 
 // ViewMenu says "View"
 // in the language the app shows.
-func ViewMenu() string { return In(i18n.Locale()).ViewMenu() }
+func ViewMenu() string {
+	return i18n.Say(func(l string) string { return In(l).ViewMenu() })
+}
 
 // ViewMenu says "View"
 // in the language of msgs.
@@ -1506,7 +1788,9 @@ func (msgs Messages) ViewMenu() string {
 
 // ZoomIn says "Zoom In"
 // in the language the app shows.
-func ZoomIn() string { return In(i18n.Locale()).ZoomIn() }
+func ZoomIn() string {
+	return i18n.Say(func(l string) string { return In(l).ZoomIn() })
+}
 
 // ZoomIn says "Zoom In"
 // in the language of msgs.
@@ -1516,7 +1800,9 @@ func (msgs Messages) ZoomIn() string {
 
 // ZoomOut says "Zoom Out"
 // in the language the app shows.
-func ZoomOut() string { return In(i18n.Locale()).ZoomOut() }
+func ZoomOut() string {
+	return i18n.Say(func(l string) string { return In(l).ZoomOut() })
+}
 
 // ZoomOut says "Zoom Out"
 // in the language of msgs.
@@ -1526,7 +1812,9 @@ func (msgs Messages) ZoomOut() string {
 
 // ZoomReset says "Actual Size"
 // in the language the app shows.
-func ZoomReset() string { return In(i18n.Locale()).ZoomReset() }
+func ZoomReset() string {
+	return i18n.Say(func(l string) string { return In(l).ZoomReset() })
+}
 
 // ZoomReset says "Actual Size"
 // in the language of msgs.

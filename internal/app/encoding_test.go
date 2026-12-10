@@ -12,7 +12,6 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"sumi/internal/codec"
-	"sumi/internal/store"
 )
 
 // TestOpenAndSaveKeepTheEncoding: a file written in GB18030, UTF-16 or with
@@ -42,7 +41,7 @@ func TestOpenAndSaveKeepTheEncoding(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			a := &App{settings: store.Default()}
+			a := newApp()
 			a.open(path)
 			tab := a.current()
 			if tab == nil {
@@ -51,7 +50,7 @@ func TestOpenAndSaveKeepTheEncoding(t *testing.T) {
 			if tab.enc != tc.enc {
 				t.Errorf("the tab reads %s, want %s", tab.enc, tc.enc)
 			}
-			if got := a.state().Tabs[0].Encoding; got != string(tc.enc) {
+			if got := a.view.Tabs.Peek()[0].Encoding; got != string(tc.enc) {
 				t.Errorf("the bar says %q, want %q", got, string(tc.enc))
 			}
 			if tab.buf.String() != text {
@@ -91,7 +90,7 @@ func TestSaveOfAReadOnlyFileFails(t *testing.T) {
 	if err := os.WriteFile(path, []byte("text"), 0o444); err != nil {
 		t.Fatal(err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.open(path)
 	if a.save(a.current(), path) {
 		t.Fatal("save of a read-only file reported success")
@@ -116,7 +115,7 @@ func TestSaveIntoAReadOnlyFolderFails(t *testing.T) {
 	if err := os.WriteFile(path, []byte("text"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.open(path)
 	a.current().buf.Edit(editor.Edit{Start: 0, End: 0, Text: "new "})
 	if err := os.Chmod(dir, 0o555); err != nil {
@@ -148,7 +147,7 @@ func TestEncodingMenuTicksTheTabsEncoding(t *testing.T) {
 	if err := os.WriteFile(gbPath, gb, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.open(gbPath)
 
 	if got := tickedEncoding(a.encodingMenu()); got != codec.GB18030 {
@@ -168,7 +167,7 @@ func TestSetEncodingWritesTheFileAnotherWay(t *testing.T) {
 	if err := os.WriteFile(path, []byte("中文\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.open(path)
 	tab := a.current()
 	if tab.modified() {
@@ -182,7 +181,7 @@ func TestSetEncodingWritesTheFileAnotherWay(t *testing.T) {
 	if got := tab.buf.String(); got != "中文\n" {
 		t.Errorf("the text is now %q, want it unchanged", got)
 	}
-	if got := a.state().Tabs[0].Encoding; got != string(codec.UTF16LE) {
+	if got := a.view.Tabs.Peek()[0].Encoding; got != string(codec.UTF16LE) {
 		t.Errorf("the bar says %q, want UTF-16 LE", got)
 	}
 	if !a.save(tab, path) {

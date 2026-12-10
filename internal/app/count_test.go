@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"sumi/internal/codec"
-	"sumi/internal/store"
 	uiw "sumi/internal/ui"
 )
 
@@ -15,7 +14,7 @@ import (
 // that draws, once, per version of the text.
 func TestMaybeCountWaitsForALargeText(t *testing.T) {
 	noRealSettings(t)
-	a := &App{settings: store.Default()}
+	a := newApp()
 	small := a.newTab("", "small", codec.Decoded{Text: "one two\n"})
 	big := a.newTab("", "big", codec.Decoded{Text: strings.Repeat("word word\n", uiw.CountLimit/10)})
 	a.tabs = []*tab{small, big}
@@ -41,18 +40,19 @@ func TestMaybeCountWaitsForALargeText(t *testing.T) {
 // were the text's.
 func TestCountedStatsReachTheBar(t *testing.T) {
 	noRealSettings(t)
-	a := &App{settings: store.Default()}
+	a := newApp()
 	lines := uiw.CountLimit/8 + 100 // past the size the bar counts itself
 	t0 := a.newTab("", "big", codec.Decoded{Text: strings.Repeat("one two\n", lines)})
 	a.tabs = []*tab{t0}
 	t0.stats = uiw.CountText(t0.buf.String())
 	t0.statsVer = t0.buf.Version()
 
-	s := a.state()
-	if s.Tabs[0].Stats == nil {
+	a.publish()
+	tabs := a.view.Tabs.Peek()
+	if tabs[0].Stats == nil {
 		t.Fatal("the view was handed no count")
 	}
-	if got, want := s.Tabs[0].Stats.Words, lines*2; got != want {
+	if got, want := tabs[0].Stats.Words, lines*2; got != want {
 		t.Errorf("the count says %d words, want %d", got, want)
 	}
 }

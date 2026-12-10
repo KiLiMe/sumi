@@ -22,4 +22,4 @@
 - [`internal/fault/`](internal/fault/) 故障码与一行含义（纯函数）。
 - [`locales/`](locales/) `en.json` / `zh-Hans.json` 与 `mygo generate` 写出的 `catalog_gen.go`。
 - [`Scripts/`](Scripts/) 构建与打包脚本：`build.sh`、`build.ps1`。
-- [`docs/`](docs/) 使用与开发文档：[使用说明](docs/使用说明.md)、[配置参考](docs/配置参考.md)、[故障排查](docs/故障排查.md)、[代码导读](docs/代码导读.md)、[决策记录](docs/decisions.md)、[mygo 1.0 迁移](docs/mygo-1.0-迁移.md)。
+- [`docs/`](docs/) 使用与开发文档：[使用说明](docs/使用说明.md)、[配置参考](docs/配置参考.md)、[故障排查](docs/故障排查.md)、[代码导读](docs/代码导读.md)、[决策记录](docs/decisions.md)。

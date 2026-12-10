@@ -43,6 +43,14 @@ func (a *App) languageName() string {
 // SetLanguage reads the tab in front with the scheme name, "" for plain
 // text. The choice is the tab's own: opening another file does not change
 // it.
+// languageName is the scheme the tab is read with, "" for plain text.
+func (t *tab) languageName() string {
+	if l := t.buf.Language(); l != nil {
+		return l.Name
+	}
+	return ""
+}
+
 func (a *App) SetLanguage(name string) {
 	t := a.current()
 	if t == nil {
@@ -50,5 +58,8 @@ func (a *App) SetLanguage(name string) {
 	}
 	t.buf.SetLanguage(editor.LanguageNamed(name))
 	t.langChosen = true
+	// The editor reads the buffer's language as it builds its lines: it
+	// shows the new scheme once it is asked to read its state again.
+	t.st.Refresh()
 	a.refresh()
 }

@@ -26,8 +26,9 @@ func settingsOf() *SettingsPage {
 // set now, and says where the file is.
 func TestSettingsPageSaysWhatIsSet(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Settings: settingsOf()}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Settings.Set(settingsOf())
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	for _, text := range []string{"Settings", "Text size", "13", "Appearance", "System", "Wrap long lines", "Off", "Done"} {
 		if !tt.HasText(text) {
@@ -48,8 +49,9 @@ func TestSettingsPageSaysWhatIsSet(t *testing.T) {
 // and the button that closes the page sends the action that opened it.
 func TestSettingsArrowsSendTheChange(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Settings: settingsOf()}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Settings.Set(settingsOf())
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	for _, click := range []string{"Text size ◂", "Text size ▸", "Appearance ▸", "Wrap long lines", "Done"} {
 		if err := tt.Click(click); err != nil {
@@ -74,8 +76,7 @@ func TestSettingsArrowsSendTheChange(t *testing.T) {
 // on the window.
 func TestNoSettingsPageDrawsNothing(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	tt := ui.NewTester(View(modelOf(tabOf("one.go", "package one\n")), acts), 900, 600)
 	if tt.HasText("Settings") || tt.HasText("Done") {
 		t.Errorf("texts %q: a closed page is drawn", tt.Texts())
 	}

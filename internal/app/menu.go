@@ -228,6 +228,8 @@ func (a *App) Do(id string) {
 		a.TogglePalette()
 	case "paletteClose":
 		a.ClosePalette()
+	case "paletteQuery":
+		a.PaletteQuery()
 	case "zoomIn":
 		a.ZoomIn()
 	case "zoomOut":

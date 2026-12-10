@@ -14,7 +14,7 @@ import (
 // the size of a fresh install, and the window's limits hold the ends.
 func TestZoomStepsTheSizeOfTheText(t *testing.T) {
 	noRealSettings(t)
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.tabs = []*tab{a.newTab("notes.txt", "notes.txt", codec.Decoded{Text: "alpha"})}
 	a.active = 0
 	if got := zoomPercent(a.settings.FontSize); got != 100 {
@@ -46,7 +46,7 @@ func TestZoomStepsTheSizeOfTheText(t *testing.T) {
 // saves, so converting the ending marks the tab changed.
 func TestLineEndingIsAChange(t *testing.T) {
 	noRealSettings(t)
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.tabs = []*tab{a.newTab("notes.txt", "notes.txt", codec.Decoded{Text: "alpha"})}
 	a.active = 0
 	if a.tabs[0].modified() {
@@ -75,7 +75,7 @@ func TestSavingWritesTheEndingTheBarNames(t *testing.T) {
 		t.Fatalf("WriteFile: %v", err)
 	}
 
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.tabs = []*tab{a.newTab(path, filepath.Base(path), codec.Decoded{Text: "one\ntwo\n"})}
 	a.active = 0
 	if got := a.tabs[0].ending; got != "\n" {
@@ -100,7 +100,7 @@ func TestSavingWritesTheEndingTheBarNames(t *testing.T) {
 // TestNewFileOnWindowsIsCrLf: a new file is written the way Notepad writes
 // it, and the bar says so before the first save.
 func TestNewFileOnWindowsIsCrLf(t *testing.T) {
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.tabs = []*tab{a.newTab("", "untitled", codec.Decoded{})}
 	want := "\n"
 	if runtime.GOOS == "windows" {

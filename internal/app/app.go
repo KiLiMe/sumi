@@ -21,12 +21,14 @@ import (
 	uiw "sumi/internal/ui"
 )
 
-// App is the window's state, kept across frames.
+// App is the window's state, kept across the window's life.
 type App struct {
 	win      *mygo.Window
 	settings store.Settings
-	tabs     []*tab
-	active   int
+	// view is what the window shows, as the signals the view follows.
+	view   *uiw.Model
+	tabs   []*tab
+	active int
 	// message is what the window says, "" for nothing.
 	message string
 	// side is the file tree beside the editor.
@@ -36,7 +38,7 @@ type App struct {
 	// palette is the command palette over the window: closed, its items are
 	// empty.
 	palette      paletteState
-	search       uiw.SearchPanel
+	search       *uiw.SearchPanel
 	searchWindow *mygo.Window
 }
 
@@ -64,7 +66,7 @@ func Run() {
 			MinHeight: 320,
 			// Opens where the user left it last time.
 			StateKey: "main",
-			Content:  ui.View(uiw.View(a.state, a)),
+			Content:  ui.View(uiw.View(a.view, a)),
 		})
 		a.win.OnFileDrop(func(e *mygo.FileDropEvent) {
 			for _, path := range e.Paths {
@@ -97,25 +99,40 @@ func Run() {
 	}
 }
 
-// state is what the view draws this frame.
-func (a *App) state() uiw.State {
+// publish gives the window what it shows, as the signals the view follows:
+// it is called as the state changes, not every frame.
+func (a *App) publish() {
 	var target *editor.State
 	if t := a.current(); t != nil {
 		target = t.st
 	}
 	a.search.Follow(target)
-	// The bar counts what it can as it draws; a text too big for that is
-	// counted here, a moment after it holds still.
-	a.countStats()
 	tabs := make([]uiw.Tab, len(a.tabs))
 	for i, t := range a.tabs {
-		tabs[i] = uiw.Tab{Title: t.title, Path: t.path, Modified: t.modified(), Editor: t.st, Encoding: string(t.enc), Ending: t.ending, Loading: t.loading, Stats: t.stats}
+		tabs[i] = uiw.Tab{
+			ID: i, Title: t.title, Path: t.path, Editor: t.st,
+			Encoding: string(t.enc), Ending: t.ending, Language: t.languageName(), Loading: t.loading,
+			Wrap: t.st.SoftWrap, Stats: t.stats,
+			Modified: t.modified,
+			Touch:    func() { a.maybeCount(t) },
+		}
 	}
-	var page *uiw.SettingsPage
+	a.view.Tabs.Set(tabs)
+	a.view.Active.Set(a.active)
+	a.view.Message.Set(a.message)
+	a.view.Zoom.Set(zoomPercent(a.settings.FontSize))
+	a.view.Theme.Set(a.settings.Theme)
+	a.search.SetTheme(a.settings.Theme)
+	a.view.Encodings.Set(encodingNames())
+	side := a.sideState()
+	a.side.publish()
+	a.view.Side.Set(side)
 	if a.settingsOpen {
-		page = a.settingsPage()
+		a.view.Settings.Set(a.settingsPage())
+	} else {
+		a.view.Settings.Set(nil)
 	}
-	return uiw.State{Tabs: tabs, Active: a.active, Message: a.message, Zoom: zoomPercent(a.settings.FontSize), Theme: a.settings.Theme, Encodings: encodingNames(), Side: a.sideState(), Settings: page, Palette: a.palettePage()}
+	a.view.Palette.Set(a.palettePage())
 }
 
 // say shows line in the status bar until the next message, and logs it:
@@ -127,8 +144,9 @@ func (a *App) say(line string) {
 	a.redraw()
 }
 
-// redraw asks the window for a frame.
+// redraw gives the window the state that changed and asks it for a frame.
 func (a *App) redraw() {
+	a.publish()
 	if a.win == nil {
 		return
 	}
@@ -164,7 +182,7 @@ func (a *App) newTab(path, title string, doc codec.Decoded) *tab {
 		buf.SetLanguage(editor.LanguageForText(path, doc.Text))
 	}
 	t := &tab{path: path, title: title, buf: buf, st: &editor.State{Buffer: buf}, enc: doc.Encoding, ending: ending, savedEnding: ending}
-	a.search.Bind(t.st, a.redrawSearch, a.closeSearch)
+	a.search.Bind(t.st)
 	a.apply(t)
 	return t
 }

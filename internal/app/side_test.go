@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"sumi/internal/codec"
-	"sumi/internal/store"
 	"sumi/internal/sys"
+	uiw "sumi/internal/ui"
 )
 
-// TestRowsNestOpenedFolders: the pane shows the folders that are open and
-// what they hold, parents before children, and marks the file in front.
+// TestRowsNestOpenedFolders: the tree shows the folders at the top and what
+// an open folder holds, and marks the file in front.
 func TestRowsNestOpenedFolders(t *testing.T) {
 	s := &sidePane{
 		root: "/notes",
@@ -24,41 +24,39 @@ func TestRowsNestOpenedFolders(t *testing.T) {
 				{Name: "one.txt"},
 			},
 		},
-		open: map[string]bool{"/notes": true},
+		active: "/notes/drafts/one.txt",
+		view:   uiw.NewSide(sideWidth),
 	}
 
-	rows := s.rows("")
+	rows := s.roots()
 	if len(rows) != 2 {
 		t.Fatalf("a closed folder shows %d rows, want 2", len(rows))
 	}
-	if rows[0].Name != "drafts" || !rows[0].Dir || rows[0].Open || rows[0].Depth != 0 {
-		t.Errorf("the first row is %+v, want the closed folder at depth 0", rows[0])
+	if rows[0].Name != "drafts" || !rows[0].Dir {
+		t.Errorf("the first row is %+v, want the folder", rows[0])
+	}
+	if s.opened("/notes/drafts") {
+		t.Error("a folder starts closed")
 	}
 
-	s.open["/notes/drafts"] = true
-	rows = s.rows("/notes/drafts/one.txt")
-	if len(rows) != 3 {
-		t.Fatalf("an open folder shows %d rows, want 3", len(rows))
+	s.setOpen("/notes/drafts", true)
+	children := s.children(rows[0])
+	if len(children) != 1 || children[0].Name != "one.txt" {
+		t.Fatalf("an open folder holds %+v, want the file in it", children)
 	}
-	if rows[0].Name != "drafts" || !rows[0].Open {
-		t.Errorf("the opened folder reads %+v", rows[0])
-	}
-	if rows[1].Name != "one.txt" || rows[1].Depth != 1 {
-		t.Errorf("what an open folder holds is depth 1, read %+v", rows[1])
-	}
-	if !rows[1].Active {
+	if !children[0].Active {
 		t.Error("the file in front is marked active")
 	}
-	if rows[2].Name != "todo.txt" || rows[2].Active {
-		t.Errorf("the second file reads %+v, want it after the folder's contents", rows[2])
+	if children := s.children(uiw.TreeRow{Path: "/notes/todo.txt"}); children != nil {
+		t.Errorf("a file has %v under it, want no rows", children)
 	}
 }
 
 // TestRowsWithoutAFolder: a pane with no folder shows nothing, so a window
 // that has not been pointed at one draws an empty column, not a stray line.
 func TestRowsWithoutAFolder(t *testing.T) {
-	s := &sidePane{dirs: map[string][]sys.DirEntry{"/": {{Name: "x"}}}}
-	if rows := s.rows(""); len(rows) != 0 {
+	s := &sidePane{dirs: map[string][]sys.DirEntry{"/": {{Name: "x"}}}, view: uiw.NewSide(sideWidth)}
+	if rows := s.roots(); len(rows) != 0 {
 		t.Errorf("a pane with no folder shows %d rows, want 0", len(rows))
 	}
 	if s.title() != "" {
@@ -77,7 +75,7 @@ func TestToggleSideShowsFolderOfTheFileInFront(t *testing.T) {
 		t.Fatalf("WriteFile: %v", err)
 	}
 
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.tabs = []*tab{a.newTab(path, filepath.Base(path), codec.Decoded{Text: "hi"})}
 	a.active = 0
 
@@ -88,7 +86,8 @@ func TestToggleSideShowsFolderOfTheFileInFront(t *testing.T) {
 	if a.side.root != dir {
 		t.Errorf("the tree shows %q, want %q", a.side.root, dir)
 	}
-	if rows := a.side.rows(path); len(rows) != 1 || !rows[0].Active {
+	a.side.active = path
+	if rows := a.side.roots(); len(rows) != 1 || !rows[0].Active {
 		t.Errorf("the open folder shows %+v, want the file it holds", rows)
 	}
 
@@ -110,27 +109,24 @@ func TestSideRowTogglesAFolder(t *testing.T) {
 		t.Fatalf("WriteFile: %v", err)
 	}
 
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.show(dir)
-	if rows := a.side.rows(""); len(rows) != 1 || rows[0].Open {
-		t.Fatalf("a folder starts closed, read %+v", rows)
+	if rows := a.side.roots(); len(rows) != 1 || rows[0].Name != "drafts" {
+		t.Fatalf("the folder shows %+v, want its one folder", rows)
 	}
 
 	drafts := filepath.Join(dir, "drafts")
 	a.SideRow(drafts)
-	if !a.side.open[drafts] {
+	if !a.side.opened(drafts) {
 		t.Fatal("a press on a folder leaves it closed")
 	}
-	if rows := a.side.rows(""); len(rows) != 2 || rows[1].Name != "one.txt" {
-		t.Errorf("an opened folder shows %+v, want what it holds", rows)
+	if children := a.side.children(uiw.TreeRow{Path: drafts, Dir: true}); len(children) != 1 || children[0].Name != "one.txt" {
+		t.Errorf("an opened folder shows %+v, want what it holds", children)
 	}
 
 	a.SideRow(drafts)
-	if a.side.open[drafts] {
+	if a.side.opened(drafts) {
 		t.Error("a second press leaves the folder open")
-	}
-	if rows := a.side.rows(""); len(rows) != 1 {
-		t.Errorf("a closed folder shows %+v, want only itself", rows)
 	}
 }
 
@@ -143,7 +139,7 @@ func TestSideRowOpensAFile(t *testing.T) {
 		t.Fatalf("WriteFile: %v", err)
 	}
 
-	a := &App{settings: store.Default()}
+	a := newApp()
 	a.show(dir)
 	a.SideRow(path)
 

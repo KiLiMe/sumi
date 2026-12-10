@@ -26,7 +26,20 @@ func (r *recorder) SelectTab(i int) { r.selected = i }
 
 func tabOf(title, text string) Tab {
 	buf := editor.NewBuffer(text)
-	return Tab{Title: title, Editor: &editor.State{Buffer: buf}, Modified: buf.Modified()}
+	return Tab{Title: title, Editor: &editor.State{Buffer: buf}, Modified: buf.Modified}
+}
+
+// modelOf is a window showing tabs, the first in front.
+func modelOf(tabs ...Tab) *Model {
+	m := NewModel()
+	for i := range tabs {
+		tabs[i].ID = i
+	}
+	m.Tabs.Set(tabs)
+	if len(tabs) > 0 {
+		m.Active.Set(0)
+	}
+	return m
 }
 
 // TestTabsAreClickedAndClosed drives the tab strip: the second tab comes
@@ -34,8 +47,8 @@ func tabOf(title, text string) Tab {
 // the pointer closes the tab it is on.
 func TestTabsAreClickedAndClosed(t *testing.T) {
 	acts := &recorder{selected: -1, closed: -1}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n"), tabOf("two.md", "# two\n")}}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	m := modelOf(tabOf("one.go", "package one\n"), tabOf("two.md", "# two\n"))
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	if !tt.HasText("one.go") || !tt.HasText("two.md") {
 		t.Fatalf("texts %q: the tab strip names the tabs", tt.Texts())
@@ -52,12 +65,12 @@ func TestTabsAreClickedAndClosed(t *testing.T) {
 		t.Errorf("selected %d after clicking the second tab, want 1", acts.selected)
 	}
 	r, _ := tt.Find("one.go")
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	x, ok := tt.Find("×")
 	if !ok {
 		t.Fatalf("texts %q: the tab under the pointer shows a cross", tt.Texts())
 	}
-	tt.ClickAt(x.X+x.W/2, x.Y+x.H/2)
+	tt.ClickAt(ui.Point{X: x.X + x.W/2, Y: x.Y + x.H/2})
 	if acts.closed != 0 {
 		t.Errorf("closed %d after clicking the first cross, want 0", acts.closed)
 	}
@@ -69,9 +82,8 @@ func TestTabsAreClickedAndClosed(t *testing.T) {
 func TestModifiedTabShowsADot(t *testing.T) {
 	acts := &recorder{}
 	tab := tabOf("notes.txt", "alpha")
-	tab.Modified = true
-	s := State{Tabs: []Tab{tab}}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	tab.Modified = func() bool { return true }
+	tt := ui.NewTester(View(modelOf(tab), acts), 900, 600)
 	if !tt.HasText("•") {
 		t.Errorf("texts %q: a changed file shows a dot", tt.Texts())
 	}
@@ -81,8 +93,10 @@ func TestModifiedTabShowsADot(t *testing.T) {
 func TestStatusBarSaysWhereTheCaretIs(t *testing.T) {
 	acts := &recorder{}
 	tab := tabOf("notes.txt", "alpha\nbeta")
-	s := State{Tabs: []Tab{tab}, Message: "hello", Zoom: 100}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	m := modelOf(tab)
+	m.Message.Set("hello")
+	m.Zoom.Set(100)
+	tt := ui.NewTester(View(m, acts), 900, 600)
 	for _, want := range []string{"Line 1/2", "Col 1", "Chars 1/0", "Sel lines 0", "100%", "10 bytes", "hello"} {
 		if !tt.HasText(want) {
 			t.Errorf("texts %q: the status bar should say %q", tt.Texts(), want)
@@ -96,8 +110,7 @@ func TestStatusBarCountsCharactersNotBytes(t *testing.T) {
 	acts := &recorder{}
 	tab := tabOf("cn.txt", "中文\nab")
 	tab.Editor.Select(7, 9)
-	s := State{Tabs: []Tab{tab}}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	tt := ui.NewTester(View(modelOf(tab), acts), 900, 600)
 	for _, want := range []string{"Line 2/2", "Col 3", "Chars 6/2", "Sel lines 1"} {
 		if !tt.HasText(want) {
 			t.Errorf("texts %q: the status bar should say %q", tt.Texts(), want)
@@ -113,8 +126,7 @@ func TestStatusBarCountsWords(t *testing.T) {
 	tab := tabOf("notes.txt", text)
 	// "beta" runs from 6 to 10 of the text.
 	tab.Editor.Select(6, 10)
-	s := State{Tabs: []Tab{tab}}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	tt := ui.NewTester(View(modelOf(tab), acts), 900, 600)
 	for _, want := range []string{"Words 3/1"} {
 		if !tt.HasText(want) {
 			t.Errorf("texts %q: the status bar should say %q", tt.Texts(), want)
@@ -149,8 +161,10 @@ func TestStatusBarOpensTheEncodings(t *testing.T) {
 	acts := &recorder{}
 	tab := tabOf("notes.txt", "alpha")
 	tab.Encoding = "UTF-8"
-	s := State{Tabs: []Tab{tab}, Zoom: 100, Encodings: []string{"UTF-8", "GB18030"}}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	m := modelOf(tab)
+	m.Zoom.Set(100)
+	m.Encodings.Set([]string{"UTF-8", "GB18030"})
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	if _, ok := tt.Find("GB18030"); ok {
 		t.Fatalf("texts %q: the list waits for the cell to be pressed", tt.Texts())
@@ -171,8 +185,9 @@ func TestStatusBarOpensTheEncodings(t *testing.T) {
 func TestStatusBarOpensTheLineEndings(t *testing.T) {
 	acts := &recorder{}
 	tab := tabOf("notes.txt", "alpha")
-	s := State{Tabs: []Tab{tab}, Zoom: 100}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	m := modelOf(tab)
+	m.Zoom.Set(100)
+	tt := ui.NewTester(View(m, acts), 900, 600)
 
 	if err := tt.Click("LF"); err != nil {
 		t.Fatalf("%v: texts %q", err, tt.Texts())
@@ -188,7 +203,7 @@ func TestStatusBarOpensTheLineEndings(t *testing.T) {
 // TestEmptyWindowOffersOpen shows the one way forward when no file is open.
 func TestEmptyWindowOffersOpen(t *testing.T) {
 	acts := &recorder{}
-	tt := ui.NewTester(View(func() State { return State{} }, acts), 900, 600)
+	tt := ui.NewTester(View(NewModel(), acts), 900, 600)
 	if err := tt.Click("Open File…"); err != nil {
 		t.Fatalf("%v: texts %q", err, tt.Texts())
 	}

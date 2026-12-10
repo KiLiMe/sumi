@@ -2,9 +2,11 @@ package app
 
 import (
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"sumi/internal/action"
@@ -15,17 +17,29 @@ import (
 )
 
 // paletteState is what the command palette holds while it is open: the items
-// it was built from, the query typed into it, and which of the kept items
-// Enter would run.
+// it was built from, and the page the window shows, whose signals hold the
+// query typed into it and which of the kept items Enter would run.
 type paletteState struct {
-	open     bool
-	query    string
-	selected int
+	open bool
+	page *uiw.CommandPalette
 	// all is everything the palette can run: the commands of the menu in the
 	// order it lists them, then the symbols of the tab in front as the text
 	// reads. The query cuts it down, and it is built as the palette opens so
 	// that the symbols are of the text as it is now.
 	all []palette.Item
+}
+
+// newPalettePage makes the page of a palette about to open.
+func newPalettePage() *uiw.CommandPalette {
+	return &uiw.CommandPalette{
+		Title:       i18n.T("paletteTitle"),
+		Query:       ui.NewSignal(""),
+		Placeholder: i18n.T("palettePlaceholder"),
+		Items:       ui.NewSignalFunc([]uiw.PaletteItem(nil), slices.Equal),
+		Selected:    ui.NewSignal(0),
+		Empty:       i18n.T("paletteEmpty"),
+		Hint:        i18n.T("paletteHint"),
+	}
 }
 
 // TogglePalette opens the command palette, or closes it where it is open:
@@ -35,7 +49,8 @@ func (a *App) TogglePalette() {
 		a.ClosePalette()
 		return
 	}
-	a.palette = paletteState{open: true, all: a.paletteItems()}
+	a.palette = paletteState{open: true, page: newPalettePage(), all: a.paletteItems()}
+	a.keepPalette()
 	a.redraw()
 }
 
@@ -94,27 +109,66 @@ func symbolKindLabel(k symbols.Kind) string {
 
 // kept is what the query keeps, in the order the palette shows it.
 func (a *App) kept() []palette.Item {
-	return palette.Match(a.palette.all, a.palette.query)
+	if a.palette.page == nil {
+		return nil
+	}
+	return palette.Match(a.palette.all, a.palette.page.Query.Peek())
+}
+
+// keepPalette shows what the query keeps, and puts the highlight back on an
+// item of it.
+func (a *App) keepPalette() {
+	page := a.palette.page
+	if page == nil {
+		return
+	}
+	items := a.kept()
+	rows := make([]uiw.PaletteItem, len(items))
+	for i, it := range items {
+		rows[i] = uiw.PaletteItem{ID: it.ID, Title: it.Title, Detail: it.Detail}
+	}
+	page.Items.Set(rows)
+	selected := page.Selected.Peek()
+	if selected >= len(rows) {
+		selected = len(rows) - 1
+	}
+	if selected < 0 {
+		selected = 0
+	}
+	page.Selected.Set(selected)
+}
+
+// PaletteQuery is the query typed in the palette, which it matches again as
+// it changes.
+func (a *App) PaletteQuery() {
+	a.keepPalette()
 }
 
 // MovePalette moves the highlighted item by step, and drops the highlight at
 // the other end of the list when it runs past it.
 func (a *App) MovePalette(step int) {
-	n := len(a.kept())
-	a.palette.selected = palette.Move(a.palette.selected, n, step)
-	a.redraw()
+	page := a.palette.page
+	if page == nil {
+		return
+	}
+	a.keepPalette()
+	page.Selected.Set(palette.Move(page.Selected.Peek(), len(page.Items.Peek()), step))
 }
 
 // PickPalette runs the item at index of what the query keeps, and closes the
 // palette: what it ran shows in the window under it.
 func (a *App) PickPalette(index int) {
-	items := a.kept()
+	page := a.palette.page
+	if page == nil {
+		return
+	}
+	items := page.Items.Peek()
 	if index < 0 || index >= len(items) {
 		return
 	}
 	item := items[index]
 	a.ClosePalette()
-	a.runPaletteItem(item)
+	a.runPaletteItem(palette.Item{ID: item.ID, Title: item.Title, Detail: item.Detail})
 	a.redraw()
 }
 
@@ -137,27 +191,7 @@ func (a *App) palettePage() *uiw.CommandPalette {
 	if !a.palette.open {
 		return nil
 	}
-	items := a.kept()
-	selected := a.palette.selected
-	if selected >= len(items) {
-		selected = len(items) - 1
-	}
-	if selected < 0 {
-		selected = 0
-	}
-	rows := make([]uiw.PaletteItem, len(items))
-	for i, it := range items {
-		rows[i] = uiw.PaletteItem{ID: it.ID, Title: it.Title, Detail: it.Detail}
-	}
-	return &uiw.CommandPalette{
-		Title:       i18n.T("paletteTitle"),
-		Query:       &a.palette.query,
-		Placeholder: i18n.T("palettePlaceholder"),
-		Items:       rows,
-		Selected:    selected,
-		Empty:       i18n.T("paletteEmpty"),
-		Hint:        i18n.T("paletteHint"),
-	}
+	return a.palette.page
 }
 
 // keyLabel is an accelerator as the menus show it: the Ctrl of the desktops

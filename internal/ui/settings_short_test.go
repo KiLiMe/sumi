@@ -24,8 +24,9 @@ func manySettings(n int) *SettingsPage {
 // closes it stays on the screen, and the rows scroll.
 func TestSettingsPageFitsAShortWindow(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Settings: manySettings(20)}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 400)
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Settings.Set(manySettings(20))
+	tt := ui.NewTester(View(m, acts), 900, 400)
 
 	r, ok := tt.Find("Done")
 	if !ok {
@@ -43,15 +44,16 @@ func TestSettingsPageFitsAShortWindow(t *testing.T) {
 // the card, and the wheel brings them up; the button stays where it is.
 func TestSettingsRowsScrollInAShortWindow(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Settings: manySettings(20)}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 400)
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Settings.Set(manySettings(20))
+	tt := ui.NewTester(View(m, acts), 900, 400)
 
 	first, ok := tt.Find("Row A")
 	if !ok {
 		t.Fatalf("texts %q: the page shows the first setting", tt.Texts())
 	}
 	done, _ := tt.Find("Done")
-	tt.Scroll(450, 200, 0, 200)
+	tt.Scroll(ui.Point{X: 450, Y: 200}, 0, 200)
 	tt.Frame()
 	moved, _ := tt.Find("Row A")
 	if moved.Y >= first.Y {

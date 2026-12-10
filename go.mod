@@ -26,6 +26,6 @@ require (
 // Our fork of mygo, the same one wt-go builds on: the editor's line endings,
 // the clipboard and the console patches this app uses come from it, so the
 // library and `go tool mygo` come from the same place (see docs/decisions.md).
-// The branch is the fork's `my-go-custom-rebased`: the same patches, on top of
-// upstream mygo v0.11.1.
-replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261204082120-680cb128acef
+// The branch is the fork's `my-go-custom`: the same patches, on top of upstream
+// mygo v1.0.0-beta.10, whose retained ui this app draws with.
+replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261210023149-4db6a2e4afdc

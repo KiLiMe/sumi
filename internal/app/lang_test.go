@@ -21,7 +21,7 @@ func checkedLanguage(m *mygo.MenuItem) string {
 // TestLanguageMenuFollowsTheTabInFront: the menu marks the scheme the tab
 // in front is read with, and choosing one changes the tab and the mark.
 func TestLanguageMenuFollowsTheTabInFront(t *testing.T) {
-	a := &App{}
+	a := newApp()
 	a.tabs = []*tab{a.newTab("main.go", "main.go", codec.Decoded{Text: "package main\n"})}
 	a.active = 0
 	if got := checkedLanguage(a.languageMenu()); got != "Go" {
@@ -45,7 +45,7 @@ func TestLanguageMenuFollowsTheTabInFront(t *testing.T) {
 // TestChosenSchemeOutlivesAnotherName: a scheme picked in the menu is the
 // tab's, so saving the tab as a .txt does not drop it.
 func TestChosenSchemeOutlivesAnotherName(t *testing.T) {
-	a := &App{}
+	a := newApp()
 	a.tabs = []*tab{a.newTab("", "untitled", codec.Decoded{Text: "package main\n"})}
 	a.active = 0
 	a.SetLanguage("Go")

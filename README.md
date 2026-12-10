@@ -17,7 +17,7 @@ Windows 把后两步换成 `pwsh ./Scripts/build.ps1` 与 `.\build\windows-amd64
 | 依赖 | 版本 |
 | --- | --- |
 | Go | 1.27.3（`go.mod`） |
-| github.com/KiLiMe/mygo（mygo fork） | v0.9.1-0.20261203030123-00f8da06c853 |
+| github.com/KiLiMe/mygo（mygo fork，1.0 保留式 `ui`） | v0.9.1-0.20261210023149-4db6a2e4afdc |
 | golang.org/x/text | v0.43.0 |
 | PowerShell（Windows 构建脚本） | 7.0+（`Scripts/build.ps1` 的 `#Requires`） |
 

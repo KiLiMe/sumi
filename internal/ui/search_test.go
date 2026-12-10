@@ -1,47 +1,48 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 )
 
 func searchTestViews(panel *SearchPanel, tab Tab, replacing bool) (*ui.Tester, *ui.Tester) {
-	panel.Bind(tab.Editor, func() {}, panel.Close)
-	main := ui.NewTester(View(func() State { return State{Tabs: []Tab{tab}} }, &recorder{}), 520, 320)
+	panel.Bind(tab.Editor)
+	main := ui.NewTester(View(modelOf(tab), &recorder{}), 520, 320)
 	panel.Open(tab.Editor, replacing)
 	main.Frame()
-	tool := ui.NewTester(func(c *ui.Context) {
-		panel.View(c, "", main.Frame, panel.Close, panel.SetMode)
-	}, 690, 282)
+	tool := ui.NewTester(panel.View(panel.Close, panel.SetMode), 690, 282)
 	return main, tool
 }
 
 func TestSearchWindowReplacesOnlyOriginalSelection(t *testing.T) {
 	tab := tabOf("file.txt", "one one\none one\none one\n")
 	tab.Editor.Select(8, 16)
-	panel := &SearchPanel{}
+	panel := NewSearchPanel()
 	_, tool := searchTestViews(panel, tab, true)
 	tool.Type("one")
-	tool.Key(0, ui.KeyTab)
-	tool.Type("two")
+	panel.replacement.Set("two")
+	tool.Frame()
 	if err := tool.Click("Replace in Selection"); err != nil {
-		t.Fatal(err)
+		t.Fatalf("%v: texts %q", err, tool.Texts())
 	}
 	if got := tab.Editor.Buffer.String(); got != "one one\ntwo two\none one\n" {
 		t.Fatalf("after scoped replace: %q", got)
 	}
-	if len(panel.queries) != 1 || panel.queries[0] != "one" || len(panel.replacements) != 1 || panel.replacements[0] != "two" {
-		t.Fatalf("unexpected histories: %q, %q", panel.queries, panel.replacements)
+	queries := panel.queries.Peek()
+	replacements := panel.replacements.Peek()
+	if len(queries) != 1 || queries[0] != "one" || len(replacements) != 1 || replacements[0] != "two" {
+		t.Fatalf("unexpected histories: %q, %q", queries, replacements)
 	}
-	if len(panel.selections) != 0 {
-		t.Fatal("the replacement left a stale selection available for reuse")
+	if panel.inSelection.Peek() != true {
+		t.Error("the panel did not search within the selection")
 	}
 }
 
 func TestSearchWindowFindAllAndSelectAll(t *testing.T) {
 	tab := tabOf("file.txt", "one two one")
-	panel := &SearchPanel{}
+	panel := NewSearchPanel()
 	main, tool := searchTestViews(panel, tab, false)
 	tool.Type("one")
 	if main.HasText("Find All") {
@@ -67,29 +68,38 @@ func TestSearchWindowFindAllAndSelectAll(t *testing.T) {
 func TestSearchWindowFollowsActiveTab(t *testing.T) {
 	first := tabOf("first.txt", "one one")
 	second := tabOf("second.txt", "two one")
-	panel := &SearchPanel{}
+	panel := NewSearchPanel()
 	for _, tab := range []Tab{first, second} {
-		panel.Bind(tab.Editor, func() {}, panel.Close)
+		panel.Bind(tab.Editor)
 	}
-	state := State{Tabs: []Tab{first, second}}
-	main := ui.NewTester(View(func() State {
-		panel.Follow(state.Tabs[state.Active].Editor)
-		return state
-	}, &recorder{}), 720, 480)
+	m := modelOf(first, second)
+	main := ui.NewTester(View(m, &recorder{}), 720, 480)
 	panel.Open(first.Editor, false)
-	panel.query.Text = "one"
 	main.Frame()
-	if panel.result.count != 2 {
-		t.Fatalf("first tab has %d matches, want 2", panel.result.count)
+	if panel.bar == nil {
+		t.Fatal("no find bar behind the panel")
 	}
-	state.Active = 1
+	panel.query.Set("one")
+	panel.push()
+	ui.Flush()
 	main.Frame()
-	if panel.result.count != 1 || panel.query.Text != "one" {
-		t.Fatalf("second tab has %d matches for %q", panel.result.count, panel.query.Text)
+	if count, _ := panel.bar.Matches(); count != 2 {
+		t.Fatalf("first tab has %d matches, want 2", count)
 	}
-	panel.pending = searchNext
+	m.Active.Set(1)
 	main.Frame()
-	if first.Editor.SelectedText() != "" || second.Editor.SelectedText() != "one" {
-		t.Fatal("navigation selected text in the wrong document")
+	panel.Follow(second.Editor)
+	main.Frame()
+	if count, _ := panel.bar.Matches(); count != 1 || panel.query.Peek() != "one" {
+		t.Fatalf("second tab has %d matches for %q", count, panel.query.Peek())
+	}
+	before := first.Editor.Selections()
+	panel.submit(searchNext, func() {})
+	main.Frame()
+	if second.Editor.SelectedText() != "one" {
+		t.Fatalf("the second tab has %q selected, want the match", second.Editor.SelectedText())
+	}
+	if !slices.Equal(before, first.Editor.Selections()) {
+		t.Error("navigation moved the selection of the tab it left")
 	}
 }

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"sumi/internal/action"
@@ -8,11 +9,9 @@ import (
 )
 
 // toolbar follows the action catalog so the menu and toolbar share the same commands.
-func toolbar(c *ui.Context, acts Actions) {
-	t := c.Theme()
-	ui.Row(c).FillWidth().Shrink(0).Height(40).Gap(2).Padding(0, 8).
-		AlignItems(ui.Center).Background(t.Surface).
-		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+func toolbar(acts Actions) {
+	ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Height(40), s.Gap(2), s.Padding(0, 8), s.Align(s.Center),
+		s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 		group := action.Group("")
 		for _, act := range action.All {
 			svg, ok := iconOf(act.ID)
@@ -23,25 +22,27 @@ func toolbar(c *ui.Context, acts Actions) {
 				// The rule keeps its distance from the buttons beside it by
 				// margin rather than padding: the box paints its background
 				// over its padding, which would widen the line.
-				ui.Box(c).Width(1).Height(18).Background(t.Border).Margin(0, 6)
+				ui.Box().Style(s.Width(1), s.Height(18), s.Background(s.Palette.Border), s.Margin(0, 6))
 			}
 			group = act.Group
-			c.Key(act.ID)
-			toolButton(c, t, svg, i18n.T(act.ID), act.Key, func() { acts.Do(act.ID) })
+			toolButton(act.ID, svg, i18n.T(act.ID), act.Key, func() { acts.Do(act.ID) })
 		}
 	})
 }
 
 // toolButton is one button of the toolbar: its icon, its name and key in
 // the tooltip, and a face of its own under the pointer.
-func toolButton(c *ui.Context, t *ui.Theme, svg *ui.SVG, label, keys string, on func()) {
+func toolButton(id string, svg *ui.SVG, label, keys string, on func()) {
 	tip := label
 	if keys != "" {
 		tip += "  " + keys
 	}
-	b := ui.ButtonBase(c).Size(32, 32).Padding(0).Radius(t.Radius).Shrink(0).
-		Label(label).Tooltip(tip).OnClick(on)
-	b.Background(fluentButtonFace(b, t, ui.Transparent)).Children(func() {
-		ui.Icon(c, svg).Size(16, 16).TextColor(t.Text)
+	ui.ButtonBase().Key(id).
+		Style(s.Width(32), s.Height(32), s.Padding(0), s.Radius(4), s.NoShrink(true), s.Cursor(s.CursorPointer),
+			s.Background(s.Transparent),
+			s.Hover(s.Background(s.Palette.SurfaceHover)),
+			s.Pressed(s.Background(s.Palette.SurfacePressed))).
+		Label(label).Tooltip(tip).OnClick(on).Children(func() {
+		ui.Icon(svg).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Text))
 	})
 }
