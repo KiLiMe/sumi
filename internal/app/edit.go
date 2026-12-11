@@ -2,9 +2,9 @@ package app
 
 import "github.com/egoist/mygo/ui/editor"
 
-// Undo, Redo, Cut, Copy, Paste and SelectAll run the editor's own command
-// on the tab in front: the menu and the toolbar say what the command is,
-// and the editor knows how to do it.
+// Undo runs the editor's undo on the tab in front; Redo, Cut, Copy, Paste
+// and SelectAll run their own command the same way. The menu and the
+// toolbar say what the command is, and the editor knows how to do it.
 func (a *App) Undo()      { a.runEditor(editor.Undo) }
 func (a *App) Redo()      { a.runEditor(editor.Redo) }
 func (a *App) Cut()       { a.runEditor(editor.Cut) }

@@ -236,13 +236,26 @@ func (p *SearchPanel) push() {
 	if p.bar == nil {
 		return
 	}
-	p.bar.Query().Set(p.query.Peek())
-	p.bar.Replacement().Set(p.replacement.Peek())
-	p.bar.CaseSensitive().Set(p.caseSensitive.Peek())
-	p.bar.WholeWord().Set(p.wholeWord.Peek())
-	p.bar.Regexp().Set(p.regexp.Peek())
-	p.bar.InSelection().Set(p.inSelection.Peek())
-	p.bar.Replacing().Set(p.replacing.Peek())
+	pushFindState(p.bar, findState{
+		query:         p.query.Peek(),
+		replacement:   p.replacement.Peek(),
+		caseSensitive: p.caseSensitive.Peek(),
+		wholeWord:     p.wholeWord.Peek(),
+		regexp:        p.regexp.Peek(),
+		inSelection:   p.inSelection.Peek(),
+		replacing:     p.replacing.Peek(),
+	})
+}
+
+// pushFindState writes one state of the panel to a finder.
+func pushFindState(bar *editor.FindBar, st findState) {
+	bar.Query().Set(st.query)
+	bar.Replacement().Set(st.replacement)
+	bar.CaseSensitive().Set(st.caseSensitive)
+	bar.WholeWord().Set(st.wholeWord)
+	bar.Regexp().Set(st.regexp)
+	bar.InSelection().Set(st.inSelection)
+	bar.Replacing().Set(st.replacing)
 }
 
 // submit runs one move of the panel on the editor's finder.
@@ -377,13 +390,7 @@ func (p *SearchPanel) watch() {
 			replacing:     p.replacing.Get(),
 		}
 	}, func(st, _ findState) {
-		bar.Query().Set(st.query)
-		bar.Replacement().Set(st.replacement)
-		bar.CaseSensitive().Set(st.caseSensitive)
-		bar.WholeWord().Set(st.wholeWord)
-		bar.Regexp().Set(st.regexp)
-		bar.InSelection().Set(st.inSelection)
-		bar.Replacing().Set(st.replacing)
+		pushFindState(bar, st)
 	}, func(a, b findState) bool { return a == b })
 }
 

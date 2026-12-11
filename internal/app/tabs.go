@@ -236,9 +236,10 @@ func (a *App) CloseTab(index int) {
 	a.refresh()
 }
 
-// CloseOtherTabs, CloseTabsLeft, CloseTabsRight and CloseAllTabs close the
-// tabs around the one in front, as FeatherPad's tab menu does: the four are
-// one thing, which of them goes being the only difference.
+// CloseOtherTabs closes the tabs except the one in front, as FeatherPad's
+// tab menu does; CloseTabsLeft, CloseTabsRight and CloseAllTabs close the
+// ones on either side and all of them. The four are one thing, which tabs go
+// being the only difference.
 func (a *App) CloseOtherTabs() { a.closeWhere(func(i int) bool { return i == a.active }) }
 func (a *App) CloseTabsLeft()  { a.closeWhere(func(i int) bool { return i >= a.active }) }
 func (a *App) CloseTabsRight() { a.closeWhere(func(i int) bool { return i <= a.active }) }
@@ -312,16 +313,21 @@ func (a *App) LastTab()  { a.SelectTab(len(a.tabs) - 1) }
 // CopyName and CopyPath put the name of the tab in front, or the whole path
 // it was opened from, on the clipboard: a path is read elsewhere far more
 // often than it is retyped.
-func (a *App) CopyName() {
-	if t := a.current(); t != nil && t.path != "" {
-		mygo.Clipboard.WriteText(filepath.Base(t.path))
-	}
-}
+func (a *App) CopyName() { a.copyPath(false) }
+func (a *App) CopyPath() { a.copyPath(true) }
 
-func (a *App) CopyPath() {
-	if t := a.current(); t != nil && t.path != "" {
-		mygo.Clipboard.WriteText(t.path)
+// copyPath puts the name of the tab in front, or with full the whole path it
+// was opened from, on the clipboard.
+func (a *App) copyPath(full bool) {
+	t := a.current()
+	if t == nil || t.path == "" {
+		return
 	}
+	path := t.path
+	if !full {
+		path = filepath.Base(path)
+	}
+	mygo.Clipboard.WriteText(path)
 }
 
 // SaveAllFiles writes every tab that has changes, asking where a tab with no
@@ -383,7 +389,7 @@ func samePath(a, b string) bool {
 	if errA != nil || errB != nil {
 		return a == b
 	}
-	return filepath.Clean(pa) == filepath.Clean(pb)
+	return pa == pb
 }
 
 // noteRecent tells the system the file was opened, so that it is in the Open

@@ -25,6 +25,12 @@ type TextStats struct {
 	Words int
 }
 
+// isWordRune tells whether r is part of a word as the bar counts words: a
+// letter, a digit, or an underscore.
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+}
+
 // CountText makes the stats of text in one pass over its bytes.
 func CountText(text string) *TextStats {
 	st := &TextStats{
@@ -43,7 +49,7 @@ func CountText(text string) *TextStats {
 			i += size
 			continue
 		}
-		letter := unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+		letter := isWordRune(r)
 		if letter && !inWord {
 			words++
 		}
@@ -61,9 +67,6 @@ func (s *TextStats) line(off int) int {
 	i := sort.SearchInts(s.Starts, off+1) - 1
 	if i < 0 {
 		return 0
-	}
-	if i >= len(s.Starts) {
-		return len(s.Starts) - 1
 	}
 	return i
 }

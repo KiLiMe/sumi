@@ -15,7 +15,7 @@ func newApp() *App {
 	a := &App{settings: store.Default(), view: uiw.NewModel(), search: uiw.NewSearchPanel()}
 	a.side.view = uiw.NewSide(sideWidth)
 	a.side.view.Children = a.side.children
-	a.side.view.Read = func(path string) { a.readSide(path) }
+	a.side.view.Read = a.readSide
 	return a
 }
 
@@ -83,12 +83,12 @@ func (a *App) apply(t *tab) {
 	t.st.Refresh()
 }
 
-// ToggleWrap, ToggleLineNumbers and ToggleWhitespace turn a switch of the
-// settings over, for every tab, and keep the choice: the setting outlives
-// the window.
-func (a *App) ToggleWrap()        { a.changePref("wrap", 0, true) }
-func (a *App) ToggleLineNumbers() { a.changePref("lineNumbers", 0, true) }
-func (a *App) ToggleWhitespace()  { a.changePref("showWhitespace", 0, true) }
+// ToggleWrap turns wrapping over for every tab and keeps the choice;
+// ToggleLineNumbers and ToggleWhitespace do the same for their fields. The
+// setting outlives the window.
+func (a *App) ToggleWrap()        { a.togglePref("wrap") }
+func (a *App) ToggleLineNumbers() { a.togglePref("lineNumbers") }
+func (a *App) ToggleWhitespace()  { a.togglePref("showWhitespace") }
 
 // ToggleFullScreen takes the window to full screen, or back: the window
 // manager keeps what the window was, so the mark of the menu item is read
@@ -105,8 +105,8 @@ func (a *App) ToggleFullScreen() {
 // machine that never ran the editor.
 const zoomBase = 13
 
-// ZoomIn, ZoomOut and ResetZoom step the size of the text of every tab by
-// one DIP, and keep the choice.
+// ZoomIn steps the size of the text of every tab up by one DIP and keeps
+// the choice; ZoomOut steps it down, and ResetZoom puts it back to the base.
 func (a *App) ZoomIn()    { a.setFontSize(a.settings.FontSize + 1) }
 func (a *App) ZoomOut()   { a.setFontSize(a.settings.FontSize - 1) }
 func (a *App) ResetZoom() { a.setFontSize(zoomBase) }

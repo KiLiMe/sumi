@@ -2,7 +2,6 @@ package ui
 
 import (
 	"strconv"
-	"unicode"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
@@ -82,7 +81,11 @@ func statusBar(m *Model, acts Actions, menus *barMenus, caret *ui.Memo[caretStat
 				}
 				return languageLabel("")
 			}, menus.language, func() []choice {
-				return languageChoices(acts, currentLanguageOf(currentPeek(m)))
+				current := ""
+				if t := currentPeek(m); t != nil {
+					current = t.Language
+				}
+				return languageChoices(acts, current)
 			})
 			rule()
 			choiceCell(func() string {
@@ -127,14 +130,6 @@ func statusBar(m *Model, acts Actions, menus *barMenus, caret *ui.Memo[caretStat
 			}, s.Palette.TextMuted)
 		})
 	})
-}
-
-// currentLanguageOf is the scheme of a tab, "" for plain text.
-func currentLanguageOf(t *Tab) string {
-	if t == nil {
-		return ""
-	}
-	return t.Language
 }
 
 // cell is one field of the bar. Tabular digits keep the fields beside it
@@ -317,7 +312,7 @@ func caretStatsOf(ed *editor.State, stats *TextStats) caretStats {
 func countWords(text string) int {
 	words, inWord := 0, false
 	for _, r := range text {
-		letter := unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+		letter := isWordRune(r)
 		if letter && !inWord {
 			words++
 		}

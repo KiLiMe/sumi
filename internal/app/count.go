@@ -28,14 +28,6 @@ func countDelayFor(size int) time.Duration {
 	return d
 }
 
-// countStats starts the counts the bar cannot take itself. A text small
-// enough is counted as the bar draws, so its tab keeps no count here.
-func (a *App) countStats() {
-	for _, t := range a.tabs {
-		a.maybeCount(t)
-	}
-}
-
 // maybeCount starts a count of the tab's text when it is too big for the
 // bar, once the text has held still for a moment, and drops the count of a
 // text that became small enough to count as it draws.

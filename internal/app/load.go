@@ -65,7 +65,8 @@ func (a *App) put(t *tab, doc codec.Decoded) {
 	t.buf.Reset(doc.Text)
 	t.buf.SetLanguage(editor.LanguageForText(t.path, doc.Text))
 	t.enc = doc.Encoding
-	t.ending, t.savedEnding = t.buf.LineEnding(), t.buf.LineEnding()
+	t.ending = t.buf.LineEnding()
+	t.savedEnding = t.ending
 	t.encDirty = false
 	if st, err := sys.Stat(t.path); err == nil {
 		t.stamp = st

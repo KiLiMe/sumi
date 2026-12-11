@@ -30,10 +30,14 @@ func (a *App) languageItem(label, name, current string) *mygo.MenuItem {
 // know it: "" for a tab the editor highlights nothing in, which each of them
 // names in the language of the window as it shows it.
 func (a *App) languageName() string {
-	t := a.current()
-	if t == nil {
-		return ""
+	if t := a.current(); t != nil {
+		return t.languageName()
 	}
+	return ""
+}
+
+// languageName is the scheme the tab is read with, "" for plain text.
+func (t *tab) languageName() string {
 	if l := t.buf.Language(); l != nil {
 		return l.Name
 	}
@@ -43,14 +47,6 @@ func (a *App) languageName() string {
 // SetLanguage reads the tab in front with the scheme name, "" for plain
 // text. The choice is the tab's own: opening another file does not change
 // it.
-// languageName is the scheme the tab is read with, "" for plain text.
-func (t *tab) languageName() string {
-	if l := t.buf.Language(); l != nil {
-		return l.Name
-	}
-	return ""
-}
-
 func (a *App) SetLanguage(name string) {
 	t := a.current()
 	if t == nil {

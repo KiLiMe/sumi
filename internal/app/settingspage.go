@@ -18,7 +18,7 @@ import (
 // field of another kind, or steps past the end of a range, changes nothing,
 // which is what the second result says.
 func changeSettings(s store.Settings, languages []string, msg string) (store.Settings, bool) {
-	kind, rest, ok := strings.Cut(msg, ":")
+	verb, rest, ok := strings.Cut(msg, ":")
 	if !ok {
 		return s, false
 	}
@@ -28,16 +28,27 @@ func changeSettings(s store.Settings, languages []string, msg string) (store.Set
 		return s, false
 	}
 	dir, _ := strconv.Atoi(arg)
-	changed := false
-	switch {
-	case kind == "settingStep" && p.kind == uiw.SettingNumber:
-		changed = p.step(&s, dir, languages)
-	case kind == "settingChoose" && p.kind == uiw.SettingChoice:
-		changed = p.step(&s, dir, languages)
-	case kind == "settingToggle" && p.kind == uiw.SettingSwitch:
-		changed = p.toggle(&s)
+	var kind uiw.SettingKind
+	switch verb {
+	case "settingStep":
+		kind = uiw.SettingNumber
+	case "settingChoose":
+		kind = uiw.SettingChoice
+	case "settingToggle":
+		kind = uiw.SettingSwitch
+	default:
+		return s, false
 	}
-	return s, changed
+	return s, p.press(&s, dir, kind, languages)
+}
+
+// adoptSettings makes s the settings of the window: every tab takes it, the
+// file keeps it, and a change of the language makes the words and the menus
+// again.
+func (a *App) adoptSettings(s store.Settings) {
+	relocalize := s.Language != a.settings.Language
+	a.settings = s
+	a.settingsChanged(relocalize)
 }
 
 // ToggleSettings opens the settings page, or closes it: the menu item and the
@@ -52,33 +63,22 @@ func (a *App) ToggleSettings() {
 // closed after it.
 func (a *App) changeSetting(msg string) {
 	s, changed := changeSettings(a.settings, i18n.Languages(), msg)
-	if !changed {
-		return
+	if changed {
+		a.adoptSettings(s)
 	}
-	relocalize := s.Language != a.settings.Language
-	a.settings = s
-	a.settingsChanged(relocalize)
 }
 
-// changePref changes one field of the settings, by the step of its arrows, as
-// the page and the menu both do it, and leaves the window as the change says.
-func (a *App) changePref(name string, dir int, toggle bool) {
-	before := a.settings
+// togglePref turns one switch of the settings over, as the menu does it, and
+// leaves the window as the change says.
+func (a *App) togglePref(name string) {
 	p := prefByName(name)
 	if p == nil {
 		return
 	}
-	var changed bool
-	if toggle && p.kind == uiw.SettingSwitch {
-		changed = p.toggle(&a.settings)
-	} else if !toggle && p.kind != uiw.SettingSwitch {
-		changed = p.step(&a.settings, dir, i18n.Languages())
+	s := a.settings
+	if p.press(&s, 0, uiw.SettingSwitch, i18n.Languages()) {
+		a.adoptSettings(s)
 	}
-	if !changed {
-		a.settings = before
-		return
-	}
-	a.settingsChanged(p.name == "language")
 }
 
 // settingsChanged gives every tab the new settings, writes them, and draws
@@ -93,7 +93,7 @@ func (a *App) settingsChanged(relocalize bool) {
 	if relocalize {
 		mygo.App.SetLocale(a.settings.Language)
 	}
-	// The checked marks of the menu follow the settings, and showTabs draws
+	// The checked marks of the menu follow the settings, and refresh draws
 	// the window again.
 	a.refresh()
 }

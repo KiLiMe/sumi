@@ -38,6 +38,19 @@ type pref struct {
 	apply func(st *editor.State, s store.Settings)
 }
 
+// press changes the field as one press of the page or the menu does: a
+// switch flips, a number or a choice steps. kind is the kind of press, which
+// must be the kind of the field. It says whether the settings changed.
+func (p *pref) press(s *store.Settings, dir int, kind uiw.SettingKind, languages []string) bool {
+	if p.kind != kind {
+		return false
+	}
+	if kind == uiw.SettingSwitch {
+		return p.toggle(s)
+	}
+	return p.step(s, dir, languages)
+}
+
 // prefs are the fields of settings.json, in the order the page lists them.
 var prefs = []pref{
 	{

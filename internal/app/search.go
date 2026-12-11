@@ -71,12 +71,6 @@ func (a *App) closeSearch() {
 	}
 }
 
-func (a *App) redrawSearch() {
-	if w := a.searchWindow; w != nil {
-		w.Invalidate()
-	}
-}
-
 func (a *App) FindNext()     { a.runEditor(editor.FindNext) }
 func (a *App) FindPrevious() { a.runEditor(editor.FindPrevious) }
 func (a *App) GoToLine()     { a.runEditor(editor.GoToLine) }
