@@ -68,6 +68,23 @@ func Decode(data []byte) Decoded {
 	return Decoded{Text: strings.ToValidUTF8(string(data), "\uFFFD"), Encoding: UTF8}
 }
 
+// SniffBytes is how much of a file is enough to tell a text file from a
+// binary one: more than any byte order mark, and all a binary format's
+// header needs.
+const SniffBytes = 8 << 10
+
+// LooksBinary tells whether head, the first bytes of a file, are not text.
+// A binary format marks itself with a zero byte, and text has none. UTF-16
+// and UTF-32 are made of them, but say so with a mark first; without one
+// this editor cannot read them anyway (Decode guesses from the mark alone),
+// so they are asked about like any other file.
+func LooksBinary(head []byte) bool {
+	if _, _, marked := splitMark(head); marked {
+		return false
+	}
+	return bytes.IndexByte(head, 0) >= 0
+}
+
 // Encode writes text in enc, byte order mark included where the encoding
 // has one.
 func Encode(text string, enc Encoding) ([]byte, error) {

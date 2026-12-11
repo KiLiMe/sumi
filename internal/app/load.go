@@ -1,6 +1,7 @@
 package app
 
 import (
+	"path/filepath"
 	"slices"
 
 	"github.com/egoist/mygo"
@@ -15,6 +16,23 @@ import (
 // draws: reading and decoding a large file there would hold the window
 // still until it is done.
 const loadLimit = 4 << 20
+
+// maxOpenBytes is the largest file the window opens. Past it the text, its
+// lines and its undo history cost more memory than the window is worth, and
+// reading it would be the last thing the window did.
+const maxOpenBytes = 200 << 20
+
+// binaryWanted says whether to open a file whose first bytes look binary:
+// text it is not, so the window asks first. A file it cannot read at all is
+// left to the read that follows, which says what is wrong with it.
+func (a *App) binaryWanted(path string) bool {
+	head, err := sys.ReadHead(path, codec.SniffBytes)
+	if err != nil || !codec.LooksBinary(head) {
+		return true
+	}
+	return a.ask(mygo.MessageQuestion, "binaryFileTitle", "binaryFileAsk", "openAnyway", false,
+		map[string]any{"name": filepath.Base(path)})
+}
 
 // openLater shows the tab at once and reads its file in the background, so
 // that the window stays alive while a large file comes in.

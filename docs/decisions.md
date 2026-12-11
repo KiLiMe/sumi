@@ -185,3 +185,11 @@
 **决定**：沿用同一个约定。`internal/sys` 的 `PortableConfigDir` 在 exe 旁存在名为 `data` 的目录时返回 `data/config`；`ConfigDir` 用它，否则用 `os.UserConfigDir()/sumi`。`app.Run` 在 mygo 读取自己的路径之前调用 `mygo.App.SetPath(mygo.PathUserData, dir)`，让界面语言、窗口位置和最近文件也落在 `data/config`。发布包的 `resources/data/README.txt` 让 `data` 目录随包存在；`--install` 保留原有 `data/config`，第一次安装时从旧的 `~/.config/sumi` 复制设置与会话。
 
 **后果**：解压即用的副本是真正便携的；安装版也可以把 `data` 删掉回到系统配置目录。单实例锁仍在运行时目录，由同一用户的两个便携副本共享，这一点与 wt-go 相同。
+
+## ADR-021 打不开的文件：靠内容判断，靠一句问话放行
+
+**背景**：Dolphin 的右键项对 `all/allfiles` 生效，压缩包、图片、可执行文件也会走进 `open`；而 MIME 与扩展名都不可靠（`go.mod` 在共享 MIME 库里是 `audio/x-mod`）。`refs/` 下五个参考项目没有一个按 MIME 挡文件：zpad、FeatherPad、Mayoi 都是读开头几 KB，见到 `0x00` 就当二进制，靠上限与拒绝纪律兜住其余情况。
+
+**决定**：`open` 里加两道判断，阈值都是常量，不进设置。一是 `maxOpenBytes`（200 MB，与 zpad 同值）：超过就只说一句「太大，没打开」，不读盘。二是 `codec.LooksBinary` 前 8 KB（`sys.ReadHead` 取，先看 UTF-16/32 的 BOM，那里的 `0x00` 合法）：像二进制的弹一问「仍要打开吗」，默认按钮是取消，答是就按文本打开（坏字节显示成 `�`）。这一问走 `a.ask` 新增的 `loss=false`：它不是「会丢东西」的问句，「打开」不该被标成破坏性按钮。`ask` 顺带多了一个 `App.dialog` 字段做测试缝，`Run` 里指向 `mygo.Dialog.Message`。
+
+**后果**：`7z` 之类不再开出一屏替换字符，也不会悄悄吃掉 1 GB 内存；`confirmClose`、退出确认、覆盖确认这些问句第一次能写测试（此前一条都没有）。代价是每打开一个二进制文件要点一下，会话里记着二进制文件时启动也会问一句；BOM 缺失的 UTF-16 本来就读不了，现在会被这一问挡在门外，而不是显示成乱码。

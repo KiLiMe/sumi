@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo"
+
 	"sumi/internal/codec"
 	"sumi/internal/store"
 )
@@ -163,5 +165,88 @@ func TestStartWithNoArgumentsLeavesTheTabsAlone(t *testing.T) {
 	}
 	if len(a.tabs) != 0 {
 		t.Errorf("the window holds %d tabs, want none", len(a.tabs))
+	}
+}
+
+// binaryFile writes a file shaped like a binary format: a header with a zero
+// byte in it, which is all the window looks at before it asks.
+func binaryFile(t *testing.T, dir string) string {
+	t.Helper()
+	path := filepath.Join(dir, "archive.7z")
+	if err := os.WriteFile(path, []byte("7z\xbc\xaf\x27\x1c\x00\x04hello"), 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+	return path
+}
+
+// TestOpeningABinaryFileAsksFirst: a file whose first bytes are not text is
+// not opened until the user says so, and saying no leaves the tabs as they
+// were — the file manager's menu is offered on every file, so this path is
+// taken by files nobody meant to read.
+func TestOpeningABinaryFileAsksFirst(t *testing.T) {
+	noRealSettings(t)
+	path := binaryFile(t, t.TempDir())
+	a := newApp()
+	var asks int
+	a.dialog = func(o mygo.MessageOptions) (mygo.MessageResult, error) {
+		asks++
+		if o.Buttons[0] == o.Buttons[1] {
+			t.Errorf("the two buttons say %q, want an answer and a cancel", o.Buttons[0])
+		}
+		return mygo.MessageResult{Button: 1}, nil // Cancel
+	}
+	a.open(path)
+	if asks != 1 {
+		t.Errorf("asked %d times, want once", asks)
+	}
+	if len(a.tabs) != 0 {
+		t.Errorf("the window holds %v, want no tab", titlesOf(a))
+	}
+
+	// Opened on a yes: the bytes are not text, so they come in as text with
+	// the bad ones marked, as any undecodable file does.
+	a.dialog = func(mygo.MessageOptions) (mygo.MessageResult, error) {
+		return mygo.MessageResult{Button: 0}, nil // Open
+	}
+	a.open(path)
+	if len(a.tabs) != 1 {
+		t.Fatalf("the window holds %v, want one tab", titlesOf(a))
+	}
+	if a.tabs[0].buf.Len() == 0 {
+		t.Error("the tab holds nothing, want the bytes of the file")
+	}
+}
+
+// TestOpeningAFilePastTheLimitIsRefused: a file too big to open is turned
+// away by its size, without reading it and without asking anything.
+func TestOpeningAFilePastTheLimitIsRefused(t *testing.T) {
+	noRealSettings(t)
+	path := filepath.Join(t.TempDir(), "huge.log")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if err := f.Truncate(maxOpenBytes + 1); err != nil {
+		t.Fatalf("Truncate: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	a := newApp()
+	asked := false
+	a.dialog = func(mygo.MessageOptions) (mygo.MessageResult, error) {
+		asked = true
+		return mygo.MessageResult{Button: 1}, nil
+	}
+	a.open(path)
+	if len(a.tabs) != 0 {
+		t.Errorf("the window holds %v, want no tab", titlesOf(a))
+	}
+	if a.message == "" {
+		t.Error("the bar says nothing, want the size it could not open")
+	}
+	if asked {
+		t.Error("the window asked a question about a file it did not open")
 	}
 }

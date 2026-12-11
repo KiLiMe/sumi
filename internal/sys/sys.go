@@ -6,6 +6,7 @@ package sys
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -63,6 +64,24 @@ func Remove(path string) error {
 		return err
 	}
 	return nil
+}
+
+// ReadHead reads the first n bytes of a file: what tells a text file from a
+// binary one before the rest of it is read. A file shorter than n gives what
+// it has rather than an error, and a file that cannot be read is an error,
+// since the read that follows would say the same.
+func ReadHead(path string, n int) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, failed(fault.OpenFile, path, err)
+	}
+	defer f.Close()
+	head := make([]byte, n)
+	read, err := io.ReadFull(f, head)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, failed(fault.OpenFile, path, err)
+	}
+	return head[:read], nil
 }
 
 // ReadText reads a file the window edits, as text and the encoding it was

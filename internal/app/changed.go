@@ -85,7 +85,7 @@ func (a *App) ReloadFile() {
 		a.say(i18n.T("reloadNoFile"))
 		return
 	}
-	if t.modified() && !a.askToGo(mygo.MessageQuestion, "reloadTitle", "reloadUnsaved", "reload", map[string]any{"name": t.title}) {
+	if t.modified() && !a.ask(mygo.MessageQuestion, "reloadTitle", "reloadUnsaved", "reload", true, map[string]any{"name": t.title}) {
 		return
 	}
 	a.reloadSaid(t)
@@ -133,5 +133,5 @@ func (a *App) confirmOverwrite(t *tab) bool {
 		// Gone, or as this window left it: writing is what it expects.
 		return true
 	}
-	return a.askToGo(mygo.MessageWarning, "overwriteTitle", "overwriteAsk", "overwrite", map[string]any{"name": t.title})
+	return a.ask(mygo.MessageWarning, "overwriteTitle", "overwriteAsk", "overwrite", true, map[string]any{"name": t.title})
 }

@@ -74,3 +74,31 @@ func TestEncodeWithoutAnEncodingIsUtf8(t *testing.T) {
 		t.Errorf("Encode with no encoding = %q, %v", out, err)
 	}
 }
+
+// TestLooksBinary: a zero byte is what makes a file binary, except in the
+// encodings made of them, which say so with a mark first. The signature of a
+// format is not what is looked for — a format that carries no zero byte in
+// its first bytes is read as the text it is not.
+func TestLooksBinary(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		head []byte
+		want bool
+	}{
+		{"empty", nil, false},
+		{"ascii", []byte("package app\n"), false},
+		{"utf8 text", []byte("中文\n"), false},
+		{"utf8 bom", []byte("\xef\xbb\xbfhi"), false},
+		{"utf16le", []byte("\xff\xfeh\x00i\x00"), false},
+		{"utf16be", []byte("\xfe\xff\x00h\x00i"), false},
+		{"gb18030", []byte{0xd6, 0xd0, 0xce, 0xc4}, false},
+		{"png", []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), true},
+		{"7z", []byte("7z\xbc\xaf\x27\x1c\x00\x04"), true},
+		{"signature without a zero byte", []byte("7z\xbc\xaf\x27\x1c"), false},
+		{"zero byte in text", []byte("hello\x00world"), true},
+	} {
+		if got := LooksBinary(tc.head); got != tc.want {
+			t.Errorf("%s: LooksBinary = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

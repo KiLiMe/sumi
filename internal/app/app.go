@@ -40,6 +40,9 @@ type App struct {
 	palette      paletteState
 	search       uiw.SearchPanel
 	searchWindow *mygo.Window
+	// dialog asks the window's questions: mygo's own when nil, and a function
+	// the tests answer with, since a test cannot click a real dialog.
+	dialog func(mygo.MessageOptions) (mygo.MessageResult, error)
 }
 
 // Run starts the editor and blocks until its window closes.

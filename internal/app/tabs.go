@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -89,7 +90,8 @@ func (a *App) OpenFile() {
 
 // open reads path into a tab: the tab it already has, or a new one in
 // place of an empty untitled tab, so that opening a file from a fresh
-// window leaves one tab rather than two. A file big enough to take a
+// window leaves one tab rather than two. A file too big to be worth opening
+// is refused, a binary one is asked about, and one big enough to take a
 // moment is read off the thread that draws.
 func (a *App) open(path string) {
 	info, statErr := os.Stat(path)
@@ -103,6 +105,13 @@ func (a *App) open(path string) {
 			a.refresh()
 			return
 		}
+	}
+	if statErr == nil && info.Size() > maxOpenBytes {
+		a.say(i18n.F("fileTooLarge", map[string]any{"limit": fmt.Sprintf("%d MB", maxOpenBytes>>20)}))
+		return
+	}
+	if !a.binaryWanted(path) {
+		return
 	}
 	if statErr == nil && info.Size() > loadLimit {
 		a.openLater(path)
@@ -285,25 +294,33 @@ func (a *App) confirmClose(t *tab) bool {
 	if !t.modified() {
 		return true
 	}
-	return a.askToGo(mygo.MessageWarning, "closeTab", "closeTabAsk", "discard", map[string]any{"name": t.title})
+	return a.ask(mygo.MessageWarning, "closeTab", "closeTabAsk", "discard", true, map[string]any{"name": t.title})
 }
 
-// askToGo asks, before work goes, in the words of titleKey and askKey, and
-// tells whether it may: the button that goes is the one named by yesKey,
-// marked as the loss it is, and anything else keeps the work — a window that
-// threw the user's typing away on a stray key would be a window no one
-// trusts.
-func (a *App) askToGo(kind mygo.MessageType, titleKey, askKey, yesKey string, args map[string]any) bool {
-	res, err := mygo.Dialog.Message(mygo.MessageOptions{
-		Parent:             a.win,
-		Type:               kind,
-		Title:              i18n.T(titleKey),
-		Message:            i18n.F(askKey, args),
-		Buttons:            []string{i18n.T(yesKey), i18n.T("cancel")},
-		DefaultButton:      1,
-		CancelButton:       1,
-		DestructiveButtons: []int{0},
-	})
+// ask asks a yes/no question before the window does something, in the words
+// of titleKey and askKey, and tells whether it may: loss says the yes button
+// throws work away, which marks it as the destructive choice and leaves the
+// cursor on cancel — a window that threw the user's typing away on a stray
+// key would be a window no one trusts. A question whose yes costs nothing
+// keeps both plain.
+func (a *App) ask(kind mygo.MessageType, titleKey, askKey, yesKey string, loss bool, args map[string]any) bool {
+	opts := mygo.MessageOptions{
+		Parent:        a.win,
+		Type:          kind,
+		Title:         i18n.T(titleKey),
+		Message:       i18n.F(askKey, args),
+		Buttons:       []string{i18n.T(yesKey), i18n.T("cancel")},
+		DefaultButton: 1,
+		CancelButton:  1,
+	}
+	if loss {
+		opts.DestructiveButtons = []int{0}
+	}
+	dialog := a.dialog
+	if dialog == nil {
+		dialog = mygo.Dialog.Message
+	}
+	res, err := dialog(opts)
 	return err == nil && res.Button == 0
 }
 

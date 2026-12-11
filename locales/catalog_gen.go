@@ -64,6 +64,26 @@ func (msgs Messages) AppName() string {
 	return Catalog.Format(msgs.locale, "appName", nil)
 }
 
+// BinaryFileAsk says "{name} looks like a binary file. Open it anyway?"
+// in the language the app shows.
+func BinaryFileAsk(name string) string { return In(i18n.Locale()).BinaryFileAsk(name) }
+
+// BinaryFileAsk says "{name} looks like a binary file. Open it anyway?"
+// in the language of msgs.
+func (msgs Messages) BinaryFileAsk(name string) string {
+	return Catalog.Format(msgs.locale, "binaryFileAsk", map[string]any{"name": name})
+}
+
+// BinaryFileTitle says "Binary file"
+// in the language the app shows.
+func BinaryFileTitle() string { return In(i18n.Locale()).BinaryFileTitle() }
+
+// BinaryFileTitle says "Binary file"
+// in the language of msgs.
+func (msgs Messages) BinaryFileTitle() string {
+	return Catalog.Format(msgs.locale, "binaryFileTitle", nil)
+}
+
 // Cancel says "Cancel"
 // in the language the app shows.
 func Cancel() string { return In(i18n.Locale()).Cancel() }
@@ -294,6 +314,16 @@ func (msgs Messages) FileMenu() string {
 	return Catalog.Format(msgs.locale, "fileMenu", nil)
 }
 
+// FileTooLarge says "The file is larger than {limit}, so it was not opened."
+// in the language the app shows.
+func FileTooLarge(limit string) string { return In(i18n.Locale()).FileTooLarge(limit) }
+
+// FileTooLarge says "The file is larger than {limit}, so it was not opened."
+// in the language of msgs.
+func (msgs Messages) FileTooLarge(limit string) string {
+	return Catalog.Format(msgs.locale, "fileTooLarge", map[string]any{"limit": limit})
+}
+
 // Find says "Find"
 // in the language the app shows.
 func Find() string { return In(i18n.Locale()).Find() }
@@ -474,6 +504,16 @@ func (msgs Messages) NextTab() string {
 	return Catalog.Format(msgs.locale, "nextTab", nil)
 }
 
+// OpenAnyway says "Open"
+// in the language the app shows.
+func OpenAnyway() string { return In(i18n.Locale()).OpenAnyway() }
+
+// OpenAnyway says "Open"
+// in the language of msgs.
+func (msgs Messages) OpenAnyway() string {
+	return Catalog.Format(msgs.locale, "openAnyway", nil)
+}
+
 // OpenFailed says "Could not open {path}"
 // in the language the app shows.
 func OpenFailed(path string) string { return In(i18n.Locale()).OpenFailed(path) }
@@ -612,6 +652,16 @@ func PreviousTab() string { return In(i18n.Locale()).PreviousTab() }
 // in the language of msgs.
 func (msgs Messages) PreviousTab() string {
 	return Catalog.Format(msgs.locale, "previousTab", nil)
+}
+
+// ProjectHome says "Project Home"
+// in the language the app shows.
+func ProjectHome() string { return In(i18n.Locale()).ProjectHome() }
+
+// ProjectHome says "Project Home"
+// in the language of msgs.
+func (msgs Messages) ProjectHome() string {
+	return Catalog.Format(msgs.locale, "projectHome", nil)
 }
 
 // Quit says "Quit"
@@ -1100,26 +1150,6 @@ func (msgs Messages) SettingFontFamily() string {
 	return Catalog.Format(msgs.locale, "settingFontFamily", nil)
 }
 
-// SettingSystemMonospace says "System monospace"
-// in the language the app shows.
-func SettingSystemMonospace() string { return In(i18n.Locale()).SettingSystemMonospace() }
-
-// SettingSystemMonospace says "System monospace"
-// in the language of msgs.
-func (msgs Messages) SettingSystemMonospace() string {
-	return Catalog.Format(msgs.locale, "settingSystemMonospace", nil)
-}
-
-// ProjectHome says "Project Home"
-// in the language the app shows.
-func ProjectHome() string { return In(i18n.Locale()).ProjectHome() }
-
-// ProjectHome says "Project Home"
-// in the language of msgs.
-func (msgs Messages) ProjectHome() string {
-	return Catalog.Format(msgs.locale, "projectHome", nil)
-}
-
 // SettingFontSize says "Text size"
 // in the language the app shows.
 func SettingFontSize() string { return In(i18n.Locale()).SettingFontSize() }
@@ -1198,6 +1228,16 @@ func SettingSystem() string { return In(i18n.Locale()).SettingSystem() }
 // in the language of msgs.
 func (msgs Messages) SettingSystem() string {
 	return Catalog.Format(msgs.locale, "settingSystem", nil)
+}
+
+// SettingSystemMonospace says "System monospace"
+// in the language the app shows.
+func SettingSystemMonospace() string { return In(i18n.Locale()).SettingSystemMonospace() }
+
+// SettingSystemMonospace says "System monospace"
+// in the language of msgs.
+func (msgs Messages) SettingSystemMonospace() string {
+	return Catalog.Format(msgs.locale, "settingSystemMonospace", nil)
 }
 
 // SettingTabSize says "Tab width"
