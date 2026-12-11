@@ -18,7 +18,7 @@
 - [`internal/session/`](internal/session/) 会话文件 `.sumisession` 的解析与序列化（纯函数）。
 - [`internal/store/`](internal/store/) `settings.json` 的解析、序列化、范围校验（纯函数）。
 - [`internal/codec/`](internal/codec/) 字节与文本互转：认编码、按编码写回（纯函数）。
-- [`internal/sys/`](internal/sys/) 全部 OS 副作用：配置目录、原子写、读文件、列文件夹。
+- [`internal/sys/`](internal/sys/) 全部 OS 副作用：配置目录（含 `data/` 便携版）、原子写、读文件、列文件夹。
 - [`internal/i18n/`](internal/i18n/) 按 key 说一句话，语言跟随 mygo。
 - [`internal/fault/`](internal/fault/) 故障码与一行含义（纯函数）。
 - [`locales/`](locales/) `en.json` / `zh-Hans.json` 与 `mygo generate` 写出的 `catalog_gen.go`。

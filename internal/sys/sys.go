@@ -28,10 +28,17 @@ const wholeLimit = 4 << 20
 // errTooBig is what a file past wholeLimit is refused with.
 var errTooBig = errors.New("the file is too big to be read whole")
 
-// ConfigDir is the directory the settings live in: %APPDATA%\sumi on
-// Windows, ~/.config/sumi on Linux, ~/Library/Application Support on
-// macOS. It is made when it does not exist.
+// ConfigDir is the directory the settings live in: data/config beside the
+// executable of a portable copy, else %APPDATA%\sumi on Windows,
+// ~/.config/sumi on Linux, or ~/Library/Application Support on macOS. It is
+// made when it does not exist.
 func ConfigDir() (string, error) {
+	if dir := PortableConfigDir(); dir != "" {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return "", fmt.Errorf("no configuration directory: %w", err)
+		}
+		return dir, nil
+	}
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return "", fmt.Errorf("no configuration directory: %w", err)

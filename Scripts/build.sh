@@ -229,14 +229,21 @@ if [ "$install" -eq 1 ]; then
         cp -f -- "$src/$entry" "$app_dir/$entry.new"
         mv -f -- "$app_dir/$entry.new" "$app_dir/$entry"
     done <"$manifest"
-    # data/ is what makes the copy portable when mygo's installer made one:
-    # create it when missing, never replace it.
-    if [ ! -d "$app_dir/data" ]; then
-        mkdir -p -- "$app_dir/data"
-        if [ -f "$src/data/README.txt" ]; then
-            cp -f -- "$src/data/README.txt" "$app_dir/data/README.txt"
-        fi
+    # data/ makes the installed copy portable: settings and sessions live in
+    # data/config beside it. Keep what is there on upgrade, and take over the
+    # user's old files when this is the first portable install.
+    data_dir="$app_dir/data"
+    mkdir -p -- "$data_dir"
+    if [ ! -f "$data_dir/README.txt" ] && [ -f "$src/data/README.txt" ]; then
+        cp -f -- "$src/data/README.txt" "$data_dir/README.txt"
     fi
+    mkdir -p -- "$data_dir/config"
+    user_config="${XDG_CONFIG_HOME:-$HOME/.config}/sumi"
+    for file in settings.json last.sumisession locale window-state.json recent-documents.json; do
+        if [ ! -e "$data_dir/config/$file" ] && [ -f "$user_config/$file" ]; then
+            cp -p -- "$user_config/$file" "$data_dir/config/$file"
+        fi
+    done
     # Keep the arguments mygo put after the program name (`%U` for files and
     # deep links), and name the installed binary instead of the build one.
     exec_args=$(sed -n 's/^Exec=.*\( %U\)$/\1/p' "$src/sumi.desktop")
@@ -247,6 +254,12 @@ if [ "$install" -eq 1 ]; then
     # Menus cache their entries; without this the new one can wait for a login.
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database "$menu_dir" >/dev/null 2>&1 || true
+    fi
+    # KDE keeps a service cache of its own, and the Open With list reads it.
+    if command -v kbuildsycoca6 >/dev/null 2>&1; then
+        kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+    elif command -v kbuildsycoca5 >/dev/null 2>&1; then
+        kbuildsycoca5 --noincremental >/dev/null 2>&1 || true
     fi
     printf '  [OK] 已装 v%s 到 %s（菜单项 %s）\n' "$target" "$app_dir" "$menu_dir/sumi.desktop"
 fi

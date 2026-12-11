@@ -14,6 +14,8 @@ Windows 把后两步换成 `pwsh ./Scripts/build.ps1` 与 `.\build\windows-amd64
 
 Linux 原生 UI 需要 GTK 3；sumi 不使用网页窗口，因此不加载 WebKitGTK。
 
+发布包是便携的：解压后 exe 旁的 `data/` 存在时，设置与会话写在 `data/config/`；删掉 `data/` 则回到用户配置目录。
+
 ## 依赖版本
 
 | 依赖 | 版本 |

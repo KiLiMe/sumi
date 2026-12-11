@@ -19,6 +19,7 @@ import (
 	"sumi/internal/i18n"
 	"sumi/internal/languages"
 	"sumi/internal/store"
+	"sumi/internal/sys"
 	uiw "sumi/internal/ui"
 )
 
@@ -43,6 +44,11 @@ type App struct {
 
 // Run starts the editor and blocks until its window closes.
 func Run() {
+	// A portable copy keeps mygo's own files beside the settings, so that the
+	// folder a person unzipped carries its language and window state too.
+	if dir := sys.PortableConfigDir(); dir != "" {
+		mygo.App.SetPath(mygo.PathUserData, dir)
+	}
 	// One window per user. A second launch hands its files to the first and
 	// leaves (ADR-016): the hands of a user who double-clicks a file expect
 	// the window they already have to come forward, not a second one.

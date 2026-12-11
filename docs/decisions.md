@@ -177,3 +177,11 @@
 **决定**：新增 `internal/languages`，在 mygo 的语言表上加一个 INI 语言；`ForText` 与 `Named` 先认 INI，认不到再交给 mygo。认 `.ini`、`.inf`、`.reg`、`.properties`、`.editorconfig`、`.gitconfig`。词法按 LexProps：行首的 `;`/`#`/`!` 是注释，`[` 开头是节，第一个 `=`/`:` 前是键，`@` 是默认值，值里空白后的 `;`/`#`/`!` 才是行尾注释。
 
 **后果**：状态栏、语言菜单和手动切换都多出 INI；`.cfg`/`.conf` 仍按 TOML 处理，Markdown 围栏里的 `ini` 也仍走 mygo。INI 的规则不跟着 mygo 升级走，需要时得在这里同步。
+
+## ADR-020 便携模式：exe 旁存在 data 目录
+
+**背景**：wt-go 的实现已经证明了一个简单的约定：exe 同目录存在 `data` 目录时，设置、日志和窗口状态都收进 `data/`，整个文件夹复制即可带走；没有 `data` 时仍用系统的用户配置目录。sumi 的构建脚本本来就会在安装目录准备 `data/`，但 `sys.ConfigDir` 一直只认 `os.UserConfigDir()`。
+
+**决定**：沿用同一个约定。`internal/sys` 的 `PortableConfigDir` 在 exe 旁存在名为 `data` 的目录时返回 `data/config`；`ConfigDir` 用它，否则用 `os.UserConfigDir()/sumi`。`app.Run` 在 mygo 读取自己的路径之前调用 `mygo.App.SetPath(mygo.PathUserData, dir)`，让界面语言、窗口位置和最近文件也落在 `data/config`。发布包的 `resources/data/README.txt` 让 `data` 目录随包存在；`--install` 保留原有 `data/config`，第一次安装时从旧的 `~/.config/sumi` 复制设置与会话。
+
+**后果**：解压即用的副本是真正便携的；安装版也可以把 `data` 删掉回到系统配置目录。单实例锁仍在运行时目录，由同一用户的两个便携副本共享，这一点与 wt-go 相同。
