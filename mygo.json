@@ -5,6 +5,22 @@
   "main": ".",
   "out": "build",
   "resources": [],
+  "fileAssociations": [
+    { "ext": ["txt", "ini", "conf", "cfg"], "name": "Text Document", "mimeType": "text/plain" },
+    { "ext": ["log"], "name": "Log File", "mimeType": "text/x-log" },
+    { "ext": ["md", "markdown"], "name": "Markdown Document", "mimeType": "text/markdown" },
+    { "ext": ["json"], "name": "JSON Document", "mimeType": "application/json" },
+    { "ext": ["yaml", "yml"], "name": "YAML Document", "mimeType": "application/yaml" },
+    { "ext": ["toml"], "name": "TOML Document", "mimeType": "application/toml" },
+    { "ext": ["csv"], "name": "CSV Document", "mimeType": "text/csv" },
+    { "ext": ["go"], "name": "Go Source", "mimeType": "text/x-go" },
+    { "ext": ["py"], "name": "Python Source", "mimeType": "text/x-python" },
+    { "ext": ["sh"], "name": "Shell Script", "mimeType": "text/x-shellscript" },
+    { "ext": ["c"], "name": "C Source", "mimeType": "text/x-csrc" },
+    { "ext": ["h"], "name": "C Header", "mimeType": "text/x-chdr" },
+    { "ext": ["cc", "cpp"], "name": "C++ Source", "mimeType": "text/x-c++src" },
+    { "ext": ["hh", "hpp"], "name": "C++ Header", "mimeType": "text/x-c++hdr" }
+  ],
   "linux": { "comment": "A lightweight native text editor with tabs, syntax highlighting, and a file tree" },
   "i18n": { "dir": "locales", "source": "en" }
 }
