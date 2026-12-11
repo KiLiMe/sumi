@@ -113,3 +113,55 @@ func TestSaveAllWritesEveryTabThatChanged(t *testing.T) {
 		t.Error("the tab without changes is not a change")
 	}
 }
+
+// TestStartOpensEveryFileItWasGiven: sumi one.txt two.txt opens both, with the
+// last in front, rather than only the first: a file manager handing over a
+// selection of files is one launch, not a queue of them.
+func TestStartOpensEveryFileItWasGiven(t *testing.T) {
+	noRealSettings(t)
+	dir := t.TempDir()
+	paths := []string{filepath.Join(dir, "one.txt"), filepath.Join(dir, "two.txt")}
+	for _, path := range paths {
+		if err := os.WriteFile(path, []byte("hello\n"), 0o644); err != nil {
+			t.Fatalf("WriteFile: %v", err)
+		}
+	}
+	keep := os.Args
+	t.Cleanup(func() { os.Args = keep })
+	os.Args = append([]string{"sumi"}, paths...)
+
+	a := newApp()
+	if !a.openArgs() {
+		t.Fatal("openArgs says it opened nothing, want the two files")
+	}
+	if len(a.tabs) != 2 {
+		t.Fatalf("the window holds %d tabs, want 2", len(a.tabs))
+	}
+	for i, want := range paths {
+		if got := a.tabs[i].path; got != want {
+			t.Errorf("tab %d is %q, want %q", i, got, want)
+		}
+		if got := a.tabs[i].buf.String(); got != "hello\n" {
+			t.Errorf("tab %d holds %q, want the text of the file", i, got)
+		}
+	}
+	if front := a.current(); front == nil || front.path != paths[1] {
+		t.Errorf("the front is %v, want the last file opened", front)
+	}
+}
+
+// TestStartWithNoArgumentsLeavesTheTabsAlone: with nothing to open, the window
+// starts from the last session, which openArgs stays out of the way of.
+func TestStartWithNoArgumentsLeavesTheTabsAlone(t *testing.T) {
+	keep := os.Args
+	t.Cleanup(func() { os.Args = keep })
+	os.Args = []string{"sumi"}
+
+	a := newApp()
+	if a.openArgs() {
+		t.Error("openArgs says it opened something, want nothing")
+	}
+	if len(a.tabs) != 0 {
+		t.Errorf("the window holds %d tabs, want none", len(a.tabs))
+	}
+}

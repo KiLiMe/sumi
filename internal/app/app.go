@@ -100,13 +100,25 @@ func (a *App) start() {
 		a.win.Restore()
 		a.win.Focus()
 	})
-	if len(os.Args) > 1 {
-		a.open(os.Args[1])
+	if a.openArgs() {
 		return
 	}
 	if !a.restoreLastSession() {
 		a.NewFile()
 	}
+}
+
+// openArgs opens the files the program was started with — one tab each, the
+// last of them in front — and says whether there were any. A start with none
+// comes back to the last session instead, and a start whose arguments are
+// there but open nothing stays an empty window rather than making an untitled
+// tab the user did not ask for.
+func (a *App) openArgs() bool {
+	args := os.Args[1:]
+	for _, path := range args {
+		a.open(path)
+	}
+	return len(args) > 0
 }
 
 // state is what the view draws this frame.
