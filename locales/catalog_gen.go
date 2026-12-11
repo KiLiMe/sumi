@@ -34,11 +34,11 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
-// AboutApp says "About Sumi"
+// AboutApp says "About sumi"
 // in the language the app shows.
 func AboutApp() string { return In(i18n.Locale()).AboutApp() }
 
-// AboutApp says "About Sumi"
+// AboutApp says "About sumi"
 // in the language of msgs.
 func (msgs Messages) AboutApp() string {
 	return Catalog.Format(msgs.locale, "aboutApp", nil)
@@ -1088,6 +1088,36 @@ func SettingFileLabel() string { return In(i18n.Locale()).SettingFileLabel() }
 // in the language of msgs.
 func (msgs Messages) SettingFileLabel() string {
 	return Catalog.Format(msgs.locale, "settingFileLabel", nil)
+}
+
+// SettingFontFamily says "Font family"
+// in the language the app shows.
+func SettingFontFamily() string { return In(i18n.Locale()).SettingFontFamily() }
+
+// SettingFontFamily says "Font family"
+// in the language of msgs.
+func (msgs Messages) SettingFontFamily() string {
+	return Catalog.Format(msgs.locale, "settingFontFamily", nil)
+}
+
+// SettingSystemMonospace says "System monospace"
+// in the language the app shows.
+func SettingSystemMonospace() string { return In(i18n.Locale()).SettingSystemMonospace() }
+
+// SettingSystemMonospace says "System monospace"
+// in the language of msgs.
+func (msgs Messages) SettingSystemMonospace() string {
+	return Catalog.Format(msgs.locale, "settingSystemMonospace", nil)
+}
+
+// ProjectHome says "Project Home"
+// in the language the app shows.
+func ProjectHome() string { return In(i18n.Locale()).ProjectHome() }
+
+// ProjectHome says "Project Home"
+// in the language of msgs.
+func (msgs Messages) ProjectHome() string {
+	return Catalog.Format(msgs.locale, "projectHome", nil)
 }
 
 // SettingFontSize says "Text size"

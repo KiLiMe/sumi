@@ -15,6 +15,9 @@ import (
 type Settings struct {
 	// Wrap wraps long lines at the window's width.
 	Wrap bool `json:"wrap"`
+	// FontFamily is the family of the editor's text, "" for the system's
+	// monospaced font.
+	FontFamily string `json:"fontFamily"`
 	// FontSize is the size of the editor's text, in DIPs.
 	FontSize float32 `json:"fontSize"`
 	// LineHeight is the height of a line as a multiple of the font's size.
@@ -93,6 +96,7 @@ func Validate(s Settings) (Settings, []string) {
 			set(w)
 		}
 	}
+	s.FontFamily = strings.TrimSpace(s.FontFamily)
 	clamp("fontSize", float64(s.FontSize), MinFontSize, MaxFontSize, func(v float64) { s.FontSize = float32(v) })
 	clamp("lineHeight", float64(s.LineHeight), MinLineHeight, MaxLineHeight, func(v float64) { s.LineHeight = float32(v) })
 	clamp("tabSize", float64(s.TabSize), MinTabSize, MaxTabSize, func(v float64) { s.TabSize = int(v) })

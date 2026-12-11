@@ -67,3 +67,17 @@ func TestMarshalParsesBack(t *testing.T) {
 		t.Error("the file does not end with a newline")
 	}
 }
+
+// TestValidateTrimsTheFontFamily: a family with spaces around it is the
+// same family, and the page does not show the spaces.
+func TestValidateTrimsTheFontFamily(t *testing.T) {
+	s := Default()
+	s.FontFamily = "  Hack  "
+	s, notes := Validate(s)
+	if s.FontFamily != "Hack" {
+		t.Errorf("fontFamily %q, want Hack", s.FontFamily)
+	}
+	if len(notes) != 0 {
+		t.Errorf("notes %q, want none", notes)
+	}
+}

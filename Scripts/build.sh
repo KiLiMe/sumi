@@ -237,9 +237,10 @@ if [ "$install" -eq 1 ]; then
             cp -f -- "$src/data/README.txt" "$app_dir/data/README.txt"
         fi
     fi
-    # The entry mygo writes names the binary by name, which only resolves from
-    # inside its directory; the installed copy names the paths it installed.
-    sed -e "s|^Exec=.*|Exec=\"$app_dir/sumi\"|" \
+    # Keep the arguments mygo put after the program name (`%U` for files and
+    # deep links), and name the installed binary instead of the build one.
+    exec_args=$(sed -n 's/^Exec=.*\( %U\)$/\1/p' "$src/sumi.desktop")
+    sed -e "s|^Exec=.*|Exec=\"$app_dir/sumi\"$exec_args|" \
         -e "s|^Icon=.*|Icon=$app_dir/icon.png|" \
         -- "$src/sumi.desktop" >"$app_dir/sumi.desktop"
     cp -f -- "$app_dir/sumi.desktop" "$menu_dir/sumi.desktop"

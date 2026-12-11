@@ -2,10 +2,9 @@ package app
 
 import (
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui/editor"
-
 	"sumi/internal/codec"
 	"sumi/internal/i18n"
+	"sumi/internal/languages"
 	"sumi/internal/sys"
 )
 
@@ -63,7 +62,7 @@ func (a *App) fill(t *tab, version uint64, doc codec.Decoded, err error) {
 // by another program is noticed and this read is not.
 func (a *App) put(t *tab, doc codec.Decoded) {
 	t.buf.Reset(doc.Text)
-	t.buf.SetLanguage(editor.LanguageForText(t.path, doc.Text))
+	t.buf.SetLanguage(languages.ForText(t.path, doc.Text))
 	t.enc = doc.Encoding
 	t.ending, t.savedEnding = t.buf.LineEnding(), t.buf.LineEnding()
 	t.encDirty = false

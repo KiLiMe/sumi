@@ -12,6 +12,7 @@
 - [`internal/app/`](internal/app/) 应用状态与动作：标签、文件读写、设置读写、会话、文件树、菜单。
 - [`internal/ui/`](internal/ui/) 纯绘制：标签栏、编辑器、状态栏、文件树、设置页、命令面板；动作经 `ui.Actions` 回传。
 - [`internal/action/`](internal/action/) 动作目录：id、分组、默认键位（纯函数，id 就是文案 key）。
+- [`internal/languages/`](internal/languages/) 语言表：mygo 的，加上 INI（纯函数）。
 - [`internal/palette/`](internal/palette/) 命令面板的匹配与排序（纯函数）。
 - [`internal/symbols/`](internal/symbols/) 一个文本里的符号：Go 的声明、Markdown 的标题（纯函数）。
 - [`internal/session/`](internal/session/) 会话文件 `.sumisession` 的解析与序列化（纯函数）。
@@ -22,4 +23,4 @@
 - [`internal/fault/`](internal/fault/) 故障码与一行含义（纯函数）。
 - [`locales/`](locales/) `en.json` / `zh-Hans.json` 与 `mygo generate` 写出的 `catalog_gen.go`。
 - [`Scripts/`](Scripts/) 构建与打包脚本：`build.sh`、`build.ps1`。
-- [`docs/`](docs/) 使用与开发文档：[使用说明](docs/使用说明.md)、[配置参考](docs/配置参考.md)、[故障排查](docs/故障排查.md)、[代码导读](docs/代码导读.md)、[决策记录](docs/decisions.md)、[mygo 1.0 迁移](docs/mygo-1.0-迁移.md)。
+- [`docs/`](docs/) 使用与开发文档：[使用说明](docs/使用说明.md)、[配置参考](docs/配置参考.md)、[故障排查](docs/故障排查.md)、[代码导读](docs/代码导读.md)、[决策记录](docs/decisions.md)。

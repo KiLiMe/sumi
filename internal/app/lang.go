@@ -2,9 +2,8 @@ package app
 
 import (
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui/editor"
-
 	"sumi/internal/i18n"
+	"sumi/internal/languages"
 )
 
 // languageMenu lists the schemes the editor knows, and plain text above
@@ -14,7 +13,7 @@ func (a *App) languageMenu() *mygo.MenuItem {
 	current := a.languageName()
 	items := []*mygo.MenuItem{a.languageItem(i18n.T("statusNoLanguage"), "", current)}
 	items = append(items, &mygo.MenuItem{Type: mygo.MenuItemSeparator})
-	for _, l := range editor.Languages() {
+	for _, l := range languages.All() {
 		items = append(items, a.languageItem(l.Name, l.Name, current))
 	}
 	return &mygo.MenuItem{Label: i18n.T("languageMenu"), Submenu: items}
@@ -48,7 +47,7 @@ func (a *App) SetLanguage(name string) {
 	if t == nil {
 		return
 	}
-	t.buf.SetLanguage(editor.LanguageNamed(name))
+	t.buf.SetLanguage(languages.Named(name))
 	t.langChosen = true
 	a.refresh()
 }

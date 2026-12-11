@@ -13,15 +13,16 @@ import (
 // is the one place that touches it, and internal/app is the only package
 // that reads the settings and hands them down.
 var rules = map[string][]string{
-	"sumi/internal/action":  {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
-	"sumi/internal/codec":   {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
-	"sumi/internal/fault":   {"os", "os/exec", "path/filepath", "sumi/internal/app"},
-	"sumi/internal/palette": {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
-	"sumi/internal/session": {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app"},
-	"sumi/internal/store":   {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app"},
-	"sumi/internal/symbols": {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
-	"sumi/internal/ui":      {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app"},
-	"sumi/internal/i18n":    {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
+	"sumi/internal/action":    {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
+	"sumi/internal/codec":     {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
+	"sumi/internal/fault":     {"os", "os/exec", "path/filepath", "sumi/internal/app"},
+	"sumi/internal/palette":   {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
+	"sumi/internal/session":   {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app"},
+	"sumi/internal/store":     {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app"},
+	"sumi/internal/symbols":   {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
+	"sumi/internal/ui":        {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app"},
+	"sumi/internal/i18n":      {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
+	"sumi/internal/languages": {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
 
 	// internal/sys is the only package that may reach the OS, but not the
 	// packages above it.

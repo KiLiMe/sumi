@@ -31,7 +31,7 @@ func tabStrip(c *ui.Context, s State, acts Actions, reveal bool) {
 					row.ScrollIntoView()
 				}
 				row.Children(func() {
-					name := ui.Text(c, tab.Title).FontSize(12).SingleLine().TextColor(t.TextMuted)
+					name := ui.Text(c, tab.Title).FontSize(12).SingleLine().TruncateMiddle().TextColor(t.TextMuted)
 					if front {
 						name.TextColor(t.Text).FontWeight(600)
 						ui.Box(c).Absolute().Left(8).Right(8).Bottom(0).Height(2).Radius(1).

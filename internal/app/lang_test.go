@@ -53,3 +53,24 @@ func TestChosenSchemeOutlivesAnotherName(t *testing.T) {
 		t.Fatal("picking a scheme marks it as the tab's")
 	}
 }
+
+// TestINIIsItsOwnLanguage: .ini is INI, not the TOML mygo aliases it to,
+// and the menu marks it as the scheme of the tab.
+func TestINIIsItsOwnLanguage(t *testing.T) {
+	a := &App{}
+	a.tabs = []*tab{a.newTab("/notes/settings.ini", "settings.ini", codec.Decoded{Text: "[main]\nname = sumi\n; note\n"})}
+	a.active = 0
+	if got := a.tabs[0].buf.Language(); got == nil || got.Name != "INI" {
+		t.Fatalf("the tab is read with %v, want INI", got)
+	}
+	if got := a.languageName(); got != "INI" {
+		t.Errorf("the menu names %q, want INI", got)
+	}
+	if got := checkedLanguage(a.languageMenu()); got != "INI" {
+		t.Errorf("the menu marks %q, want INI", got)
+	}
+	a.SetLanguage("TOML")
+	if got := a.tabs[0].buf.Language().Name; got != "TOML" {
+		t.Errorf("the tab is read with %q after TOML, want TOML", got)
+	}
+}

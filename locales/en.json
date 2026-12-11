@@ -1,5 +1,5 @@
 {
-  "aboutApp": "About Sumi",
+  "aboutApp": "About sumi",
   "aboutVersion": "Version {version}",
   "appName": "sumi",
   "cancel": "Cancel",
@@ -105,6 +105,9 @@
   "sessionPartlyOpened": "Opened {opened} files; {gone} are gone",
   "sessionSaved": "Saved {count} files as {path}",
   "settingFileLabel": "Settings file:",
+  "settingFontFamily": "Font family",
+  "settingSystemMonospace": "System monospace",
+  "projectHome": "Project Home",
   "settingFontSize": "Text size",
   "settingLanguage": "Interface language",
   "settingLineHeight": "Line spacing",

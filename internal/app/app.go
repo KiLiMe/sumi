@@ -17,6 +17,7 @@ import (
 	"sumi/internal/codec"
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
+	"sumi/internal/languages"
 	"sumi/internal/store"
 	uiw "sumi/internal/ui"
 )
@@ -161,7 +162,7 @@ func (a *App) newTab(path, title string, doc codec.Decoded) *tab {
 		ending = "\r\n"
 	}
 	if path != "" {
-		buf.SetLanguage(editor.LanguageForText(path, doc.Text))
+		buf.SetLanguage(languages.ForText(path, doc.Text))
 	}
 	t := &tab{path: path, title: title, buf: buf, st: &editor.State{Buffer: buf}, enc: doc.Encoding, ending: ending, savedEnding: ending}
 	a.search.Bind(t.st, a.redrawSearch, a.closeSearch)

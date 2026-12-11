@@ -7,8 +7,8 @@ import (
 	uiw "sumi/internal/ui"
 )
 
-// languages is what the settings offer besides the system's own.
-var languages = []string{"zh-Hans", "en"}
+// catalogs are what the settings offer besides the system's own.
+var catalogs = []string{"zh-Hans", "en"}
 
 // TestEachPrefMovesAndComesBack: every line of the page changes the field it
 // names, and changes it back, so that no line is drawn with an arrow that
@@ -25,7 +25,7 @@ func TestEachPrefMovesAndComesBack(t *testing.T) {
 				t.Errorf("%s does not turn over", p.name)
 			}
 		case uiw.SettingNumber, uiw.SettingChoice:
-			if p.step == nil || !p.step(&s, 1, languages) || !p.step(&s, -1, languages) {
+			if p.step == nil || !p.step(&s, 1, catalogs) || !p.step(&s, -1, catalogs) {
 				t.Errorf("%s does not step both ways", p.name)
 			}
 		}

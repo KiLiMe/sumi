@@ -11,6 +11,7 @@ import (
 
 	"sumi/internal/codec"
 	"sumi/internal/i18n"
+	"sumi/internal/languages"
 	"sumi/internal/sys"
 	uiw "sumi/internal/ui"
 )
@@ -175,7 +176,7 @@ func (a *App) SaveFileAs() {
 		t.path = path
 		t.title = filepath.Base(path)
 		if !t.langChosen {
-			t.buf.SetLanguage(editor.LanguageForText(path, t.buf.String()))
+			t.buf.SetLanguage(languages.ForText(path, t.buf.String()))
 		}
 		a.refresh()
 	}

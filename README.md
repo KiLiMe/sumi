@@ -12,12 +12,14 @@ git clone https://github.com/KiLiMe/sumi.git && cd sumi
 
 Windows 把后两步换成 `pwsh ./Scripts/build.ps1` 与 `.\build\windows-amd64\sumi.exe`。
 
+Linux 原生 UI 需要 GTK 3；sumi 不使用网页窗口，因此不加载 WebKitGTK。
+
 ## 依赖版本
 
 | 依赖 | 版本 |
 | --- | --- |
 | Go | 1.27.3（`go.mod`） |
-| github.com/KiLiMe/mygo（mygo fork） | v0.9.1-0.20261203030123-00f8da06c853 |
+| github.com/KiLiMe/mygo（mygo fork，GTK 3） | v0.9.1-0.20261204082120-680cb128acef |
 | golang.org/x/text | v0.43.0 |
 | PowerShell（Windows 构建脚本） | 7.0+（`Scripts/build.ps1` 的 `#Requires`） |
 

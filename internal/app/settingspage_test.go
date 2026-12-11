@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"sumi/internal/codec"
+	"sumi/internal/i18n"
 	"sumi/internal/store"
 	"sumi/internal/sys"
 )
@@ -187,7 +188,7 @@ func TestThePageNamesEveryField(t *testing.T) {
 			t.Errorf("the line of %q is not named in the language of the window: %q", row.Name, row.Label)
 		}
 	}
-	want := []string{"fontSize", "lineHeight", "tabSize", "theme", "language", "wrap", "lineNumbers", "showWhitespace", "resumeSession"}
+	want := []string{"fontFamily", "fontSize", "lineHeight", "tabSize", "theme", "language", "wrap", "lineNumbers", "showWhitespace", "resumeSession"}
 	if len(names) != len(want) {
 		t.Fatalf("the page has the lines %v, want %v", names, want)
 	}
@@ -196,16 +197,16 @@ func TestThePageNamesEveryField(t *testing.T) {
 			t.Fatalf("the page has the lines %v, want %v", names, want)
 		}
 	}
-	if got := page.Rows[0].Value; got != "13" {
+	if got := page.Rows[1].Value; got != "13" {
 		t.Errorf("the size of the text is shown as %q, want 13", got)
 	}
-	if got := page.Rows[1].Value; got != "1.5" {
+	if got := page.Rows[2].Value; got != "1.5" {
 		t.Errorf("the line spacing is shown as %q, want 1.5", got)
 	}
-	if got := page.Rows[3].Value; got == "" {
+	if got := page.Rows[4].Value; got == "" {
 		t.Error("the appearance is shown as nothing")
 	}
-	if got := page.Rows[5].Value; got == "" {
+	if got := page.Rows[6].Value; got == "" {
 		t.Error("wrapping is shown as nothing")
 	}
 }
@@ -251,5 +252,45 @@ func TestPreferencesOpensThePage(t *testing.T) {
 	a.Do("preferences")
 	if a.state().Settings != nil {
 		t.Fatal("the settings page is still open after being closed")
+	}
+}
+
+// TestTheSystemFontFamilyIsTheEmptyOne: the page names the system's
+// monospaced font, and settings.json keeps "" for it.
+func TestTheSystemFontFamilyIsTheEmptyOne(t *testing.T) {
+	if got := fontFamilyName(store.Default()); got != i18n.T("settingSystemMonospace") {
+		t.Errorf("the family is shown as %q, want the system's", got)
+	}
+}
+
+// TestChoosingAFontFamilyReachesTheTabsAndTheFile: stepping the family line
+// gives the editor the family and writes it to settings.json. The system's
+// choice is ""; the first real choice is the first font the list offers.
+func TestChoosingAFontFamilyReachesTheTabsAndTheFile(t *testing.T) {
+	if len(fontNames()) == 0 {
+		t.Skip("this machine lists no monospaced font")
+	}
+	noRealSettings(t)
+	a := newApp()
+	a.tabs = []*tab{a.newTab("/notes/a.txt", "a.txt", codec.Decoded{Text: "a"})}
+	first := fontNames()[0]
+	a.changeSetting("settingChoose:fontFamily:1")
+	if got := a.tabs[0].st.Font.Family; got != first {
+		t.Errorf("the text is in %q, want %q", got, first)
+	}
+	data, _, err := sys.ReadSettings()
+	if err != nil {
+		t.Fatalf("settings.json was not written: %v", err)
+	}
+	s, err := store.Parse(data)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if s.FontFamily != first {
+		t.Errorf("settings.json says %q, want %q", s.FontFamily, first)
+	}
+	a.changeSetting("settingChoose:fontFamily:-1")
+	if got := a.tabs[0].st.Font.Family; got != "" {
+		t.Errorf("the text is in %q after stepping back, want the system's", got)
 	}
 }
