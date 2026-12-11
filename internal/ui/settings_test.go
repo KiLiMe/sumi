@@ -57,11 +57,11 @@ func TestSettingsArrowsSendTheChange(t *testing.T) {
 		}
 	}
 	want := map[string]int{
-		"settingStep:fontSize:-1": 1,
-		"settingStep:fontSize:1":  1,
-		"settingChoose:theme:1":   1,
-		"settingToggle:wrap":      1,
-		"preferences":             1,
+		"setting:fontSize:-1": 1,
+		"setting:fontSize:1":  1,
+		"setting:theme:1":     1,
+		"setting:wrap":        1,
+		"preferences":         1,
 	}
 	for id, n := range want {
 		if acts.done[id] != n {

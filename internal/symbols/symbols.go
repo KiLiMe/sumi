@@ -8,7 +8,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"sort"
 	"strings"
 )
 
@@ -76,6 +75,8 @@ func goSymbols(text string) []Symbol {
 	if f == nil {
 		return nil
 	}
+	// The declarations come in the order of the text, so the list of the
+	// palette reads as the file reads.
 	var out []Symbol
 	add := func(name string, kind Kind, pos token.Pos) {
 		if name == "" || name == "_" {
@@ -104,7 +105,6 @@ func goSymbols(text string) []Symbol {
 			}
 		}
 	}
-	sortSymbols(out)
 	return out
 }
 
@@ -190,10 +190,4 @@ func headingText(line string) (string, bool) {
 		title = strings.TrimSpace(bare)
 	}
 	return title, title != ""
-}
-
-// sortSymbols puts the symbols in the order of the text: the list of the
-// palette reads as the file reads.
-func sortSymbols(out []Symbol) {
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Line < out[j].Line })
 }

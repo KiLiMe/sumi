@@ -84,17 +84,19 @@ func Marshal(s Settings) ([]byte, error) {
 func Validate(s Settings) (Settings, []string) {
 	var notes []string
 	clamp := func(name string, v, lo, hi float64, set func(float64)) {
-		if v < lo || v > hi || v != v {
-			w := v
-			if w != w || w < lo {
-				w = lo
-			}
-			if w > hi {
-				w = hi
-			}
-			notes = append(notes, fmt.Sprintf("%s %v → %v", name, v, w))
-			set(w)
+		w := v
+		switch {
+		case v != v: // a hand-edited file may spell a number as NaN
+			w = lo
+		case v < lo:
+			w = lo
+		case v > hi:
+			w = hi
+		default:
+			return
 		}
+		notes = append(notes, fmt.Sprintf("%s %v → %v", name, v, w))
+		set(w)
 	}
 	s.FontFamily = strings.TrimSpace(s.FontFamily)
 	clamp("fontSize", float64(s.FontSize), MinFontSize, MaxFontSize, func(v float64) { s.FontSize = float32(v) })

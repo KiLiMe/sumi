@@ -108,6 +108,3 @@ func (s *TextStats) WordsIn(text string, start, end int) int {
 	}
 	return countWords(text[start:end])
 }
-
-// Lines is how many lines the text has.
-func (s *TextStats) Lines() int { return len(s.Starts) }

@@ -33,17 +33,14 @@ var errTooBig = errors.New("the file is too big to be read whole")
 // ~/.config/sumi on Linux, or ~/Library/Application Support on macOS. It is
 // made when it does not exist.
 func ConfigDir() (string, error) {
-	if dir := PortableConfigDir(); dir != "" {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+	dir := PortableConfigDir()
+	if dir == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
 			return "", fmt.Errorf("no configuration directory: %w", err)
 		}
-		return dir, nil
+		dir = filepath.Join(base, Name)
 	}
-	base, err := os.UserConfigDir()
-	if err != nil {
-		return "", fmt.Errorf("no configuration directory: %w", err)
-	}
-	dir := filepath.Join(base, Name)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", fmt.Errorf("no configuration directory: %w", err)
 	}
@@ -73,7 +70,7 @@ func Remove(path string) error {
 func ReadText(path string) (codec.Decoded, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return codec.Decoded{}, fmt.Errorf("%s: %w", fault.Line(fault.OpenFile, path), err)
+		return codec.Decoded{}, failed(fault.OpenFile, path, err)
 	}
 	return codec.Decode(data), nil
 }
@@ -85,7 +82,7 @@ func ReadText(path string) (codec.Decoded, error) {
 func WriteText(path, text string, enc codec.Encoding) error {
 	data, err := codec.Encode(text, enc)
 	if err != nil {
-		return fmt.Errorf("%s: %w", fault.Line(fault.SaveFile, path), err)
+		return failed(fault.SaveFile, path, err)
 	}
 	return writeAtomic(path, data, fault.SaveFile)
 }
@@ -94,11 +91,7 @@ func WriteText(path, text string, enc codec.Encoding) error {
 // session: a file that cannot be read, or is too big to be one, is an error
 // rather than a half-read file.
 func ReadWhole(path string, code fault.Code) ([]byte, error) {
-	// Every way this file cannot be read whole is said of the same path and
-	// the same code.
-	fail := func(err error) ([]byte, error) {
-		return nil, fmt.Errorf("%s: %w", fault.Line(code, path), err)
-	}
+	fail := func(err error) ([]byte, error) { return nil, failed(code, path, err) }
 	info, err := os.Stat(path)
 	if err != nil {
 		return fail(err)
@@ -120,9 +113,16 @@ func WriteWhole(path string, data []byte, code fault.Code) error {
 	return writeAtomic(path, data, code)
 }
 
+// failed wraps err with the code and the path a failure is reported under: the
+// line reads as the code and what it means, and err is still there to unwrap.
+func failed(code fault.Code, path string, err error) error {
+	return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+}
+
 // writeAtomic writes data to path through a temporary file beside it, so a
 // crash mid-write leaves the old file rather than half of a new one.
 func writeAtomic(path string, data []byte, code fault.Code) error {
+	fail := func(err error) error { return failed(code, path, err) }
 	mode := os.FileMode(0o644)
 	if info, err := os.Stat(path); err == nil {
 		// Keep the mode the file had: the editor writes the text, not the
@@ -131,26 +131,26 @@ func writeAtomic(path string, data []byte, code fault.Code) error {
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
-		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+		return fail(err)
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName) // a successful rename leaves nothing to remove
 	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
-		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+		return fail(err)
 	}
 	if err := tmp.Sync(); err != nil {
 		tmp.Close()
-		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+		return fail(err)
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+		return fail(err)
 	}
 	if err := os.Chmod(tmpName, mode); err != nil {
-		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+		return fail(err)
 	}
 	if err := os.Rename(tmpName, path); err != nil {
-		return fmt.Errorf("%s: %w", fault.Line(code, path), err)
+		return fail(err)
 	}
 	return nil
 }
@@ -159,14 +159,14 @@ func writeAtomic(path string, data []byte, code fault.Code) error {
 func ReadSettings() ([]byte, bool, error) {
 	path, err := SettingsFile()
 	if err != nil {
-		return nil, false, fmt.Errorf("%s: %w", fault.Line(fault.NoSettings, err.Error()), err)
+		return nil, false, failed(fault.NoSettings, "", err)
 	}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil
 	}
 	if err != nil {
-		return nil, false, fmt.Errorf("%s: %w", fault.Line(fault.NoSettings, path), err)
+		return nil, false, failed(fault.NoSettings, path, err)
 	}
 	return data, true, nil
 }
@@ -177,7 +177,7 @@ func ReadSettings() ([]byte, bool, error) {
 func WriteSettings(data []byte) error {
 	path, err := SettingsFile()
 	if err != nil {
-		return fmt.Errorf("%s: %w", fault.Line(fault.SettingsWrite, err.Error()), err)
+		return failed(fault.SettingsWrite, "", err)
 	}
 	return writeAtomic(path, data, fault.SettingsWrite)
 }
@@ -196,7 +196,7 @@ type DirEntry struct {
 func ListDir(path string) ([]DirEntry, error) {
 	items, err := os.ReadDir(path)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", fault.Line(fault.ReadDir, path), err)
+		return nil, failed(fault.ReadDir, path, err)
 	}
 	out := make([]DirEntry, 0, len(items))
 	for _, it := range items {
@@ -246,7 +246,7 @@ func (s Stamp) Known() bool { return s != Stamp{} }
 func Stat(path string) (Stamp, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return Stamp{}, fmt.Errorf("%s: %w", fault.Line(fault.OpenFile, path), err)
+		return Stamp{}, failed(fault.OpenFile, path, err)
 	}
 	return Stamp{Size: info.Size(), Written: info.ModTime().UnixNano()}, nil
 }

@@ -142,44 +142,39 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 		say(fault.Line(fault.BadSession, path+": "+err.Error()))
 		return 0, 0, false
 	}
-	files := resolveFiles(s.Files, filepath.Dir(path))
-	for i, f := range files {
-		if info, err := os.Stat(f.Path); err != nil || info.IsDir() {
+	dir := filepath.Dir(path)
+	for i, f := range s.Files {
+		// A relative path is taken from the folder the session file is in, so
+		// a session saved beside the files it names works when the folder
+		// moves.
+		file := f.Path
+		if !filepath.IsAbs(file) {
+			file = filepath.Join(dir, file)
+		}
+		if info, err := os.Stat(file); err != nil || info.IsDir() {
 			gone++
 			continue
 		}
-		a.open(f.Path)
-		// The caret comes back where it was, in a text that may have
-		// changed since: SetSelections keeps it inside what is there.
-		if t := a.index(f.Path); t >= 0 && f.Caret > 0 {
-			a.tabs[t].st.SetSelections(editor.Selection{Anchor: f.Caret, Head: f.Caret})
-		}
-		if i == s.Active {
-			// The tab in front comes back in front; a.open leaves its tab
-			// in front, so the index only has to be found again.
-			a.active = a.index(f.Path)
+		a.open(file)
+		if at := a.tabIndex(file); at >= 0 {
+			// The caret comes back where it was, in a text that may have
+			// changed since: SetSelections keeps it inside what is there.
+			if f.Caret > 0 {
+				a.tabs[at].st.SetSelections(editor.Selection{Anchor: f.Caret, Head: f.Caret})
+			}
+			if i == s.Active {
+				// The tab in front comes back in front; a.open leaves its tab
+				// in front, so the index only has to be found again.
+				a.active = at
+			}
 		}
 		opened++
 	}
 	return opened, gone, true
 }
 
-// resolveFiles turns a session's paths into paths on this machine: a
-// relative path is taken from dir, the folder the session file is in, so a
-// session saved beside the files it names works when the folder moves.
-func resolveFiles(files []session.File, dir string) []session.File {
-	out := make([]session.File, len(files))
-	for i, f := range files {
-		if !filepath.IsAbs(f.Path) {
-			f.Path = filepath.Join(dir, f.Path)
-		}
-		out[i] = f
-	}
-	return out
-}
-
-// index is the tab editing path, -1 when there is none.
-func (a *App) index(path string) int {
+// tabIndex is where the tab editing path sits, -1 when the window has none.
+func (a *App) tabIndex(path string) int {
 	for i, t := range a.tabs {
 		if t.path == path {
 			return i

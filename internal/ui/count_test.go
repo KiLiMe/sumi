@@ -7,7 +7,7 @@ import "testing"
 func TestCountTextOfLinesAndWords(t *testing.T) {
 	text := "one two\nthree\n\nfour"
 	st := CountText(text)
-	if got := st.Lines(); got != 4 {
+	if got := len(st.Starts); got != 4 {
 		t.Errorf("the text has %d lines, want 4", got)
 	}
 	if want := []int{0, 8, 14, 15}; !equalInts(st.Starts, want) {
@@ -73,7 +73,7 @@ func TestCharsToEndsAtTheEndOfTheText(t *testing.T) {
 // text does not end with a break, which is most files.
 func TestCountTextWithoutABreakAtTheEnd(t *testing.T) {
 	st := CountText("one\n\ntwo")
-	if got := st.Lines(); got != 3 {
+	if got := len(st.Starts); got != 3 {
 		t.Fatalf("the text has %d lines, want 3", got)
 	}
 	// "one" and an empty line come before it: three characters.

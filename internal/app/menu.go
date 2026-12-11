@@ -2,14 +2,10 @@ package app
 
 import (
 	"runtime"
-	"strconv"
-	"strings"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui/editor"
 
 	"sumi/internal/action"
-	"sumi/internal/codec"
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
 )
@@ -128,155 +124,6 @@ func menuItems(items ...*mygo.MenuItem) []*mygo.MenuItem {
 		}
 	}
 	return out
-}
-
-// Do runs the action of id: the menu and the toolbar both come here. So do
-// the lists the status bar opens — an encoding, a scheme, a size — which are
-// data rather than actions and arrive under the ids the menus give them.
-func (a *App) Do(id string) {
-	if prefix, name, ok := strings.Cut(id, ":"); ok {
-		switch prefix {
-		case "encoding":
-			a.SetEncoding(codec.Encoding(name))
-			return
-		case "language":
-			a.SetLanguage(name)
-			return
-		case "zoom":
-			if percent, err := strconv.Atoi(name); err == nil {
-				a.SetZoom(percent)
-			}
-			return
-		case "sideRow":
-			// A line of the file tree: its path, which holds colons of its
-			// own on Windows, is everything after the first one.
-			a.SideRow(name)
-			return
-		case "paletteMove":
-			// A step of the highlight through what the query kept.
-			if step, err := strconv.Atoi(name); err == nil {
-				a.MovePalette(step)
-			}
-			return
-		case "palettePick":
-			// An item of the list, by its place in it.
-			if index, err := strconv.Atoi(name); err == nil {
-				a.PickPalette(index)
-			}
-			return
-		case "settingStep", "settingChoose", "settingToggle":
-			// A line of the settings page: the field and the direction it
-			// was stepped in, which the page sends as "name:dir".
-			a.changeSetting(id)
-			return
-		}
-	}
-	switch id {
-	case "newFile":
-		a.NewFile()
-	case "openFile":
-		a.OpenFile()
-	case "openFolder":
-		a.OpenFolder()
-	case "openSession":
-		a.OpenSession()
-	case "saveSession":
-		a.SaveSession()
-	case "saveFile":
-		a.SaveFile()
-	case "saveFileAs":
-		a.SaveFileAs()
-	case "reloadFile":
-		a.ReloadFile()
-	case "saveAllFiles":
-		a.SaveAllFiles()
-	case "closeTab":
-		a.CloseTab(a.active)
-	case "closeOtherTabs":
-		a.CloseOtherTabs()
-	case "closeTabsLeft":
-		a.CloseTabsLeft()
-	case "closeTabsRight":
-		a.CloseTabsRight()
-	case "closeAllTabs":
-		a.CloseAllTabs()
-	case "copyName":
-		a.CopyName()
-	case "copyPath":
-		a.CopyPath()
-	case "nextTab":
-		a.NextTab()
-	case "previousTab":
-		a.PreviousTab()
-	case "firstTab":
-		a.FirstTab()
-	case "lastTab":
-		a.LastTab()
-	case "toggleSide":
-		a.ToggleSide()
-	case "toggleWrap":
-		a.ToggleWrap()
-	case "moveLineUp":
-		a.runEditor(editor.MoveLinesUp)
-	case "moveLineDown":
-		a.runEditor(editor.MoveLinesDown)
-	case "duplicateLine":
-		a.runEditor(editor.DuplicateLinesDown)
-	case "toggleComment":
-		a.runEditor(editor.ToggleComment)
-	case "toggleLineNumbers":
-		a.ToggleLineNumbers()
-	case "toggleWhitespace":
-		a.ToggleWhitespace()
-	case "toggleFullScreen":
-		a.ToggleFullScreen()
-	case "preferences":
-		a.ToggleSettings()
-	case "commandPalette":
-		a.TogglePalette()
-	case "paletteClose":
-		a.ClosePalette()
-	case "zoomIn":
-		a.ZoomIn()
-	case "zoomOut":
-		a.ZoomOut()
-	case "zoomReset":
-		a.ResetZoom()
-	case "lineEndingCrLf":
-		a.SetLineEnding("\r\n")
-	case "lineEndingLf":
-		a.SetLineEnding("\n")
-	case "undo":
-		a.Undo()
-	case "redo":
-		a.Redo()
-	case "cut":
-		a.Cut()
-	case "copy":
-		a.Copy()
-	case "paste":
-		a.Paste()
-	case "selectAll":
-		a.SelectAll()
-	case "find":
-		a.Find()
-	case "replace":
-		a.Replace()
-	case "findNext":
-		a.FindNext()
-	case "findPrevious":
-		a.FindPrevious()
-	case "goToLine":
-		a.GoToLine()
-	case "projectHome":
-		a.openProjectHome()
-	case "aboutApp":
-		a.showAbout()
-	case "quit":
-		if a.win != nil {
-			a.win.Close()
-		}
-	}
 }
 
 // openProjectHome opens the project's page in the browser. The status bar

@@ -22,7 +22,7 @@ func TestStepChangesANumber(t *testing.T) {
 		{
 			name: "font size up",
 			from: store.Default(),
-			msg:  "settingStep:fontSize:1",
+			msg:  "fontSize:1",
 			want: func() store.Settings {
 				s := store.Default()
 				s.FontSize = 14
@@ -33,7 +33,7 @@ func TestStepChangesANumber(t *testing.T) {
 		{
 			name: "font size down",
 			from: store.Default(),
-			msg:  "settingStep:fontSize:-1",
+			msg:  "fontSize:-1",
 			want: func() store.Settings {
 				s := store.Default()
 				s.FontSize = 12
@@ -48,7 +48,7 @@ func TestStepChangesANumber(t *testing.T) {
 				s.FontSize = store.MaxFontSize
 				return s
 			}(),
-			msg:     "settingStep:fontSize:1",
+			msg:     "fontSize:1",
 			changed: false,
 		},
 		{
@@ -58,13 +58,13 @@ func TestStepChangesANumber(t *testing.T) {
 				s.TabSize = store.MinTabSize
 				return s
 			}(),
-			msg:     "settingStep:tabSize:-1",
+			msg:     "tabSize:-1",
 			changed: false,
 		},
 		{
 			name: "tab size up",
 			from: store.Default(),
-			msg:  "settingStep:tabSize:1",
+			msg:  "tabSize:1",
 			want: func() store.Settings {
 				s := store.Default()
 				s.TabSize = 5
@@ -75,7 +75,7 @@ func TestStepChangesANumber(t *testing.T) {
 		{
 			name:    "a field no line names",
 			from:    store.Default(),
-			msg:     "settingStep:theme:1",
+			msg:     "noSuchField:1",
 			changed: false,
 		},
 		{
@@ -87,7 +87,7 @@ func TestStepChangesANumber(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, changed := changeSettings(c.from, nil, c.msg)
+			got, changed := changeSettings(c.from, c.msg)
 			if changed != c.changed {
 				t.Fatalf("changed %v for %q, want %v", changed, c.msg, c.changed)
 			}
@@ -102,12 +102,12 @@ func TestStepChangesANumber(t *testing.T) {
 // and the settings file says 1.6 rather than 1.5999999.
 func TestLineHeightStepsInTenths(t *testing.T) {
 	s := store.Default() // 1.5
-	s, changed := changeSettings(s, nil, "settingStep:lineHeight:1")
+	s, changed := changeSettings(s, "lineHeight:1")
 	if !changed || s.LineHeight != 1.6 {
 		t.Errorf("line spacing %v (changed %v) after a press on +, want 1.6", s.LineHeight, changed)
 	}
-	s, _ = changeSettings(s, nil, "settingStep:lineHeight:-1")
-	s, _ = changeSettings(s, nil, "settingStep:lineHeight:-1")
+	s, _ = changeSettings(s, "lineHeight:-1")
+	s, _ = changeSettings(s, "lineHeight:-1")
 	if s.LineHeight != 1.4 {
 		t.Errorf("line spacing %v after two presses on −, want 1.4", s.LineHeight)
 	}
@@ -120,56 +120,58 @@ func TestChoiceGoesRound(t *testing.T) {
 	steps := []string{"light", "dark", ""}
 	for _, want := range steps {
 		var changed bool
-		s, changed = changeSettings(s, []string{"de"}, "settingChoose:theme:1")
+		s, changed = changeSettings(s, "theme:1")
 		if !changed || s.Theme != want {
 			t.Fatalf("theme %q (changed %v), want %q", s.Theme, changed, want)
 		}
 	}
 	// And the same way back.
 	for _, want := range []string{"dark", "light", ""} {
-		s, _ = changeSettings(s, []string{"de"}, "settingChoose:theme:-1")
+		s, _ = changeSettings(s, "theme:-1")
 		if s.Theme != want {
 			t.Fatalf("theme %q after a press on ◂, want %q", s.Theme, want)
 		}
 	}
 }
 
-// TestLanguageChoiceStartsWithTheSystems: the languages are the system's
-// first, then the catalogs', and a language no catalog has is not offered.
+// TestLanguageChoiceStartsWithTheSystems: the choice runs from the system's
+// language through the catalogs and back, so that every language the window
+// can be in is one press away.
 func TestLanguageChoiceStartsWithTheSystems(t *testing.T) {
+	choices := append([]string{""}, i18n.Languages()...)
+	if len(choices) < 2 {
+		t.Skip("no catalog is translated")
+	}
 	s := store.Default()
-	langs := []string{"en", "zh-Hans"}
-	s, _ = changeSettings(s, langs, "settingChoose:language:1")
-	if s.Language != "en" {
-		t.Fatalf("language %q after a press on ▸, want %q", s.Language, "en")
+	for _, want := range choices[1:] {
+		s, _ = changeSettings(s, "language:1")
+		if s.Language != want {
+			t.Fatalf("language %q after a press on ▸, want %q", s.Language, want)
+		}
 	}
-	s, _ = changeSettings(s, langs, "settingChoose:language:1")
-	if s.Language != "zh-Hans" {
-		t.Fatalf("language %q after two presses, want %q", s.Language, "zh-Hans")
-	}
-	s, _ = changeSettings(s, langs, "settingChoose:language:1")
+	// The last choice leads back to the system's language.
+	s, _ = changeSettings(s, "language:1")
 	if s.Language != "" {
-		t.Fatalf("language %q after three presses, want the system's", s.Language)
+		t.Fatalf("language %q after the last press, want the system's", s.Language)
 	}
-	// A language that is not in the list stays where the wheel put it.
-	s, _ = changeSettings(s, langs, "settingChoose:language:-1")
-	if s.Language != "zh-Hans" {
-		t.Fatalf("language %q after a press on ◂, want %q", s.Language, "zh-Hans")
+	s, _ = changeSettings(s, "language:-1")
+	if want := choices[len(choices)-1]; s.Language != want {
+		t.Fatalf("language %q after a press on ◂, want %q", s.Language, want)
 	}
 }
 
 // TestToggles: a switch turns over, and a second press turns it back.
 func TestToggles(t *testing.T) {
 	s := store.Default()
-	s, changed := changeSettings(s, nil, "settingToggle:wrap")
+	s, changed := changeSettings(s, "wrap")
 	if !changed || !s.Wrap {
 		t.Fatalf("wrap %v (changed %v) after a press, want on", s.Wrap, changed)
 	}
-	s, _ = changeSettings(s, nil, "settingToggle:wrap")
+	s, _ = changeSettings(s, "wrap")
 	if s.Wrap {
 		t.Fatal("wrap is still on after two presses")
 	}
-	s, _ = changeSettings(s, nil, "settingToggle:resumeSession")
+	s, _ = changeSettings(s, "resumeSession")
 	if s.ResumeSession {
 		t.Fatal("resuming the session is still on: the default is on, so a press turns it off")
 	}
@@ -220,7 +222,7 @@ func TestChangingASettingReachesTheTabsAndTheFile(t *testing.T) {
 	if got := a.tabs[0].st.Font.Size; got != store.Default().FontSize {
 		t.Fatalf("the text is %v before the change, want %v", got, store.Default().FontSize)
 	}
-	a.changeSetting("settingStep:fontSize:1")
+	a.changeSetting("fontSize:1")
 	if got := a.tabs[0].st.Font.Size; got != store.Default().FontSize+1 {
 		t.Errorf("the text is %v after a press on +, want %v", got, store.Default().FontSize+1)
 	}
@@ -274,7 +276,7 @@ func TestChoosingAFontFamilyReachesTheTabsAndTheFile(t *testing.T) {
 	a := newApp()
 	a.tabs = []*tab{a.newTab("/notes/a.txt", "a.txt", codec.Decoded{Text: "a"})}
 	first := fontNames()[0]
-	a.changeSetting("settingChoose:fontFamily:1")
+	a.changeSetting("fontFamily:1")
 	if got := a.tabs[0].st.Font.Family; got != first {
 		t.Errorf("the text is in %q, want %q", got, first)
 	}
@@ -289,7 +291,7 @@ func TestChoosingAFontFamilyReachesTheTabsAndTheFile(t *testing.T) {
 	if s.FontFamily != first {
 		t.Errorf("settings.json says %q, want %q", s.FontFamily, first)
 	}
-	a.changeSetting("settingChoose:fontFamily:-1")
+	a.changeSetting("fontFamily:-1")
 	if got := a.tabs[0].st.Font.Family; got != "" {
 		t.Errorf("the text is in %q after stepping back, want the system's", got)
 	}

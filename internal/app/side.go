@@ -76,17 +76,17 @@ func (s *sidePane) reveal() {
 	}
 }
 
-// read lists dir into the pane, or says why it cannot.
-func (a *App) read(dir string) bool {
+// read lists dir into the pane, or says why it cannot and closes it: a folder
+// that cannot be read is one to stop promising to show.
+func (a *App) read(dir string) {
 	entries, err := sys.ListDir(dir)
 	if err != nil {
 		delete(a.side.dirs, dir)
 		a.side.open[dir] = false
 		a.say(err.Error())
-		return false
+		return
 	}
 	a.side.dirs[dir] = entries
-	return true
 }
 
 // show sets the folder the pane shows, reading it and opening it.
@@ -108,11 +108,7 @@ func (a *App) ToggleSide() {
 	a.side.reveal()
 	// The pane is about the file in front until the user opens another
 	// folder: a window that shows a file should show where it is.
-	if a.side.root == "" {
-		if t := a.current(); t != nil && t.path != "" {
-			a.show(filepath.Dir(t.path))
-		}
-	}
+	a.followSide(a.current())
 	a.redraw()
 }
 

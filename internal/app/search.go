@@ -3,7 +3,6 @@ package app
 import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 
 	"sumi/internal/i18n"
 )
@@ -79,7 +78,3 @@ func (a *App) redrawSearch() {
 		w.Invalidate()
 	}
 }
-
-func (a *App) FindNext()     { a.runEditor(editor.FindNext) }
-func (a *App) FindPrevious() { a.runEditor(editor.FindPrevious) }
-func (a *App) GoToLine()     { a.runEditor(editor.GoToLine) }

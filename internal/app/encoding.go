@@ -17,14 +17,15 @@ var encodings = []codec.Encoding{
 	codec.GB18030,
 }
 
-// encodingNames is the encodings as the status bar lists them.
-func encodingNames() []string {
+// encodingNames is the encodings as the status bar lists them: the names never
+// change, so the list is made once and read every frame.
+var encodingNames = func() []string {
 	out := make([]string, len(encodings))
 	for i, enc := range encodings {
 		out[i] = string(enc)
 	}
 	return out
-}
+}()
 
 // currentEncoding is what the tab in front is written with, UTF-8 while
 // the window holds no tab at all.

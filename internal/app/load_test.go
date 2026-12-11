@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui/editor"
@@ -65,7 +66,7 @@ func TestFillDropsAFileWhoseTabWasClosed(t *testing.T) {
 	a := &App{settings: store.Default()}
 	tab := a.place("notes.txt", codec.Decoded{})
 	version := tab.buf.Version()
-	a.CloseTab(a.indexOf(tab))
+	a.CloseTab(slices.Index(a.tabs, tab))
 
 	a.fill(tab, version, codec.Decoded{Text: "text", Encoding: codec.UTF8}, nil)
 

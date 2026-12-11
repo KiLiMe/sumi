@@ -8,21 +8,24 @@ import (
 	"testing"
 )
 
-// rules says what each package must not import. The pure packages — the
-// ones the tests run without a machine — stay clear of the OS: internal/sys
-// is the one place that touches it, and internal/app is the only package
-// that reads the settings and hands them down.
+// pure is what a package that runs without a machine may not import: the OS
+// itself, and the layers above it, which a pure package must not call back
+// into. internal/sys is the one place that touches the disk, and internal/app
+// is the only package that reads the settings and hands them down.
+var pure = []string{"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"}
+
+// rules says what each package must not import.
 var rules = map[string][]string{
-	"sumi/internal/action":    {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
-	"sumi/internal/codec":     {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
-	"sumi/internal/fault":     {"os", "os/exec", "path/filepath", "sumi/internal/app"},
-	"sumi/internal/palette":   {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
-	"sumi/internal/session":   {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app"},
-	"sumi/internal/store":     {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app"},
-	"sumi/internal/symbols":   {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
-	"sumi/internal/ui":        {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app"},
-	"sumi/internal/i18n":      {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
-	"sumi/internal/languages": {"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi/internal/app", "sumi/internal/ui"},
+	"sumi/internal/action":    pure,
+	"sumi/internal/codec":     pure,
+	"sumi/internal/fault":     pure,
+	"sumi/internal/i18n":      pure,
+	"sumi/internal/languages": pure,
+	"sumi/internal/palette":   pure,
+	"sumi/internal/session":   pure,
+	"sumi/internal/store":     pure,
+	"sumi/internal/symbols":   pure,
+	"sumi/internal/ui":        pure,
 
 	// internal/sys is the only package that may reach the OS, but not the
 	// packages above it.

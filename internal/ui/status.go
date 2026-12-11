@@ -224,31 +224,25 @@ func caretStatsOf(ed *editor.State, stats *TextStats) caretStats {
 	if start > end {
 		start, end = end, start
 	}
+	out := caretStats{known: true}
 	if buf.Len() > CountLimit {
 		if stats == nil {
 			return caretStats{}
 		}
 		text := buf.String()
-		out := caretStats{
-			chars:    stats.CharsTo(text, end),
-			selected: stats.CharsBetween(text, start, end),
-			words:    stats.Words,
-			wordsSel: stats.WordsIn(text, start, end),
-			known:    true,
-		}
+		out.chars = stats.CharsTo(text, end)
+		out.selected = stats.CharsBetween(text, start, end)
+		out.words = stats.Words
+		out.wordsSel = stats.WordsIn(text, start, end)
+	} else {
+		out.chars = utf8.RuneCountInString(buf.Slice(0, end)) + 1
+		out.selected = utf8.RuneCountInString(buf.Slice(start, end))
+		out.words = countWords(buf.String())
 		if start != end {
-			out.lines = buf.Pos(end).Line - buf.Pos(start).Line + 1
+			out.wordsSel = countWords(buf.Slice(start, end))
 		}
-		return out
-	}
-	out := caretStats{
-		chars:    utf8.RuneCountInString(buf.Slice(0, end)) + 1,
-		selected: utf8.RuneCountInString(buf.Slice(start, end)),
-		words:    countWords(buf.String()),
-		known:    true,
 	}
 	if start != end {
-		out.wordsSel = countWords(buf.Slice(start, end))
 		out.lines = buf.Pos(end).Line - buf.Pos(start).Line + 1
 	}
 	return out

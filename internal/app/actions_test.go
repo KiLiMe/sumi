@@ -78,3 +78,31 @@ func TestMenuBarShowsTheGroupsInOrder(t *testing.T) {
 		t.Errorf("the bar is %q, want %q", got, want)
 	}
 }
+
+// TestEveryActionHasAHandler: every action of the catalog has what choosing it
+// does, so an action added to one side and not the other shows up here rather
+// than as a menu item that does nothing.
+func TestEveryActionHasAHandler(t *testing.T) {
+	for _, act := range action.All {
+		if _, ok := actions[act.ID]; !ok {
+			t.Errorf("no handler for %s", act.ID)
+		}
+	}
+}
+
+// TestEveryHandlerIsAnActionOrAMessage: the dispatch table holds the actions
+// and the few ids the window itself sends — the palette's way out — and
+// nothing else, so a handler cannot be reached by no one.
+func TestEveryHandlerIsAnActionOrAMessage(t *testing.T) {
+	// The ids the view sends back that are not actions of the catalog.
+	messages := map[string]bool{"paletteClose": true}
+	named := make(map[string]bool, len(action.All))
+	for _, act := range action.All {
+		named[act.ID] = true
+	}
+	for id := range actions {
+		if !named[id] && !messages[id] {
+			t.Errorf("%s has a handler, but neither the catalog nor a view sends it", id)
+		}
+	}
+}

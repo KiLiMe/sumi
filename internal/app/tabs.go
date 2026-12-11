@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -91,8 +92,8 @@ func (a *App) OpenFile() {
 // window leaves one tab rather than two. A file big enough to take a
 // moment is read off the thread that draws.
 func (a *App) open(path string) {
-	info, err := os.Stat(path)
-	if err == nil && info.IsDir() {
+	info, statErr := os.Stat(path)
+	if statErr == nil && info.IsDir() {
 		a.say(i18n.F("droppedFolder", map[string]any{"path": path}))
 		return
 	}
@@ -103,7 +104,7 @@ func (a *App) open(path string) {
 			return
 		}
 	}
-	if err == nil && info.Size() > loadLimit {
+	if statErr == nil && info.Size() > loadLimit {
 		a.openLater(path)
 		return
 	}
@@ -122,11 +123,7 @@ func (a *App) open(path string) {
 func (a *App) place(path string, doc codec.Decoded) *tab {
 	t := a.newTab(path, filepath.Base(path), doc)
 	if path != "" {
-		// The stamp of the file as it was read, so that a later change by
-		// another program is noticed, and the read itself is not.
-		if st, err := sys.Stat(path); err == nil {
-			t.stamp = st
-		}
+		a.stamp(t)
 		a.noteRecent(path)
 	}
 	if len(a.tabs) == 1 && a.tabs[0].path == "" && !a.tabs[0].modified() {
@@ -201,12 +198,19 @@ func (a *App) save(t *tab, path string) bool {
 	t.encDirty = false
 	// The file is the one this tab wrote: its stamp is the new one, so the
 	// window does not take its own writing for another program's.
-	if st, err := sys.Stat(path); err == nil {
-		t.stamp = st
-	}
+	a.stamp(t)
 	a.message = ""
 	a.redraw()
 	return true
+}
+
+// stamp records what the file of t looks like now, as the window has just read
+// or written it: a file whose stamp moves afterwards was written by another
+// program, which is what CheckDisk tells apart from this window's own work.
+func (a *App) stamp(t *tab) {
+	if st, err := sys.Stat(t.path); err == nil {
+		t.stamp = st
+	}
 }
 
 // withEnding returns text, kept with \n breaks, written with ending: every
@@ -228,13 +232,19 @@ func (a *App) CloseTab(index int) {
 		return
 	}
 	a.tabs = append(a.tabs[:index], a.tabs[index+1:]...)
-	if a.active >= len(a.tabs) {
+	a.clampActive()
+	a.refresh()
+}
+
+// clampActive keeps the front on a tab that exists: the index it was at while
+// there are that many, else the last of what is left.
+func (a *App) clampActive() {
+	switch {
+	case a.active >= len(a.tabs):
 		a.active = len(a.tabs) - 1
-	}
-	if a.active < 0 {
+	case a.active < 0:
 		a.active = 0
 	}
-	a.refresh()
 }
 
 // CloseOtherTabs, CloseTabsLeft, CloseTabsRight and CloseAllTabs close the
@@ -263,12 +273,9 @@ func (a *App) closeWhere(keep func(i int) bool) {
 		}
 	}
 	a.tabs = kept
-	a.active = 0
-	for i, t := range kept {
-		if t == front {
-			a.active = i
-		}
-	}
+	// The front stays where it was; when that tab went, the first of what is
+	// left comes to the front.
+	a.active = max(slices.Index(kept, front), 0)
 	a.refresh()
 }
 
@@ -278,21 +285,15 @@ func (a *App) confirmClose(t *tab) bool {
 	if !t.modified() {
 		return true
 	}
-	return a.askToLoseTheText(t, mygo.MessageWarning, "closeTab", "closeTabAsk", "discard")
+	return a.askToGo(mygo.MessageWarning, "closeTab", "closeTabAsk", "discard", map[string]any{"name": t.title})
 }
 
-// askToLoseTheText asks whether the changes of t may go, in the words of
-// titleKey and askKey.
-func (a *App) askToLoseTheText(t *tab, kind mygo.MessageType, titleKey, askKey, yesKey string) bool {
-	return a.askToLose(kind, titleKey, askKey, yesKey, map[string]any{"name": t.title})
-}
-
-// askToLose asks, before work goes, in the words of titleKey and askKey, and
+// askToGo asks, before work goes, in the words of titleKey and askKey, and
 // tells whether it may: the button that goes is the one named by yesKey,
 // marked as the loss it is, and anything else keeps the work — a window that
 // threw the user's typing away on a stray key would be a window no one
 // trusts.
-func (a *App) askToLose(kind mygo.MessageType, titleKey, askKey, yesKey string, args map[string]any) bool {
+func (a *App) askToGo(kind mygo.MessageType, titleKey, askKey, yesKey string, args map[string]any) bool {
 	res, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent:             a.win,
 		Type:               kind,
@@ -313,15 +314,15 @@ func (a *App) LastTab()  { a.SelectTab(len(a.tabs) - 1) }
 // CopyName and CopyPath put the name of the tab in front, or the whole path
 // it was opened from, on the clipboard: a path is read elsewhere far more
 // often than it is retyped.
-func (a *App) CopyName() {
-	if t := a.current(); t != nil && t.path != "" {
-		mygo.Clipboard.WriteText(filepath.Base(t.path))
-	}
-}
+func (a *App) CopyName() { a.copyOf(filepath.Base) }
+func (a *App) CopyPath() { a.copyOf(func(path string) string { return path }) }
 
-func (a *App) CopyPath() {
+// copyOf puts the part of the path of the tab in front that of names — the
+// whole path, or the name at its end — on the clipboard. A tab with no file
+// has nothing to copy.
+func (a *App) copyOf(of func(path string) string) {
 	if t := a.current(); t != nil && t.path != "" {
-		mygo.Clipboard.WriteText(t.path)
+		mygo.Clipboard.WriteText(of(t.path))
 	}
 }
 
@@ -384,7 +385,7 @@ func samePath(a, b string) bool {
 	if errA != nil || errB != nil {
 		return a == b
 	}
-	return filepath.Clean(pa) == filepath.Clean(pb)
+	return pa == pb
 }
 
 // noteRecent tells the system the file was opened, so that it is in the Open

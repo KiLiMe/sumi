@@ -112,7 +112,7 @@ func (p *SearchPanel) attach(state *editor.State, seed bool) {
 	}
 	p.version = state.Buffer.Version()
 	p.observed = state.Selections()
-	p.selections = nonemptySelections(slices.Clone(p.observed))
+	p.selections = scopeOf(p.observed)
 	if seed {
 		state.SetFindQuery(p.query)
 	}
@@ -123,8 +123,10 @@ func (p *SearchPanel) attach(state *editor.State, seed bool) {
 	state.SetFindQuery(p.query)
 }
 
-func nonemptySelections(selections []editor.Selection) []editor.Selection {
-	return slices.DeleteFunc(selections, func(s editor.Selection) bool { return s.Anchor == s.Head })
+// scopeOf is the selections a replace in the selection may touch: the ones
+// that select something, on a copy, since the editor owns the slice it gave.
+func scopeOf(selections []editor.Selection) []editor.Selection {
+	return slices.DeleteFunc(slices.Clone(selections), func(s editor.Selection) bool { return s.Anchor == s.Head })
 }
 
 func (p *SearchPanel) update(f *editor.FindBar, changed, closeWindow func()) {
@@ -141,7 +143,7 @@ func (p *SearchPanel) update(f *editor.FindBar, changed, closeWindow func()) {
 	selection := p.state.Selections()
 	if !slices.Equal(selection, p.observed) {
 		p.observed = selection
-		p.selections = nonemptySelections(slices.Clone(selection))
+		p.selections = scopeOf(selection)
 		p.inSelection = false
 	}
 	if p.inSelection && !*f.InSelection() {
@@ -160,6 +162,8 @@ func (p *SearchPanel) update(f *editor.FindBar, changed, closeWindow func()) {
 			return
 		}
 		if p.version != p.state.Buffer.Version() {
+			// A replacement changed the text under the scope: the selections
+			// it named are gone, and the placement is the user's again.
 			p.selections = nil
 			p.inSelection = false
 			*f.InSelection() = false
@@ -207,6 +211,9 @@ func (p *SearchPanel) run(f *editor.FindBar, action searchAction, count int) boo
 		f.ReplaceAll()
 	case searchReplaceSelection:
 		if len(p.selections) > 0 {
+			// The scope is the selections taken when the tool was opened, not
+			// whatever a replacement left behind, and the bar's own flag goes
+			// back to the user's choice afterwards.
 			if !*f.InSelection() {
 				p.state.SetSelections(p.selections...)
 				*f.InSelection() = true
@@ -237,7 +244,7 @@ func (p *SearchPanel) View(c *ui.Context, theme string, refresh, closeWindow fun
 	ui.Column(c).Fill().Background(t.Background).Padding(16, 14).Gap(12).Children(func() {
 		ui.Row(c).Gap(14).FillWidth().Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(10).Children(func() {
-				p.field(c, "searchText", "searchQueryHistory", &p.query.Text, &p.queries, p.result.invalid, func() {
+				p.field(c, "searchText", "searchQueryHistory", &p.query.Text, &p.queries, p.result.invalid, p.focusQuery, func() {
 					switch mods := c.Modifiers(); {
 					case mods&ui.Shift != 0:
 						submit(searchPrevious)
@@ -248,7 +255,7 @@ func (p *SearchPanel) View(c *ui.Context, theme string, refresh, closeWindow fun
 					}
 				})
 				if p.replacing {
-					p.field(c, "searchReplacementText", "searchReplacementHistory", &p.replacement, &p.replacements, false, func() {
+					p.field(c, "searchReplacementText", "searchReplacementHistory", &p.replacement, &p.replacements, false, false, func() {
 						if c.Modifiers()&ui.Cmd != 0 {
 							submit(searchReplaceAll)
 						} else {
@@ -278,7 +285,7 @@ func (p *SearchPanel) View(c *ui.Context, theme string, refresh, closeWindow fun
 	}
 }
 
-func (p *SearchPanel) field(c *ui.Context, label, historyLabel string, value *string, history *[]string, invalid bool, submit func()) {
+func (p *SearchPanel) field(c *ui.Context, label, historyLabel string, value *string, history *[]string, invalid, focus bool, submit func()) {
 	ui.Column(c.Key(label)).Gap(4).FillWidth().Children(func() {
 		name := i18n.T(label)
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
@@ -292,7 +299,7 @@ func (p *SearchPanel) field(c *ui.Context, label, historyLabel string, value *st
 			if p.monospace {
 				in.Font("monospace")
 			}
-			if label == "searchText" && p.focusQuery {
+			if focus {
 				p.focusQuery = false
 				in.Focus().SetTextSelection(0, utf8.RuneCountInString(*value))
 			}

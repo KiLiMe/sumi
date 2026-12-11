@@ -1,7 +1,10 @@
 package app
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo"
+
 	"sumi/internal/codec"
 	"sumi/internal/i18n"
 	"sumi/internal/languages"
@@ -32,14 +35,14 @@ func (a *App) openLater(path string) {
 // fill puts the text of a file read in the background into its tab, unless
 // the tab is gone or the user typed into it meanwhile.
 func (a *App) fill(t *tab, version uint64, doc codec.Decoded, err error) {
-	if !a.holds(t) {
+	if !a.isOpen(t) {
 		// The tab was closed while its file was read: nothing to fill.
 		return
 	}
 	if err != nil {
 		// The tab never held anything but the wait: it goes with the
 		// failure, and the message says why.
-		if i := a.indexOf(t); i >= 0 && t.buf.Version() == version {
+		if i := slices.Index(a.tabs, t); i >= 0 && t.buf.Version() == version {
 			a.CloseTab(i)
 		}
 		a.say(i18n.F("openFailed", map[string]any{"path": t.path}))
@@ -56,6 +59,11 @@ func (a *App) fill(t *tab, version uint64, doc codec.Decoded, err error) {
 	a.refresh()
 }
 
+// isOpen tells whether the tab is still one of the window's: the work that
+// comes back from a goroutine asks before it touches a tab the user may have
+// closed meanwhile.
+func (a *App) isOpen(t *tab) bool { return slices.Contains(a.tabs, t) }
+
 // put puts a text read from the file of t into the tab: the text, the scheme
 // it is read with, the encoding and the ending of the file, which saving
 // writes back, and the stamp it had when it was read, so that a later change
@@ -64,22 +72,8 @@ func (a *App) put(t *tab, doc codec.Decoded) {
 	t.buf.Reset(doc.Text)
 	t.buf.SetLanguage(languages.ForText(t.path, doc.Text))
 	t.enc = doc.Encoding
-	t.ending, t.savedEnding = t.buf.LineEnding(), t.buf.LineEnding()
+	t.ending = t.buf.LineEnding()
+	t.savedEnding = t.ending
 	t.encDirty = false
-	if st, err := sys.Stat(t.path); err == nil {
-		t.stamp = st
-	}
-}
-
-// holds tells whether the tab is still one of the window's.
-func (a *App) holds(t *tab) bool { return a.indexOf(t) >= 0 }
-
-// indexOf is where the tab sits in the window, -1 when it is not there.
-func (a *App) indexOf(t *tab) int {
-	for i, open := range a.tabs {
-		if open == t {
-			return i
-		}
-	}
-	return -1
+	a.stamp(t)
 }

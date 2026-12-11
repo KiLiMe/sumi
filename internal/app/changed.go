@@ -85,7 +85,7 @@ func (a *App) ReloadFile() {
 		a.say(i18n.T("reloadNoFile"))
 		return
 	}
-	if t.modified() && !a.askToLoseTheText(t, mygo.MessageQuestion, "reloadTitle", "reloadUnsaved", "reload") {
+	if t.modified() && !a.askToGo(mygo.MessageQuestion, "reloadTitle", "reloadUnsaved", "reload", map[string]any{"name": t.title}) {
 		return
 	}
 	a.reloadSaid(t)
@@ -111,7 +111,7 @@ func (a *App) reload(t *tab) bool {
 		a.say(i18n.F("openFailed", map[string]any{"path": t.path}))
 		return false
 	}
-	if !a.holds(t) {
+	if !a.isOpen(t) {
 		// The tab went while the file was read: nothing to put it in.
 		return false
 	}
@@ -133,15 +133,5 @@ func (a *App) confirmOverwrite(t *tab) bool {
 		// Gone, or as this window left it: writing is what it expects.
 		return true
 	}
-	res, err := mygo.Dialog.Message(mygo.MessageOptions{
-		Parent:             a.win,
-		Type:               mygo.MessageWarning,
-		Title:              i18n.T("overwriteTitle"),
-		Message:            i18n.F("overwriteAsk", map[string]any{"name": t.title}),
-		Buttons:            []string{i18n.T("overwrite"), i18n.T("cancel")},
-		DefaultButton:      1,
-		CancelButton:       1,
-		DestructiveButtons: []int{0},
-	})
-	return err == nil && res.Button == 0
+	return a.askToGo(mygo.MessageWarning, "overwriteTitle", "overwriteAsk", "overwrite", map[string]any{"name": t.title})
 }

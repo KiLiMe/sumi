@@ -49,17 +49,15 @@ type SettingsPage struct {
 	File string
 }
 
-// The messages a settings line sends back to the app, one per kind of
-// change: an id and its arguments, as the rest of the window says them.
-func stepSetting(name string, dir int) string {
-	return "settingStep:" + name + ":" + strconv.Itoa(dir)
+// settingMessage is what a line of the page sends back to the app: the field
+// it changes, and the direction a press took it in — the switches take none,
+// since a press on one turns it over whichever way it came.
+func settingMessage(name string, dir int) string {
+	if dir == 0 {
+		return "setting:" + name
+	}
+	return "setting:" + name + ":" + strconv.Itoa(dir)
 }
-
-func chooseSetting(name string, dir int) string {
-	return "settingChoose:" + name + ":" + strconv.Itoa(dir)
-}
-
-func toggleSetting(name string) string { return "settingToggle:" + name }
 
 // settingsPage draws the page over the window, which is dimmed under it:
 // what is changed on the page is shown in the window as it changes.
@@ -97,7 +95,7 @@ func settingsPage(c *ui.Context, p SettingsPage, acts Actions) {
 func settingLine(c *ui.Context, t *ui.Theme, row Setting, acts Actions) {
 	line := ui.Row(c).FillWidth().Height(32).AlignItems(ui.Center)
 	if row.Kind == SettingSwitch {
-		line.OnClick(func() { acts.Do(toggleSetting(row.Name)) })
+		line.OnClick(func() { acts.Do(settingMessage(row.Name, 0)) })
 	}
 	line.Children(func() {
 		ui.Text(c, row.Label).FontSize(13).SingleLine().TextColor(t.Text).Grow(1)
@@ -105,14 +103,10 @@ func settingLine(c *ui.Context, t *ui.Theme, row Setting, acts Actions) {
 		case SettingNumber, SettingChoice:
 			// The arrows carry the name of what they move, so that a reader
 			// of the page hears which line they belong to.
-			change := stepSetting
-			if row.Kind == SettingChoice {
-				change = chooseSetting
-			}
 			step := func(dir int, glyph string) {
 				b := ui.Box(c).Size(24, 24).Radius(4).Center().Label(row.Label + " " + glyph).Shrink(0).
 					Background(t.Surface).OnClick(func() {
-					acts.Do(change(row.Name, dir))
+					acts.Do(settingMessage(row.Name, dir))
 				})
 				if b.Hovered() {
 					b.Background(t.Border)

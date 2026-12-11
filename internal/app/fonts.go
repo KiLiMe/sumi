@@ -2,7 +2,6 @@ package app
 
 import (
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -22,8 +21,8 @@ var fontNames = sync.OnceValue(func() []string {
 			names = append(names, f.Name)
 		}
 	}
-	sort.SliceStable(names, func(i, j int) bool {
-		return strings.ToLower(names[i]) < strings.ToLower(names[j])
+	slices.SortStableFunc(names, func(a, b string) int {
+		return strings.Compare(strings.ToLower(a), strings.ToLower(b))
 	})
 	return names
 })

@@ -57,50 +57,55 @@ func Run() {
 	}
 	a := newApp()
 	a.loadSettings()
-	mygo.App.WhenReady(func() {
-		if a.settings.Language != "" {
-			mygo.App.SetLocale(a.settings.Language)
-		}
-		mygo.App.SetMenu(a.menu())
-		mygo.App.OnOpenFile(func(path string) { a.open(path) })
-		a.win = mygo.NewWindow(mygo.WindowOptions{
-			Title:     i18n.T("appName"),
-			Width:     1100,
-			Height:    760,
-			MinWidth:  520,
-			MinHeight: 320,
-			// Opens where the user left it last time.
-			StateKey: "main",
-			Content:  ui.View(uiw.View(a.state, a)),
-		})
-		a.win.OnFileDrop(func(e *mygo.FileDropEvent) {
-			for _, path := range e.Paths {
-				a.open(path)
-			}
-		})
-		// A file another program wrote while the window was in the
-		// background is looked at again when it comes back to the front,
-		// which is when the user can answer about it.
-		a.win.OnFocus(a.CheckDisk)
-		// The tabs of the last window come back, and the session is written
-		// again on the way out (see lastsession.go).
-		a.win.OnClose(a.onClose)
-		// The files of a second launch are opened by OnOpenFile, which mygo
-		// calls with them too; this is the window coming forward to say so.
-		mygo.App.OnSecondInstance(func([]string, string) {
-			a.win.Restore()
-			a.win.Focus()
-		})
-		if len(os.Args) > 1 {
-			a.open(os.Args[1])
-			return
-		}
-		if !a.restoreLastSession() {
-			a.NewFile()
-		}
-	})
+	mygo.App.WhenReady(a.start)
 	if err := mygo.App.Run(); err != nil {
 		log.Print(fault.Line(fault.WindowStart, err.Error()))
+	}
+}
+
+// start makes the window, hands mygo the callbacks that keep it in step with
+// the tabs, and puts the last session's tabs in it. mygo calls it once the
+// toolkit is ready to make a window.
+func (a *App) start() {
+	if a.settings.Language != "" {
+		mygo.App.SetLocale(a.settings.Language)
+	}
+	mygo.App.SetMenu(a.menu())
+	mygo.App.OnOpenFile(func(path string) { a.open(path) })
+	a.win = mygo.NewWindow(mygo.WindowOptions{
+		Title:     i18n.T("appName"),
+		Width:     1100,
+		Height:    760,
+		MinWidth:  520,
+		MinHeight: 320,
+		// Opens where the user left it last time.
+		StateKey: "main",
+		Content:  ui.View(uiw.View(a.state, a)),
+	})
+	a.win.OnFileDrop(func(e *mygo.FileDropEvent) {
+		for _, path := range e.Paths {
+			a.open(path)
+		}
+	})
+	// A file another program wrote while the window was in the background is
+	// looked at again when it comes back to the front, which is when the user
+	// can answer about it.
+	a.win.OnFocus(a.CheckDisk)
+	// The tabs of the last window come back, and the session is written again
+	// on the way out (see lastsession.go).
+	a.win.OnClose(a.onClose)
+	// The files of a second launch are opened by OnOpenFile, which mygo calls
+	// with them too; this is the window coming forward to say so.
+	mygo.App.OnSecondInstance(func([]string, string) {
+		a.win.Restore()
+		a.win.Focus()
+	})
+	if len(os.Args) > 1 {
+		a.open(os.Args[1])
+		return
+	}
+	if !a.restoreLastSession() {
+		a.NewFile()
 	}
 }
 
@@ -116,13 +121,32 @@ func (a *App) state() uiw.State {
 	a.countStats()
 	tabs := make([]uiw.Tab, len(a.tabs))
 	for i, t := range a.tabs {
-		tabs[i] = uiw.Tab{Title: t.title, Path: t.path, Modified: t.modified(), Editor: t.st, Encoding: string(t.enc), Ending: t.ending, Loading: t.loading, Stats: t.stats}
+		tabs[i] = uiw.Tab{
+			Title:    t.title,
+			Path:     t.path,
+			Modified: t.modified(),
+			Editor:   t.st,
+			Encoding: string(t.enc),
+			Ending:   t.ending,
+			Loading:  t.loading,
+			Stats:    t.stats,
+		}
 	}
 	var page *uiw.SettingsPage
 	if a.settingsOpen {
 		page = a.settingsPage()
 	}
-	return uiw.State{Tabs: tabs, Active: a.active, Message: a.message, Zoom: zoomPercent(a.settings.FontSize), Theme: a.settings.Theme, Encodings: encodingNames(), Side: a.sideState(), Settings: page, Palette: a.palettePage()}
+	return uiw.State{
+		Tabs:      tabs,
+		Active:    a.active,
+		Message:   a.message,
+		Zoom:      zoomPercent(a.settings.FontSize),
+		Theme:     a.settings.Theme,
+		Encodings: encodingNames,
+		Side:      a.sideState(),
+		Settings:  page,
+		Palette:   a.palettePage(),
+	}
 }
 
 // say shows line in the status bar until the next message, and logs it:
@@ -140,6 +164,14 @@ func (a *App) redraw() {
 		return
 	}
 	a.win.Invalidate()
+}
+
+// Close closes the window, as the Quit item and the window's own close button
+// do: both go through onClose, which asks about unsaved work.
+func (a *App) Close() {
+	if a.win != nil {
+		a.win.Close()
+	}
 }
 
 // refresh draws the window again and puts the marks of the menu right: the

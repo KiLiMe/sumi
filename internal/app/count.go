@@ -62,7 +62,7 @@ func (a *App) maybeCount(t *tab) {
 // count walks the text of the tab off the thread that draws, and keeps the
 // numbers when the text is still the one that was walked.
 func (a *App) count(t *tab, ver uint64) {
-	if !a.holds(t) {
+	if !a.isOpen(t) {
 		return
 	}
 	// The snapshot is the text of this version, read from any goroutine: a
@@ -80,7 +80,7 @@ func (a *App) count(t *tab, ver uint64) {
 		stats := uiw.CountText(snap.String())
 		mygo.RunOnMain(func() {
 			t.counting = 0
-			if !a.holds(t) || t.buf.Version() != ver {
+			if !a.isOpen(t) || t.buf.Version() != ver {
 				return
 			}
 			t.stats, t.statsVer = stats, ver

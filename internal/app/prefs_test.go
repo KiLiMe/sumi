@@ -7,9 +7,6 @@ import (
 	uiw "sumi/internal/ui"
 )
 
-// catalogs are what the settings offer besides the system's own.
-var catalogs = []string{"zh-Hans", "en"}
-
 // TestEachPrefMovesAndComesBack: every line of the page changes the field it
 // names, and changes it back, so that no line is drawn with an arrow that
 // does nothing.
@@ -19,15 +16,14 @@ func TestEachPrefMovesAndComesBack(t *testing.T) {
 		if p.value(s) == "" {
 			t.Errorf("%s shows nothing", p.name)
 		}
-		switch p.kind {
-		case uiw.SettingSwitch:
-			if p.toggle == nil || !p.toggle(&s) || !p.toggle(&s) {
-				t.Errorf("%s does not turn over", p.name)
-			}
-		case uiw.SettingNumber, uiw.SettingChoice:
-			if p.step == nil || !p.step(&s, 1, catalogs) || !p.step(&s, -1, catalogs) {
-				t.Errorf("%s does not step both ways", p.name)
-			}
+		// A switch is turned over and back; a number and a choice step one way
+		// and the other.
+		dir := 1
+		if p.kind == uiw.SettingSwitch {
+			dir = 0
+		}
+		if !p.change(&s, dir) || !p.change(&s, -dir) {
+			t.Errorf("%s does not change and change back", p.name)
 		}
 	}
 }
@@ -48,7 +44,7 @@ func TestNumbersHoldAtTheirEnds(t *testing.T) {
 	} {
 		s := store.Default()
 		c.set(&s, c.at)
-		if prefByName(c.name).step(&s, c.dir, nil) {
+		if prefByName(c.name).change(&s, c.dir) {
 			t.Errorf("%s moved past %v", c.name, c.at)
 		}
 	}

@@ -138,13 +138,9 @@ func (a *App) palettePage() *uiw.CommandPalette {
 		return nil
 	}
 	items := a.kept()
-	selected := a.palette.selected
-	if selected >= len(items) {
-		selected = len(items) - 1
-	}
-	if selected < 0 {
-		selected = 0
-	}
+	// The query may have cut the list since the highlight moved: the mark
+	// stays inside what is shown.
+	selected := min(max(a.palette.selected, 0), max(len(items)-1, 0))
 	rows := make([]uiw.PaletteItem, len(items))
 	for i, it := range items {
 		rows[i] = uiw.PaletteItem{ID: it.ID, Title: it.Title, Detail: it.Detail}

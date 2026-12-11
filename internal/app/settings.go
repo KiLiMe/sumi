@@ -67,9 +67,9 @@ func (a *App) apply(t *tab) {
 // ToggleWrap, ToggleLineNumbers and ToggleWhitespace turn a switch of the
 // settings over, for every tab, and keep the choice: the setting outlives
 // the window.
-func (a *App) ToggleWrap()        { a.changePref("wrap", 0, true) }
-func (a *App) ToggleLineNumbers() { a.changePref("lineNumbers", 0, true) }
-func (a *App) ToggleWhitespace()  { a.changePref("showWhitespace", 0, true) }
+func (a *App) ToggleWrap()        { a.changeSetting("wrap") }
+func (a *App) ToggleLineNumbers() { a.changeSetting("lineNumbers") }
+func (a *App) ToggleWhitespace()  { a.changeSetting("showWhitespace") }
 
 // ToggleFullScreen takes the window to full screen, or back: the window
 // manager keeps what the window was, so the mark of the menu item is read
@@ -84,7 +84,7 @@ func (a *App) ToggleFullScreen() {
 
 // zoomBase is the font size the status bar calls 100%: the size of a
 // machine that never ran the editor.
-const zoomBase = 13
+var zoomBase = store.Default().FontSize
 
 // ZoomIn, ZoomOut and ResetZoom step the size of the text of every tab by
 // one DIP, and keep the choice.
@@ -95,7 +95,7 @@ func (a *App) ResetZoom() { a.setFontSize(zoomBase) }
 // SetZoom gives the text the size that percent of the normal one names, as
 // the status bar offers it.
 func (a *App) SetZoom(percent int) {
-	a.setFontSize(float32(zoomBase) * float32(percent) / 100)
+	a.setFontSize(zoomBase * float32(percent) / 100)
 }
 
 // setFontSize gives every tab size, within what the window can show, and
@@ -106,10 +106,10 @@ func (a *App) setFontSize(size float32) {
 		return
 	}
 	a.settings.FontSize = size
-	a.settingsChanged(false)
+	a.settingsChanged()
 }
 
 // zoomPercent is the size of the text as the status bar says it.
 func zoomPercent(size float32) int {
-	return int(math.Round(float64(size) / zoomBase * 100))
+	return int(math.Round(float64(size) / float64(zoomBase) * 100))
 }

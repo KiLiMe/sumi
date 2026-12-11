@@ -66,7 +66,7 @@
 
 ## ADR-009 查找替换用 mygo 的 FindBar，字数按“字母数字下划线”数
 
-**背景**：FeatherPad 自己写了一个替换面板（`replace.cpp`：面板、正则、区分大小写、整词、仅选区、替换/全部替换、跳转方向）。mygo 的 `ui/editor` 已经带 `ed.find`：同样的选项（`FindBar.CaseSensitive/WholeWord/Regexp/InSelection`）、替换字段、`Replace/ReplaceAll`（正则替换展开 `$1`）、计数与上/下一个，界面由 `DefaultFindBar` 画，`Find`/`FindReplace` 命令（`editor.Find`、`editor.FindReplace`）打开它。sumi 的 `internal/app/search.go` 早就在 `runEditor` 上转发这四条动作。
+**背景**：FeatherPad 自己写了一个替换面板（`replace.cpp`：面板、正则、区分大小写、整词、仅选区、替换/全部替换、跳转方向）。mygo 的 `ui/editor` 已经带 `ed.find`：同样的选项（`FindBar.CaseSensitive/WholeWord/Regexp/InSelection`）、替换字段、`Replace/ReplaceAll`（正则替换展开 `$1`）、计数与上/下一个，界面由 `DefaultFindBar` 画，`Find`/`FindReplace` 命令（`editor.Find`、`editor.FindReplace`）打开它。sumi 的 `internal/app/search.go` 早就在 `editorAction` 上转发这四条动作。
 
 **决定**：不重造替换面板——重造一个只会比 `DefaultFindBar` 少功能。要改它的样子时用 `editor.State.RenderFindBar` 覆盖（可以调 `DefaultFindBar` 再包一层），不新起一套状态。字数则在 `internal/ui/status.go` 的 `countWords` 里数：一段字母／数字／下划线（`unicode.IsLetter || IsDigit || '_'`）是一个词，其余字符都分隔；中文没有空格，一段连续汉字算一个词，与 FeatherPad 的 `documentWords` 取向一致但规则更简单。
 
@@ -125,7 +125,7 @@
 
 **决定**：在窗口里自己画一页（`internal/ui/settings.go` + `internal/app/settingspage.go`），由「编辑 → 首选项…」（`Ctrl+,`）打开，盖在编辑区上（35% 黑的一层，下面照旧画，所以改字号当场可见）。
 - 一页一行：字号、行距、制表宽度（`−`/`+` 两个箭头）、外观、界面语言（`◂`/`▸` 轮转，首尾相接）、自动换行、启动时恢复标签（整行可点）。页脚写 `settings.json` 的完整路径，免得用户找不到文件。
-- 消息只有三种，仍是 `Do` 的一条 id：`settingStep:<字段>:<方向>`、`settingChoose:<字段>:<方向>`、`settingToggle:<字段>`；纯函数 `changeSettings` 做改动并夹范围，返回“变了没有”，没变就不写盘（走到范围头再按箭头不会每次都重写文件）。
+- 消息仍是 `Do` 的一条 id：`setting:<字段>[:<方向>]`——方向给数字与选择，开关没有方向（按一下就是翻过来）。纯函数 `changeSettings` 做改动并夹范围，返回“变了没有”，没变就不写盘（走到范围头再按箭头不会每次都重写文件）。
 - 改了立刻生效并写整份 `settings.json`，没有“确定/取消”：与 FeatherPad 的偏好页一致，页脚的「完成」发的还是 `preferences` 本身（同一个动作开与关）。
 - 界面语言变了就 `mygo.App.SetLocale` + 重建菜单，就地切；语言列表来自目录（`i18n.Languages()`，`""` 是“跟随系统”），不提供目录里没有的语言。
 - 行距按 0.1 步进、四舍五入到十分位，否则 `float32` 会写出 `1.5999999`。

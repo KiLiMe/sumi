@@ -12,32 +12,21 @@ import (
 	uiw "sumi/internal/ui"
 )
 
-// changeSettings is what a line of the settings page sent, done to the
-// settings: "settingStep:name:dir" moves a number, "settingChoose:name:dir"
-// turns a choice, "settingToggle:name" flips a switch. A line that names a
-// field of another kind, or steps past the end of a range, changes nothing,
-// which is what the second result says.
-func changeSettings(s store.Settings, languages []string, msg string) (store.Settings, bool) {
-	kind, rest, ok := strings.Cut(msg, ":")
-	if !ok {
-		return s, false
-	}
-	name, arg, _ := strings.Cut(rest, ":")
+// changeSettings does what a line of the settings page sent: a field turns a
+// switch over, and a field with a direction steps a number or a choice. A
+// message that names no field of the page changes nothing, which is what the
+// second result says.
+func changeSettings(s store.Settings, msg string) (store.Settings, bool) {
+	name, arg, _ := strings.Cut(msg, ":")
 	p := prefByName(name)
 	if p == nil {
 		return s, false
 	}
 	dir, _ := strconv.Atoi(arg)
-	changed := false
-	switch {
-	case kind == "settingStep" && p.kind == uiw.SettingNumber:
-		changed = p.step(&s, dir, languages)
-	case kind == "settingChoose" && p.kind == uiw.SettingChoice:
-		changed = p.step(&s, dir, languages)
-	case kind == "settingToggle" && p.kind == uiw.SettingSwitch:
-		changed = p.toggle(&s)
+	if !p.change(&s, dir) {
+		return s, false
 	}
-	return s, changed
+	return s, true
 }
 
 // ToggleSettings opens the settings page, or closes it: the menu item and the
@@ -47,54 +36,31 @@ func (a *App) ToggleSettings() {
 	a.redraw()
 }
 
-// changeSetting applies what the page sent: the settings take the change,
-// every tab takes it, and settings.json keeps it, whether or not the page is
-// closed after it.
+// changeSetting applies what the page or the menu sent: the settings take the
+// change, every tab takes it, and settings.json keeps it, whether or not the
+// page is closed after it.
 func (a *App) changeSetting(msg string) {
-	s, changed := changeSettings(a.settings, i18n.Languages(), msg)
-	if !changed {
-		return
-	}
-	relocalize := s.Language != a.settings.Language
-	a.settings = s
-	a.settingsChanged(relocalize)
-}
-
-// changePref changes one field of the settings, by the step of its arrows, as
-// the page and the menu both do it, and leaves the window as the change says.
-func (a *App) changePref(name string, dir int, toggle bool) {
 	before := a.settings
-	p := prefByName(name)
-	if p == nil {
-		return
-	}
-	var changed bool
-	if toggle && p.kind == uiw.SettingSwitch {
-		changed = p.toggle(&a.settings)
-	} else if !toggle && p.kind != uiw.SettingSwitch {
-		changed = p.step(&a.settings, dir, i18n.Languages())
-	}
+	s, changed := changeSettings(before, msg)
 	if !changed {
-		a.settings = before
 		return
 	}
-	a.settingsChanged(p.name == "language")
+	a.settings = s
+	if s.Language != before.Language {
+		// The words of the window and of its menus are made again as a restart
+		// would make them.
+		mygo.App.SetLocale(s.Language)
+	}
+	a.settingsChanged()
 }
 
 // settingsChanged gives every tab the new settings, writes them, and draws
-// again: the one way a change of the settings reaches the window. A change of
-// the language is the words of the window and of its menus too, which both
-// are made again as a restart would make them.
-func (a *App) settingsChanged(relocalize bool) {
+// again: the one way a change of the settings reaches the window.
+func (a *App) settingsChanged() {
 	for _, t := range a.tabs {
 		a.apply(t)
 	}
 	a.saveSettings()
-	if relocalize {
-		mygo.App.SetLocale(a.settings.Language)
-	}
-	// The checked marks of the menu follow the settings, and showTabs draws
-	// the window again.
 	a.refresh()
 }
 

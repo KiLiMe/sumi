@@ -4,6 +4,7 @@ package languages
 
 import (
 	"path"
+	"slices"
 	"strings"
 	"sync"
 
@@ -24,23 +25,20 @@ var ini = &editor.Language{
 }
 
 var all = sync.OnceValue(func() []*editor.Language {
-	base := editor.Languages()
-	out := make([]*editor.Language, 0, len(base)+1)
-	inserted := false
-	for _, l := range base {
-		if strings.EqualFold(l.Name, ini.Name) {
-			continue
-		}
-		out = append(out, l)
-		if !inserted && l.Name == "TOML" {
-			out = append(out, ini)
-			inserted = true
+	out := make([]*editor.Language, 0, len(editor.Languages())+1)
+	for _, l := range editor.Languages() {
+		// INI keeps its own aliases: mygo folds them into TOML.
+		if !strings.EqualFold(l.Name, ini.Name) {
+			out = append(out, l)
 		}
 	}
-	if !inserted {
-		out = append(out, ini)
+	// INI comes after the language it is a sibling of, or last when the table
+	// has no TOML.
+	at := len(out)
+	if i := slices.IndexFunc(out, func(l *editor.Language) bool { return l.Name == "TOML" }); i >= 0 {
+		at = i + 1
 	}
-	return out
+	return slices.Insert(out, at, ini)
 })
 
 // All lists the languages, with INI after TOML.

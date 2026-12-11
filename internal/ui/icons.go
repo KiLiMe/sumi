@@ -34,19 +34,18 @@ var newTabIcon = sync.OnceValue(func() *ui.SVG {
 	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M6 1.5V10.5"/><path d="M1.5 6H10.5"/></svg>`))
 })
 
-var (
-	iconsOnce sync.Once
-	icons     map[string]*ui.SVG
-)
+// icons is toolbarIcons parsed, made once: the toolbar draws them every frame,
+// and a path is parsed once per run.
+var icons = sync.OnceValue(func() map[string]*ui.SVG {
+	out := make(map[string]*ui.SVG, len(toolbarIcons))
+	for id, src := range toolbarIcons {
+		out[id] = ui.MustParseSVG([]byte(src))
+	}
+	return out
+})
 
 // iconOf returns the icon of the action id, if the toolbar shows it.
 func iconOf(id string) (*ui.SVG, bool) {
-	iconsOnce.Do(func() {
-		icons = make(map[string]*ui.SVG, len(toolbarIcons))
-		for id, src := range toolbarIcons {
-			icons[id] = ui.MustParseSVG([]byte(src))
-		}
-	})
-	i, ok := icons[id]
+	i, ok := icons()[id]
 	return i, ok
 }
