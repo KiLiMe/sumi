@@ -68,7 +68,10 @@ func tabRow(m *Model, acts Actions, tab Tab) {
 		}
 	})
 	row.Children(func() {
-		ui.Text(tab.Title).Style(s.FontSize(12), s.SingleLine(true),
+		// A name too long for the tab keeps its start and its extension: an
+		// end ellipsis could leave the dot of ".md" before the mark, which
+		// reads as four dots.
+		ui.Text(tab.Title).TruncateMiddle().Style(s.FontSize(12), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				if front.Get() {
 					return s.Palette.Text
