@@ -105,6 +105,8 @@
   "sessionPartlyOpened": "Opened {opened} files; {gone} are gone",
   "sessionSaved": "Saved {count} files as {path}",
   "settingFileLabel": "Settings file:",
+  "settingFontFamily": "Font family",
+  "settingSystemMonospace": "System monospace",
   "settingFontSize": "Text size",
   "settingLanguage": "Interface language",
   "settingLineHeight": "Line spacing",

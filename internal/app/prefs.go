@@ -3,6 +3,7 @@ package app
 import (
 	"math"
 	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo/ui/editor"
 
@@ -10,6 +11,12 @@ import (
 	"sumi/internal/store"
 	uiw "sumi/internal/ui"
 )
+
+// applyEditorFont gives an editor the font of the settings: the family the
+// page picks, or the system's monospaced one when it picks none.
+func applyEditorFont(st *editor.State, s store.Settings) {
+	st.Font = editor.Font{Family: s.FontFamily, Size: s.FontSize}
+}
 
 // themes are the values settings.json takes for the appearance, in the order
 // the page steps through them: the system's first, as the default is.
@@ -34,6 +41,11 @@ type pref struct {
 	step func(s *store.Settings, dir int, languages []string) bool
 	// toggle turns a switch over, for the fields that are one.
 	toggle func(s *store.Settings) bool
+	// options are the choices of a select, in the order the page lists
+	// them.
+	options func(s store.Settings) []string
+	// set writes a choice of a select and says whether it changed.
+	set func(s *store.Settings, v string) bool
 	// apply gives an editor the field, for the fields the editor has.
 	apply func(st *editor.State, s store.Settings)
 }
@@ -54,11 +66,33 @@ func (p *pref) press(s *store.Settings, dir int, kind uiw.SettingKind, languages
 // prefs are the fields of settings.json, in the order the page lists them.
 var prefs = []pref{
 	{
+		name: "fontFamily", kind: uiw.SettingSelect, label: "settingFontFamily",
+		value: func(s store.Settings) string {
+			if s.FontFamily == "" {
+				return i18n.T("settingSystemMonospace")
+			}
+			return s.FontFamily
+		},
+		options: fontFamilyOptions,
+		set: func(s *store.Settings, v string) bool {
+			v = strings.TrimSpace(v)
+			if v == i18n.T("settingSystemMonospace") {
+				v = ""
+			}
+			if v == s.FontFamily {
+				return false
+			}
+			s.FontFamily = v
+			return true
+		},
+		apply: applyEditorFont,
+	},
+	{
 		name: "fontSize", kind: uiw.SettingNumber, label: "settingFontSize",
 		value: func(s store.Settings) string { return decimal(s.FontSize) },
 		step: numberStep(1, func(s *store.Settings) *float32 { return &s.FontSize },
 			store.MinFontSize, store.MaxFontSize),
-		apply: func(st *editor.State, s store.Settings) { st.Font = editor.Font{Size: s.FontSize} },
+		apply: applyEditorFont,
 	},
 	{
 		name: "lineHeight", kind: uiw.SettingNumber, label: "settingLineHeight",

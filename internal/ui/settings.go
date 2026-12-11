@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"net/url"
 	"strconv"
 
 	s "github.com/egoist/mygo/style"
@@ -19,6 +20,8 @@ const (
 	SettingChoice
 	// SettingSwitch turns something on or off, by a press on what it is.
 	SettingSwitch
+	// SettingSelect picks one of a list of choices from a drop-down.
+	SettingSelect
 )
 
 // Setting is one line of the settings page: what it names, what is set now,
@@ -31,7 +34,9 @@ type Setting struct {
 	Label string
 	// Value is what is set now, as the line shows it.
 	Value string
-	Kind  SettingKind
+	// Options are the choices of a select, in the order it lists them.
+	Options []string
+	Kind    SettingKind
 }
 
 // SettingsPage is the settings page: a card over the window, a line per
@@ -61,6 +66,10 @@ func chooseSetting(name string, dir int) string {
 }
 
 func toggleSetting(name string) string { return "settingToggle:" + name }
+
+func selectSetting(name, value string) string {
+	return "settingSelect:" + name + ":" + url.QueryEscape(value)
+}
 
 // settingsPage draws the page over the window, which is dimmed under it:
 // what is changed on the page is shown in the window as it changes.
@@ -133,6 +142,11 @@ func settingLine(row Setting, acts Actions) {
 				s.Background(s.Palette.Surface), s.GroupHover(s.Background(s.Palette.Border))).Children(func() {
 				ui.Text(row.Value).Style(s.FontSize(13), s.TextColor(s.Palette.Accent))
 			})
+		case SettingSelect:
+			value := ui.NewSignal(row.Value)
+			ui.Select(value, row.Options).
+				OnChange(func() { acts.Do(selectSetting(row.Name, value.Peek())) }).
+				Style(s.Width(220))
 		}
 	})
 }

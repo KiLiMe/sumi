@@ -105,6 +105,8 @@
   "sessionPartlyOpened": "打开了 {opened} 个文件，{gone} 个不在了",
   "sessionSaved": "已把 {count} 个文件存为 {path}",
   "settingFileLabel": "设置文件：",
+  "settingFontFamily": "字体",
+  "settingSystemMonospace": "系统等宽字体",
   "settingFontSize": "字号",
   "settingLanguage": "界面语言",
   "settingLineHeight": "行距",

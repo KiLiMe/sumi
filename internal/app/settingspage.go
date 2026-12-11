@@ -1,6 +1,7 @@
 package app
 
 import (
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -14,9 +15,10 @@ import (
 
 // changeSettings is what a line of the settings page sent, done to the
 // settings: "settingStep:name:dir" moves a number, "settingChoose:name:dir"
-// turns a choice, "settingToggle:name" flips a switch. A line that names a
-// field of another kind, or steps past the end of a range, changes nothing,
-// which is what the second result says.
+// turns a choice, "settingToggle:name" flips a switch, and
+// "settingSelect:name:value" takes a choice from a drop-down. A line that
+// names a field of another kind, or steps past the end of a range, changes
+// nothing, which is what the second result says.
 func changeSettings(s store.Settings, languages []string, msg string) (store.Settings, bool) {
 	verb, rest, ok := strings.Cut(msg, ":")
 	if !ok {
@@ -26,6 +28,16 @@ func changeSettings(s store.Settings, languages []string, msg string) (store.Set
 	p := prefByName(name)
 	if p == nil {
 		return s, false
+	}
+	if verb == "settingSelect" {
+		if p.kind != uiw.SettingSelect || p.set == nil {
+			return s, false
+		}
+		v, err := url.QueryUnescape(arg)
+		if err != nil {
+			return s, false
+		}
+		return s, p.set(&s, v)
 	}
 	dir, _ := strconv.Atoi(arg)
 	var kind uiw.SettingKind
@@ -105,6 +117,9 @@ func (a *App) settingsPage() *uiw.SettingsPage {
 	rows := make([]uiw.Setting, len(prefs))
 	for i, p := range prefs {
 		rows[i] = uiw.Setting{Name: p.name, Label: i18n.T(p.label), Value: p.value(a.settings), Kind: p.kind}
+		if p.options != nil {
+			rows[i].Options = p.options(a.settings)
+		}
 	}
 	page := &uiw.SettingsPage{
 		Title:     i18n.T("settingsTitle"),

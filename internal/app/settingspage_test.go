@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"sumi/internal/codec"
+	"sumi/internal/i18n"
 	"sumi/internal/store"
 	"sumi/internal/sys"
 )
@@ -187,7 +188,7 @@ func TestThePageNamesEveryField(t *testing.T) {
 			t.Errorf("the line of %q is not named in the language of the window: %q", row.Name, row.Label)
 		}
 	}
-	want := []string{"fontSize", "lineHeight", "tabSize", "theme", "language", "wrap", "lineNumbers", "showWhitespace", "resumeSession"}
+	want := []string{"fontFamily", "fontSize", "lineHeight", "tabSize", "theme", "language", "wrap", "lineNumbers", "showWhitespace", "resumeSession"}
 	if len(names) != len(want) {
 		t.Fatalf("the page has the lines %v, want %v", names, want)
 	}
@@ -196,17 +197,34 @@ func TestThePageNamesEveryField(t *testing.T) {
 			t.Fatalf("the page has the lines %v, want %v", names, want)
 		}
 	}
-	if got := page.Rows[0].Value; got != "13" {
+	value := func(name string) string {
+		for _, row := range page.Rows {
+			if row.Name == name {
+				return row.Value
+			}
+		}
+		t.Fatalf("the page has no line for %q", name)
+		return ""
+	}
+	if got := value("fontFamily"); got == "" {
+		t.Error("the font family is shown as nothing")
+	}
+	if got := value("fontSize"); got != "13" {
 		t.Errorf("the size of the text is shown as %q, want 13", got)
 	}
-	if got := page.Rows[1].Value; got != "1.5" {
+	if got := value("lineHeight"); got != "1.5" {
 		t.Errorf("the line spacing is shown as %q, want 1.5", got)
 	}
-	if got := page.Rows[3].Value; got == "" {
+	if got := value("theme"); got == "" {
 		t.Error("the appearance is shown as nothing")
 	}
-	if got := page.Rows[5].Value; got == "" {
+	if got := value("wrap"); got == "" {
 		t.Error("wrapping is shown as nothing")
+	}
+	for _, row := range page.Rows {
+		if row.Name == "fontFamily" && (len(row.Options) == 0 || row.Options[0] == "") {
+			t.Errorf("the font family offers %q", row.Options)
+		}
 	}
 }
 
@@ -251,5 +269,50 @@ func TestPreferencesOpensThePage(t *testing.T) {
 	a.Do("preferences")
 	if a.view.Settings.Peek() != nil {
 		t.Fatal("the settings page is still open after being closed")
+	}
+}
+
+// TestChoosingAFontFamilyReachesTheTabsAndTheFile: the font family is the
+// editor's, not the window's, and a choice is kept in settings.json.
+func TestChoosingAFontFamilyReachesTheTabsAndTheFile(t *testing.T) {
+	noRealSettings(t)
+	a := newApp()
+	a.tabs = []*tab{a.newTab("/notes/a.txt", "a.txt", codec.Decoded{Text: "a"})}
+	a.active = 0
+	a.changeSetting("settingSelect:fontFamily:Test%20Mono")
+	if got := a.settings.FontFamily; got != "Test Mono" {
+		t.Errorf("the font family is %q, want Test Mono", got)
+	}
+	if got := a.tabs[0].st.Font.Family; got != "Test Mono" {
+		t.Errorf("the editor's family is %q, want Test Mono", got)
+	}
+	if got := a.tabs[0].st.Font.Size; got != store.Default().FontSize {
+		t.Errorf("the editor's size is %v, want it unchanged", got)
+	}
+	data, exists, err := sys.ReadSettings()
+	if err != nil || !exists {
+		t.Fatalf("settings.json was not written (%v, exists %v)", err, exists)
+	}
+	s, err := store.Parse(data)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if s.FontFamily != "Test Mono" {
+		t.Errorf("settings.json says %q, want Test Mono", s.FontFamily)
+	}
+}
+
+// TestTheSystemFontFamilyIsTheEmptyOne: the first choice is the system's
+// monospaced font, which settings.json spells "".
+func TestTheSystemFontFamilyIsTheEmptyOne(t *testing.T) {
+	_, changed := changeSettings(store.Default(), nil, "settingSelect:fontFamily:"+i18n.T("settingSystemMonospace"))
+	if changed {
+		t.Error("choosing the system font over itself changed the settings")
+	}
+	s2 := store.Default()
+	s2.FontFamily = "Test Mono"
+	s2, changed = changeSettings(s2, nil, "settingSelect:fontFamily:"+i18n.T("settingSystemMonospace"))
+	if !changed || s2.FontFamily != "" {
+		t.Errorf("the system font left %q (changed %v), want the empty family", s2.FontFamily, changed)
 	}
 }

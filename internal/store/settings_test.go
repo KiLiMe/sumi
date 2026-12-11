@@ -18,6 +18,9 @@ func TestParseKeepsTheDefaultsOfTheFieldsTheFileLeavesOut(t *testing.T) {
 	if s.FontSize != Default().FontSize || s.TabSize != Default().TabSize {
 		t.Errorf("fontSize %v tabSize %d, want the defaults %v and %d", s.FontSize, s.TabSize, Default().FontSize, Default().TabSize)
 	}
+	if s.FontFamily != "" {
+		t.Errorf("fontFamily %q, want the system's empty one", s.FontFamily)
+	}
 }
 
 // TestParseRefusesWhatIsNotSettings: a file of something else is an error,
@@ -49,9 +52,23 @@ func TestValidateClampsAndSaysWhatItChanged(t *testing.T) {
 	}
 }
 
+// TestValidateTrimsTheFontFamily: a family with spaces around it is the
+// same family, and the page does not show the spaces.
+func TestValidateTrimsTheFontFamily(t *testing.T) {
+	s := Default()
+	s.FontFamily = "  Hack  "
+	s, notes := Validate(s)
+	if s.FontFamily != "Hack" {
+		t.Errorf("fontFamily %q, want Hack", s.FontFamily)
+	}
+	if len(notes) != 0 {
+		t.Errorf("notes %q, want none", notes)
+	}
+}
+
 // TestMarshalParsesBack: what the app writes is what it reads.
 func TestMarshalParsesBack(t *testing.T) {
-	want := Settings{Wrap: true, FontSize: 15, LineHeight: 1.6, TabSize: 2, Theme: "dark", Language: "zh-Hans"}
+	want := Settings{Wrap: true, FontFamily: "Hack", FontSize: 15, LineHeight: 1.6, TabSize: 2, Theme: "dark", Language: "zh-Hans"}
 	data, err := Marshal(want)
 	if err != nil {
 		t.Fatal(err)

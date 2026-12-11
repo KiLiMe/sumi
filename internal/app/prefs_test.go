@@ -28,6 +28,10 @@ func TestEachPrefMovesAndComesBack(t *testing.T) {
 			if p.step == nil || !p.step(&s, 1, languages) || !p.step(&s, -1, languages) {
 				t.Errorf("%s does not step both ways", p.name)
 			}
+		case uiw.SettingSelect:
+			if p.set == nil || !p.set(&s, "monospace") || !p.set(&s, p.value(store.Default())) {
+				t.Errorf("%s does not choose and come back", p.name)
+			}
 		}
 	}
 }

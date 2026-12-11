@@ -81,3 +81,33 @@ func TestNoSettingsPageDrawsNothing(t *testing.T) {
 		t.Errorf("texts %q: a closed page is drawn", tt.Texts())
 	}
 }
+
+// TestSettingsSelectSendsTheChoice: a drop-down shows what is set now, and
+// choosing another value sends the line and the value, escaped for a
+// message.
+func TestSettingsSelectSendsTheChoice(t *testing.T) {
+	acts := &recorder{}
+	page := settingsOf()
+	page.Rows = append(page.Rows, Setting{
+		Name: "fontFamily", Label: "Font family", Value: "System monospace",
+		Kind: SettingSelect, Options: []string{"System monospace", "Mono"},
+	})
+	m := modelOf(tabOf("one.go", "package one\n"))
+	m.Settings.Set(page)
+	tt := ui.NewTester(View(m, acts), 900, 600)
+	if !tt.HasText("System monospace") {
+		t.Fatalf("texts %q: the select shows what is set", tt.Texts())
+	}
+	if err := tt.Click("System monospace"); err != nil {
+		t.Fatalf("opening the select: %v (texts %q)", err, tt.Texts())
+	}
+	if !tt.HasText("Mono") {
+		t.Fatalf("texts %q: the select lists its choices", tt.Texts())
+	}
+	if err := tt.Click("Mono"); err != nil {
+		t.Fatalf("choosing Mono: %v (texts %q)", err, tt.Texts())
+	}
+	if got := acts.done["settingSelect:fontFamily:Mono"]; got != 1 {
+		t.Errorf("chose %q, sent %v", "Mono", acts.done)
+	}
+}

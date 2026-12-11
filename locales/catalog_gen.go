@@ -1294,6 +1294,30 @@ func (msgs Messages) SettingFileLabel() string {
 	return Catalog.Format(msgs.locale, "settingFileLabel", nil)
 }
 
+// SettingFontFamily says "Font family"
+// in the language the app shows.
+func SettingFontFamily() string {
+	return i18n.Say(func(l string) string { return In(l).SettingFontFamily() })
+}
+
+// SettingFontFamily says "Font family"
+// in the language of msgs.
+func (msgs Messages) SettingFontFamily() string {
+	return Catalog.Format(msgs.locale, "settingFontFamily", nil)
+}
+
+// SettingSystemMonospace says "System monospace"
+// in the language the app shows.
+func SettingSystemMonospace() string {
+	return i18n.Say(func(l string) string { return In(l).SettingSystemMonospace() })
+}
+
+// SettingSystemMonospace says "System monospace"
+// in the language of msgs.
+func (msgs Messages) SettingSystemMonospace() string {
+	return Catalog.Format(msgs.locale, "settingSystemMonospace", nil)
+}
+
 // SettingFontSize says "Text size"
 // in the language the app shows.
 func SettingFontSize() string {
