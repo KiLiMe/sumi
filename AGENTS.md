@@ -12,6 +12,7 @@
 - [`internal/app/`](internal/app/) 应用状态与动作：标签、文件读写、设置读写、会话、文件树、菜单。
 - [`internal/ui/`](internal/ui/) 纯绘制：标签栏、编辑器、状态栏、文件树、设置页、命令面板；动作经 `ui.Actions` 回传。
 - [`internal/action/`](internal/action/) 动作目录：id、分组、默认键位（纯函数，id 就是文案 key）。
+- [`internal/languages/`](internal/languages/) 语言表：mygo 的，加上 INI（纯函数）。
 - [`internal/palette/`](internal/palette/) 命令面板的匹配与排序（纯函数）。
 - [`internal/symbols/`](internal/symbols/) 一个文本里的符号：Go 的声明、Markdown 的标题（纯函数）。
 - [`internal/session/`](internal/session/) 会话文件 `.sumisession` 的解析与序列化（纯函数）。

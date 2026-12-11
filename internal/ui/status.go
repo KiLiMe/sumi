@@ -10,6 +10,7 @@ import (
 
 	"sumi/internal/action"
 	"sumi/internal/i18n"
+	"sumi/internal/languages"
 )
 
 // unknownNumber stands in for a count that is not known yet.
@@ -211,7 +212,7 @@ func languageLabel(name string) string {
 // them, as the menu does.
 func languageChoices(acts Actions, current string) []choice {
 	out := []choice{{label: i18n.T("statusNoLanguage"), checked: current == "", on: func() { acts.Do("language:") }}}
-	for _, l := range editor.Languages() {
+	for _, l := range languages.All() {
 		out = append(out, choice{label: l.Name, checked: l.Name == current, on: func() { acts.Do("language:" + l.Name) }})
 	}
 	return out
