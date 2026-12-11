@@ -10,8 +10,16 @@ import (
 
 	"sumi/internal/action"
 	"sumi/internal/codec"
+	"sumi/internal/fault"
 	"sumi/internal/i18n"
 )
+
+// projectHomeURL is the repository the Help menu opens.
+const projectHomeURL = "https://github.com/KiLiMe/sumi"
+
+// openExternal is mygo.Shell.OpenExternal; tests replace it so choosing the
+// project page does not start a browser.
+var openExternal = mygo.Shell.OpenExternal
 
 // menu is the menu bar, built from the action catalog: the id, the group
 // and the default key of an action live there, and this package only says
@@ -262,12 +270,22 @@ func (a *App) Do(id string) {
 		a.FindPrevious()
 	case "goToLine":
 		a.GoToLine()
+	case "projectHome":
+		a.openProjectHome()
 	case "aboutApp":
 		a.showAbout()
 	case "quit":
 		if a.win != nil {
 			a.win.Close()
 		}
+	}
+}
+
+// openProjectHome opens the project's page in the browser. The status bar
+// says why when the desktop has no program for it.
+func (a *App) openProjectHome() {
+	if err := openExternal(projectHomeURL); err != nil {
+		a.say(fault.Line(fault.OpenURL, err.Error()))
 	}
 }
 

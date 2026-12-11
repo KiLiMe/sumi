@@ -102,7 +102,8 @@ var All = []Action{
 	{ID: "zoomIn", Group: GroupView, Key: "CmdOrCtrl+="},
 	{ID: "zoomOut", Group: GroupView, Key: "CmdOrCtrl+-"},
 	{ID: "zoomReset", Group: GroupView, Key: "CmdOrCtrl+0"},
-	{ID: "aboutApp", Group: GroupHelp},
+	{ID: "projectHome", Group: GroupHelp},
+	{ID: "aboutApp", Group: GroupHelp, Separator: true},
 }
 
 // ByID is the action of id, if the catalog has it.

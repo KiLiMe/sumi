@@ -730,6 +730,18 @@ func (msgs Messages) PreviousTab() string {
 	return Catalog.Format(msgs.locale, "previousTab", nil)
 }
 
+// ProjectHome says "Project Home"
+// in the language the app shows.
+func ProjectHome() string {
+	return i18n.Say(func(l string) string { return In(l).ProjectHome() })
+}
+
+// ProjectHome says "Project Home"
+// in the language of msgs.
+func (msgs Messages) ProjectHome() string {
+	return Catalog.Format(msgs.locale, "projectHome", nil)
+}
+
 // Quit says "Quit"
 // in the language the app shows.
 func Quit() string {

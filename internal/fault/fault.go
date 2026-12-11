@@ -21,6 +21,7 @@ const (
 	OpenSession Code = "E304" // a session file could not be read
 	SaveSession Code = "E305" // a session file could not be written
 	BadSession  Code = "E306" // a file is not a session of a known version
+	OpenURL     Code = "E307" // a link could not be opened
 )
 
 // Meanings are the one-line meanings of the codes, in the language of the
@@ -38,6 +39,7 @@ var Meanings = map[Code]string{
 	OpenSession:   "a session file could not be read",
 	SaveSession:   "a session file could not be written",
 	BadSession:    "a file is not a session of a known version",
+	OpenURL:       "a link could not be opened",
 }
 
 // Short is what the code means, in one line.
