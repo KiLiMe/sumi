@@ -34,13 +34,13 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
-// AboutApp says "About Sumi"
+// AboutApp says "About sumi"
 // in the language the app shows.
 func AboutApp() string {
 	return i18n.Say(func(l string) string { return In(l).AboutApp() })
 }
 
-// AboutApp says "About Sumi"
+// AboutApp says "About sumi"
 // in the language of msgs.
 func (msgs Messages) AboutApp() string {
 	return Catalog.Format(msgs.locale, "aboutApp", nil)
