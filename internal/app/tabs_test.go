@@ -272,3 +272,43 @@ func TestMoveTabReordersTheRowAndKeepsTheFront(t *testing.T) {
 		t.Errorf("the row reads %v after moves that go nowhere, want %v", got, want)
 	}
 }
+
+func TestOpenSniffsOnlyTheHeader(t *testing.T) {
+	noRealSettings(t)
+	a := newApp()
+	a.dialog = func(mygo.MessageOptions) (mygo.MessageResult, error) {
+		t.Fatal("unexpected binary prompt for a NUL beyond the header")
+		return mygo.MessageResult{}, nil
+	}
+	path := filepath.Join(t.TempDir(), "sample.txt")
+	data := make([]byte, codec.SniffBytes+1)
+	for i := range codec.SniffBytes {
+		data[i] = 'x'
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.open(path)
+	if len(a.tabs) != 1 || a.current().buf.String() != string(data) {
+		t.Fatal("file contents changed")
+	}
+}
+
+func TestCancelLargeBinaryBeforeQueueing(t *testing.T) {
+	noRealSettings(t)
+	path := binaryFile(t, t.TempDir())
+	if err := os.Truncate(path, loadLimit+1); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp()
+	a.reading = true
+	asked := false
+	a.dialog = func(o mygo.MessageOptions) (mygo.MessageResult, error) {
+		asked = true
+		return mygo.MessageResult{Button: o.CancelButton}, nil
+	}
+	a.open(path)
+	if !asked || len(a.tabs) != 0 || len(a.pending) != 0 {
+		t.Fatal("large binary should prompt before creating a tab or queueing a read")
+	}
+}

@@ -113,12 +113,18 @@ func ReadHead(path string, n int) ([]byte, error) {
 	return head[:read], nil
 }
 
-// ReadText reads a file the window edits, as text and the encoding it was
-// written in.
-func ReadText(path string) (codec.Decoded, error) {
+func ReadBytes(path string) ([]byte, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return codec.Decoded{}, failed(fault.OpenFile, path, err)
+		return nil, failed(fault.OpenFile, path, err)
+	}
+	return data, nil
+}
+
+func ReadText(path string) (codec.Decoded, error) {
+	data, err := ReadBytes(path)
+	if err != nil {
+		return codec.Decoded{}, err
 	}
 	return codec.Decode(data), nil
 }

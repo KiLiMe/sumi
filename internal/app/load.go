@@ -39,12 +39,8 @@ const readOnlyLineLimit = 1 << 20
 // words and the number cannot drift apart.
 func megabytes(size int) string { return fmt.Sprintf("%d MB", size>>20) }
 
-// binaryWanted says whether to open a file whose first bytes look binary:
-// text it is not, so the window asks first. A file it cannot read at all is
-// left to the read that follows, which says what is wrong with it.
-func (a *App) binaryWanted(path string) bool {
-	head, err := sys.ReadHead(path, codec.SniffBytes)
-	if err != nil || !codec.LooksBinary(head) {
+func (a *App) binaryWanted(path string, data []byte) bool {
+	if !codec.LooksBinary(data[:min(len(data), codec.SniffBytes)]) {
 		return true
 	}
 	return a.ask(mygo.MessageQuestion, "binaryFileTitle", "binaryFileAsk", "openAnyway", false,

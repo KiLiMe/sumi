@@ -106,11 +106,9 @@ func (a *App) NewFile() {
 // OpenFile asks which file to open.
 func (a *App) OpenFile() {
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Parent: a.win,
-		Title:  i18n.T("openFile"),
-		Filters: []mygo.FileFilter{
-			{Name: i18n.T("appName"), Extensions: []string{"*"}},
-		},
+		Parent:   a.win,
+		Title:    i18n.T("openFile"),
+		Multiple: true,
 	})
 	if err != nil {
 		a.say(err.Error())
@@ -143,22 +141,28 @@ func (a *App) open(path string) {
 		a.say(i18n.F("fileTooLarge", map[string]any{"limit": megabytes(maxOpenBytes)}))
 		return
 	}
-	if !a.binaryWanted(path) {
-		return
+	large := statErr == nil && info.Size() > loadLimit
+	var data []byte
+	var err error
+	if large {
+		// Queued tabs should hold neither the whole file nor an open descriptor.
+		data, err = sys.ReadHead(path, codec.SniffBytes)
+	} else {
+		data, err = sys.ReadBytes(path)
 	}
-	if statErr == nil && info.Size() > loadLimit {
-		a.openLater(path)
-		return
-	}
-	doc, err := sys.ReadText(path)
 	if err != nil {
 		a.say(i18n.F("openFailed", map[string]any{"path": path}))
 		return
 	}
-	// The last message goes before the file does: the read itself may have
-	// something to say, as a text too long a line for the editor has.
+	if !a.binaryWanted(path, data) {
+		return
+	}
+	if large {
+		a.openLater(path)
+		return
+	}
 	a.message = ""
-	a.place(path, doc)
+	a.place(path, codec.Decode(data))
 	a.refresh()
 }
 

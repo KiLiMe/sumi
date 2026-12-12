@@ -113,8 +113,9 @@ func (a *App) ToggleSide() {
 // OpenFolder asks which folder the file tree shows, and shows it.
 func (a *App) OpenFolder() {
 	dir, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Parent: a.win,
-		Title:  i18n.T("openFolder"),
+		Parent:    a.win,
+		Title:     i18n.T("openFolder"),
+		Directory: true,
 	})
 	if err != nil {
 		a.say(err.Error())

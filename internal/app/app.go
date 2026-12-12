@@ -64,6 +64,10 @@ type App struct {
 
 // Run starts the editor and blocks until its window closes.
 func Run() {
+	// GTK reads this during initialization. Preserve explicit desktop preferences.
+	if _, set := os.LookupEnv("GTK_USE_PORTAL"); runtime.GOOS == "linux" && !set {
+		os.Setenv("GTK_USE_PORTAL", "1")
+	}
 	// A portable copy keeps mygo's own files beside the settings, so that the
 	// folder a person unzipped carries its language and window state too.
 	if dir := sys.PortableConfigDir(); dir != "" {
