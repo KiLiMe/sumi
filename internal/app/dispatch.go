@@ -86,7 +86,7 @@ func init() {
 		"copy":        editorAction(editor.Copy),
 		"paste":       editorAction(editor.Paste),
 		"selectAll":   editorAction(editor.SelectAll),
-		"preferences": (*App).ToggleSettings,
+		"preferences": (*App).OpenSettings,
 
 		// Search
 		"find":         (*App).Find,

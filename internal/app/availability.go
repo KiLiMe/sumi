@@ -31,13 +31,6 @@ func (a *App) enabled(id string) bool {
 		}
 		return false
 	}
-	if a.settingsOpen {
-		switch id {
-		case "preferences", "setting", "openSettingsFolder", "copySettingsPath", "quit":
-			return true
-		}
-		return false
-	}
 	return a.documentEnabled(id)
 }
 

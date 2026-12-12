@@ -14,18 +14,14 @@ func manySettings(n int) *SettingsPage {
 		rows[i] = Setting{Name: "row", Label: "Row " + string(rune('A'+i)), Value: "on", Kind: SettingSwitch}
 	}
 	return &SettingsPage{
-		Title: "Settings", Rows: rows, Done: "Done",
+		Rows: rows, Done: "Done",
 		FileLabel: "Settings file:", File: "/home/me/.config/sumi/settings.json",
 	}
 }
 
-// TestSettingsPageFitsAShortWindow: the page is a card over the window, and
-// the window may be shorter than the card wants to be — the button that
-// closes it stays on the screen, and the rows scroll.
 func TestSettingsPageFitsAShortWindow(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Settings: manySettings(20)}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 400)
+	tt := ui.NewTester(settingsContent(manySettings(20), acts), 900, 400)
 
 	r, ok := tt.Find("Done")
 	if !ok {
@@ -40,11 +36,10 @@ func TestSettingsPageFitsAShortWindow(t *testing.T) {
 }
 
 // TestSettingsRowsScrollInAShortWindow: the rows that do not fit are below
-// the card, and the wheel brings them up; the button stays where it is.
+// the viewport, and the wheel brings them up; the button stays where it is.
 func TestSettingsRowsScrollInAShortWindow(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Settings: manySettings(20)}
-	tt := ui.NewTester(View(func() State { return s }, acts), 900, 400)
+	tt := ui.NewTester(settingsContent(manySettings(20), acts), 900, 400)
 
 	first, ok := tt.Find("Row A")
 	if !ok {
@@ -58,6 +53,6 @@ func TestSettingsRowsScrollInAShortWindow(t *testing.T) {
 		t.Errorf("the first row stayed at y=%v after a scroll: the rows do not scroll", moved.Y)
 	}
 	if after, _ := tt.Find("Done"); after.Y != done.Y {
-		t.Errorf("the button moved from y=%v to y=%v: it should stay on the card", done.Y, after.Y)
+		t.Errorf("the button moved from y=%v to y=%v: it should stay on the viewport", done.Y, after.Y)
 	}
 }

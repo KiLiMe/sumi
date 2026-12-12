@@ -6,7 +6,10 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
 	"sumi/internal/codec"
+	uiw "sumi/internal/ui"
 )
 
 func TestCancelExternalReloadKeepsConflict(t *testing.T) {
@@ -132,17 +135,29 @@ func TestDuplicateTabLabels(t *testing.T) {
 	}
 }
 
-func TestDialogBlocksBackgroundActions(t *testing.T) {
+func TestPaletteBlocksBackgroundActions(t *testing.T) {
 	a := tabsOf("a", "b")
-	for _, id := range []string{"preferences", "commandPalette"} {
-		a.Do(id)
-		a.Do("closeTab")
-		if len(a.tabs) != 2 || a.menu().ItemByID("closeTab").IsEnabled() {
-			t.Fatalf("%s allowed a background close", id)
-		}
-		a.Do(id)
-		if !a.enabled("closeTab") {
-			t.Fatalf("%s left actions disabled", id)
+	a.Do("commandPalette")
+	a.Do("closeTab")
+	if len(a.tabs) != 2 || a.menu().ItemByID("closeTab").IsEnabled() {
+		t.Fatal("palette allowed a background close")
+	}
+	a.Do("commandPalette")
+	if !a.enabled("closeTab") {
+		t.Fatal("palette left actions disabled")
+	}
+}
+
+func TestRepeatedNewTabClicks(t *testing.T) {
+	a := tabsOf("first")
+	tt := ui.NewTester(uiw.View(a.state, a), 520, 320)
+	tt.Frame()
+	for i := 1; i <= 30; i++ {
+		// The plus button stays at the right edge as the strip starts scrolling.
+		tt.ClickAt(498, 60)
+		tt.Frame()
+		if len(a.tabs) != i+1 || a.active != i {
+			t.Fatalf("click %d: %d tabs, active %d", i, len(a.tabs), a.active)
 		}
 	}
 }

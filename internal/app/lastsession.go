@@ -106,6 +106,7 @@ func (a *App) onClose(e *mygo.CloseEvent) {
 		e.PreventDefault()
 		return
 	}
+	a.closeSettings()
 	a.saveLastSession()
 	// Every copy belongs to a tab whose text the question above was about: a
 	// window that closes with the text discarded leaves no copies behind. A

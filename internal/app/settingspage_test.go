@@ -239,21 +239,11 @@ func TestChangingASettingReachesTheTabsAndTheFile(t *testing.T) {
 	}
 }
 
-// TestPreferencesOpensThePage: the action of the Preferences item opens the
-// settings page, and the same action — the page's own button — closes it.
-func TestPreferencesOpensThePage(t *testing.T) {
-	noRealSettings(t)
-	a := newApp()
-	if a.state().Settings != nil {
-		t.Fatal("the settings page is open before it is asked for")
-	}
+func TestPreferencesWithoutMainWindow(t *testing.T) {
+	a := tabsOf("one", "two")
 	a.Do("preferences")
-	if a.state().Settings == nil {
-		t.Fatal("the settings page did not open")
-	}
-	a.Do("preferences")
-	if a.state().Settings != nil {
-		t.Fatal("the settings page is still open after being closed")
+	if a.settingsWindow != nil || !a.enabled("closeTab") {
+		t.Fatal("preferences blocked the editor without a window")
 	}
 }
 

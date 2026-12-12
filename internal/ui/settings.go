@@ -44,11 +44,9 @@ type NumberSetting struct {
 	Value, Min, Max, Step float64
 }
 
-// SettingsPage is the settings page: a card over the window, a line per
+// SettingsPage is the settings page: a separate window, a line per
 // setting, and the folder settings.json lives in.
 type SettingsPage struct {
-	// Title is the name of the page.
-	Title string
 	// Rows are the settings, in the order they are shown.
 	Rows []Setting
 	// Done is the label of the button that closes the page.
@@ -70,20 +68,11 @@ func settingMessage(name string, dir int) string {
 	return "setting:" + name + ":" + strconv.Itoa(dir)
 }
 
-// settingsPage draws the page over the window, which is dimmed under it:
-// what is changed on the page is shown in the window as it changes.
-//
-// The card is bounded by the window: a window shorter than the settings makes
-// the rows scroll, and the button that closes the page stays on it — a card
-// that ran past the bottom would hide the one way out.
-func settingsPage(c *ui.Context, p SettingsPage, acts Actions) {
-	t := c.Theme()
-	open := true
-	ui.DialogBase(c, &open, func(back, panel ui.Element) {
-		back.Background(ui.RGBA(0, 0, 0, 0.35))
-		_, height := c.Size()
-		panel.Width(480).MaxHeight(height*0.94).Padding(18, 16).Gap(8).Radius(10).Background(t.Surface).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.35))
-		ui.Text(c, p.Title).FontSize(16).Bold().TextColor(t.Text)
+func SettingsView(c *ui.Context, p *SettingsPage, theme string, acts Actions, closeWindow func()) {
+	t := fluentTheme(theme, c.Theme().Dark)
+	c.SetTheme(t)
+	dismiss := c.Shortcut(0, ui.KeyEscape)
+	ui.Column(c).Fill().Padding(18, 16).Gap(8).Background(t.Surface).Children(func() {
 		ui.Scroll(c).Grow(1).Shrink(1).FillWidth().Children(func() {
 			for _, row := range p.Rows {
 				if row.Group != "" {
@@ -105,12 +94,12 @@ func settingsPage(c *ui.Context, p SettingsPage, acts Actions) {
 			}
 			ui.Box(c).Grow(1)
 			if ui.Button(c, p.Done).Clicked() {
-				open = false
+				dismiss = true
 			}
 		})
 	})
-	if !open {
-		acts.Do("preferences")
+	if dismiss {
+		closeWindow()
 	}
 }
 

@@ -26,17 +26,17 @@ import (
 
 // App is the window's state, kept across frames.
 type App struct {
-	win      *mygo.Window
-	history  map[string]bool
-	settings store.Settings
-	tabs     []*tab
-	active   int
+	win         *mygo.Window
+	history     map[string]bool
+	menuPending bool
+	settings    store.Settings
+	tabs        []*tab
+	active      int
 	// message is what the window says, "" for nothing.
 	message string
 	// side is the file tree beside the editor.
-	side sidePane
-	// settingsOpen tells whether the settings page is over the window.
-	settingsOpen bool
+	side           sidePane
+	settingsWindow *mygo.Window
 	// pending are the files waiting to be read and reading says one is on its
 	// way: a batch of large files costs one text in memory at a time, not all
 	// of them (see later).
@@ -173,10 +173,6 @@ func (a *App) state() uiw.State {
 		}
 	}
 	distinguishTabs(tabs)
-	var page *uiw.SettingsPage
-	if a.settingsOpen {
-		page = a.settingsPage()
-	}
 	return uiw.State{
 		Tabs:      tabs,
 		Enabled:   a.enabled,
@@ -185,7 +181,6 @@ func (a *App) state() uiw.State {
 		Theme:     a.settings.Theme,
 		Encodings: encodingNames,
 		Side:      a.sideState(),
-		Settings:  page,
 		Palette:   a.palettePage(),
 	}
 }
@@ -220,9 +215,16 @@ func (a *App) Close() {
 // they follow any change of either.
 func (a *App) refresh() {
 	a.redraw()
-	if a.win != nil {
-		a.installMenu()
+	if a.win == nil || a.menuPending {
+		return
 	}
+	// GTK still holds the old menu bar while drawing sibling widgets.
+	// Replace it once the current draw has returned to the event loop.
+	a.menuPending = true
+	a.win.Update(func() {
+		a.menuPending = false
+		a.installMenu()
+	})
 }
 
 // newTab makes a tab of a text, with the options of the settings.

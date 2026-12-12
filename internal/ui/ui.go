@@ -82,8 +82,6 @@ type State struct {
 	Theme string
 	// Side is the file tree beside the editor, nil when the window has none.
 	Side *Side
-	// Settings is the settings page over the window, nil when it is closed.
-	Settings *SettingsPage
 	// Palette is the command palette over the window, nil when it is closed.
 	Palette *CommandPalette
 }
@@ -140,15 +138,7 @@ func View(state func() State, acts Actions) func(c *ui.Context) {
 				statusBar(c, s, s.Tabs[s.Active], bar, acts)
 			}
 		})
-		if s.Settings != nil {
-			// The page is drawn last and over everything: it is a place to
-			// change what the window shows, which the window goes on showing
-			// under it as it changes.
-			settingsPage(c, *s.Settings, acts)
-		}
 		if s.Palette != nil {
-			// The palette comes over the page as over the window: a command
-			// it runs may well be one that opens a page.
 			commandPalette(c, *s.Palette, acts)
 		}
 	}

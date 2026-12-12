@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"sumi/internal/i18n"
 	"sumi/internal/store"
@@ -29,11 +30,38 @@ func changeSettings(s store.Settings, msg string) (store.Settings, bool) {
 	return s, true
 }
 
-// ToggleSettings opens the settings page, or closes it: the menu item and the
-// page's own button are one action, so they cannot leave it open twice.
-func (a *App) ToggleSettings() {
-	a.settingsOpen = !a.settingsOpen
-	a.refresh()
+func (a *App) OpenSettings() {
+	if a.win == nil {
+		return
+	}
+	if w := a.settingsWindow; w != nil {
+		w.Focus()
+		return
+	}
+	w := mygo.NewWindow(mygo.WindowOptions{
+		Title: i18n.T("settingsTitle"), Width: 600, Height: 640,
+		MinWidth: 520, MinHeight: 320, UseContentSize: true,
+		Parent: a.win, SkipTaskbar: true, AutoHideMenuBar: true, DisableMinimize: true,
+		Content: ui.View(func(c *ui.Context) {
+			uiw.SettingsView(c, a.settingsPage(), a.settings.Theme, a, func() {
+				if w := a.settingsWindow; w != nil {
+					w.Update(w.Close)
+				}
+			})
+		}),
+	})
+	a.settingsWindow = w
+	w.OnClosed(func() {
+		if a.settingsWindow == w {
+			a.settingsWindow = nil
+		}
+	})
+}
+
+func (a *App) closeSettings() {
+	if w := a.settingsWindow; w != nil {
+		w.Close()
+	}
 }
 
 // changeSetting applies what the page or the menu sent: the settings take the
@@ -67,6 +95,11 @@ func (a *App) settingsChanged() {
 		a.apply(t)
 	}
 	a.saveSettings()
+	if w := a.settingsWindow; w != nil {
+		w.SetTitle(i18n.T("settingsTitle"))
+		w.Invalidate()
+	}
+	a.redrawSearch()
 	a.refresh()
 }
 
@@ -79,7 +112,6 @@ func (a *App) settingsPage() *uiw.SettingsPage {
 		rows[i] = settingRow(p, a.settings)
 	}
 	page := &uiw.SettingsPage{
-		Title:     i18n.T("settingsTitle"),
 		Rows:      rows,
 		Done:      i18n.T("settingsDone"),
 		FileLabel: i18n.T("settingFileLabel"),
