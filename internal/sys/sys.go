@@ -48,6 +48,35 @@ func ConfigDir() (string, error) {
 	return dir, nil
 }
 
+// DraftsDir is the folder of the recovery copies of unsaved text (ADR-024),
+// beside the settings so that a portable copy carries them, made when it is not
+// there.
+func DraftsDir() (string, error) {
+	dir, err := ConfigDir()
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, "drafts")
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		return "", failed(fault.DraftWrite, path, err)
+	}
+	return path, nil
+}
+
+// ClearDrafts deletes every recovery copy: the setting that keeps them was
+// turned off, or the window closed with the unsaved text discarded. A folder
+// that is already gone is what was wanted either way.
+func ClearDrafts() error {
+	dir, err := DraftsDir()
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return failed(fault.DraftWrite, dir, err)
+	}
+	return nil
+}
+
 // SettingsFile is the path of settings.json.
 func SettingsFile() (string, error) {
 	dir, err := ConfigDir()

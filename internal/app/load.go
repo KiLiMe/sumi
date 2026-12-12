@@ -153,6 +153,9 @@ func (a *App) isOpen(t *tab) bool { return slices.Contains(a.tabs, t) }
 // writes back, and the stamp it had when it was read, so that a later change
 // by another program is noticed and this read is not.
 func (a *App) put(t *tab, doc codec.Decoded) {
+	// The text on screen is the file's again, so a copy of what it had is a
+	// copy of nothing.
+	a.forgetDraft(t)
 	t.buf.Reset(doc.Text)
 	a.longLine(t, doc.Text)
 	t.enc = doc.Encoding

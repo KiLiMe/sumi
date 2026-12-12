@@ -51,6 +51,9 @@ func (a *App) changeSetting(msg string) {
 		// would make them.
 		mygo.App.SetLocale(s.Language)
 	}
+	if s.KeepUnsaved != before.KeepUnsaved {
+		a.keepUnsavedChanged()
+	}
 	a.settingsChanged()
 }
 

@@ -127,6 +127,11 @@ var prefs = []pref{
 		value:  func(s store.Settings) string { return onOff(s.ResumeSession) },
 		change: func(s *store.Settings, _ int) bool { s.ResumeSession = !s.ResumeSession; return true },
 	},
+	{
+		name: "keepUnsaved", kind: uiw.SettingSwitch, label: "settingKeepUnsaved",
+		value:  func(s store.Settings) string { return onOff(s.KeepUnsaved) },
+		change: func(s *store.Settings, _ int) bool { s.KeepUnsaved = !s.KeepUnsaved; return true },
+	},
 }
 
 // prefByName is the field of that name, nil for a name no field has.

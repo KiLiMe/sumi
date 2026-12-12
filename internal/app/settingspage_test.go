@@ -190,7 +190,7 @@ func TestThePageNamesEveryField(t *testing.T) {
 			t.Errorf("the line of %q is not named in the language of the window: %q", row.Name, row.Label)
 		}
 	}
-	want := []string{"fontFamily", "fontSize", "lineHeight", "tabSize", "theme", "language", "wrap", "lineNumbers", "showWhitespace", "resumeSession"}
+	want := []string{"fontFamily", "fontSize", "lineHeight", "tabSize", "theme", "language", "wrap", "lineNumbers", "showWhitespace", "resumeSession", "keepUnsaved"}
 	if len(names) != len(want) {
 		t.Fatalf("the page has the lines %v, want %v", names, want)
 	}

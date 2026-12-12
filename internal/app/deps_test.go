@@ -18,6 +18,7 @@ var pure = []string{"os", "os/exec", "path/filepath", "sumi/internal/sys", "sumi
 var rules = map[string][]string{
 	"sumi/internal/action":    pure,
 	"sumi/internal/codec":     pure,
+	"sumi/internal/draft":     pure,
 	"sumi/internal/fault":     pure,
 	"sumi/internal/i18n":      pure,
 	"sumi/internal/languages": pure,

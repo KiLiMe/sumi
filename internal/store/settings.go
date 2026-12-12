@@ -40,13 +40,16 @@ type Settings struct {
 	// SideWidth is the width of the file tree, in DIPs: the divider keeps it
 	// while the window is open, and it is written when the window closes.
 	SideWidth float32 `json:"sideWidth"`
+	// KeepUnsaved keeps the text that was not saved in a recovery copy, so
+	// that a crash or a forced quit does not lose it (ADR-024).
+	KeepUnsaved bool `json:"keepUnsaved"`
 }
 
 // Default is the settings of a machine that never ran the editor.
 func Default() Settings {
 	// The tabs of the last window come back by default, as FeatherPad's do:
 	// the window the user left is the one they expect to find.
-	return Settings{FontSize: 13, LineHeight: 1.5, TabSize: 4, ResumeSession: true, LineNumbers: true, SideWidth: 220}
+	return Settings{FontSize: 13, LineHeight: 1.5, TabSize: 4, ResumeSession: true, LineNumbers: true, SideWidth: 220, KeepUnsaved: true}
 }
 
 // Limits the numbers of the settings are kept within: a hand-edited file

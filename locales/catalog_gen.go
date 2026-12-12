@@ -244,6 +244,16 @@ func (msgs Messages) Discard() string {
 	return Catalog.Format(msgs.locale, "discard", nil)
 }
 
+// DraftsRestored says "Restored {count} changes that were not saved"
+// in the language the app shows.
+func DraftsRestored(count string) string { return In(i18n.Locale()).DraftsRestored(count) }
+
+// DraftsRestored says "Restored {count} changes that were not saved"
+// in the language of msgs.
+func (msgs Messages) DraftsRestored(count string) string {
+	return Catalog.Format(msgs.locale, "draftsRestored", map[string]any{"count": count})
+}
+
 // DroppedFolder says "{path} is a folder, and the editor opens files."
 // in the language the app shows.
 func DroppedFolder(path string) string { return In(i18n.Locale()).DroppedFolder(path) }
@@ -1188,6 +1198,16 @@ func SettingFontSize() string { return In(i18n.Locale()).SettingFontSize() }
 // in the language of msgs.
 func (msgs Messages) SettingFontSize() string {
 	return Catalog.Format(msgs.locale, "settingFontSize", nil)
+}
+
+// SettingKeepUnsaved says "Keep Unsaved Text"
+// in the language the app shows.
+func SettingKeepUnsaved() string { return In(i18n.Locale()).SettingKeepUnsaved() }
+
+// SettingKeepUnsaved says "Keep Unsaved Text"
+// in the language of msgs.
+func (msgs Messages) SettingKeepUnsaved() string {
+	return Catalog.Format(msgs.locale, "settingKeepUnsaved", nil)
 }
 
 // SettingLanguage says "Interface language"

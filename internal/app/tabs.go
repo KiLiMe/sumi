@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui/editor"
@@ -39,6 +40,15 @@ type tab struct {
 	// unlit marks a text whose longest line is too long to lay out in colors:
 	// the editor draws it plainly, and the bar says so beside the scheme.
 	unlit bool
+	// draftID names the recovery copy of the unsaved text of this tab, "" while
+	// it has none. draftCopy is the version of the text the copy holds,
+	// draftSeen the last one looked at, and draftIdleAt/draftFirstAt when the
+	// text last changed and when this run of changes began (see trackDrafts).
+	draftID      string
+	draftCopy    uint64
+	draftSeen    uint64
+	draftIdleAt  time.Time
+	draftFirstAt time.Time
 	// encDirty marks a change that is not in the text: the encoding the file
 	// is written with. The file on disk is still in the one it was read in.
 	encDirty bool
@@ -214,6 +224,7 @@ func (a *App) save(t *tab, path string) bool {
 	t.buf.MarkSaved()
 	t.savedEnding = t.ending
 	t.encDirty = false
+	a.forgetDraft(t)
 	// The file is the one this tab wrote: its stamp is the new one, so the
 	// window does not take its own writing for another program's.
 	a.stamp(t)
@@ -249,6 +260,7 @@ func (a *App) CloseTab(index int) {
 	if !a.confirmClose(a.tabs[index]) {
 		return
 	}
+	a.forgetDraft(a.tabs[index])
 	a.tabs = append(a.tabs[:index], a.tabs[index+1:]...)
 	a.clampActive()
 	a.refresh()
@@ -289,6 +301,7 @@ func (a *App) closeWhere(keep func(i int) bool) {
 		if !a.confirmClose(t) {
 			return
 		}
+		a.forgetDraft(t)
 	}
 	a.tabs = kept
 	// The front stays where it was; when that tab went, the first of what is

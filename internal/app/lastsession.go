@@ -107,6 +107,11 @@ func (a *App) onClose(e *mygo.CloseEvent) {
 		return
 	}
 	a.saveLastSession()
+	// Every copy belongs to a tab whose text the question above was about: a
+	// window that closes with the text discarded leaves no copies behind. A
+	// window that is killed never gets here, and its copies stay for the next
+	// start.
+	a.clearDrafts()
 	// The divider drags the width of the pane, which is one of the settings: it
 	// is written here, with the window on its way out, so that a drag is not a
 	// write of settings.json per pixel.

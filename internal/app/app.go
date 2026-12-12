@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -15,6 +16,7 @@ import (
 	_ "sumi/locales" // makes the languages of the catalogs the app's
 
 	"sumi/internal/codec"
+	"sumi/internal/draft"
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
 	"sumi/internal/store"
@@ -43,6 +45,10 @@ type App struct {
 	// written: the width is kept in memory frame by frame and written once, on
 	// the way out, rather than on every pixel of the drag.
 	sideWidthDirty bool
+	// drafts is the index of the recovery copies of unsaved text, and
+	// draftsTimer the one timer that looks at that text again between frames.
+	drafts      draft.Index
+	draftsTimer *time.Timer
 	// palette is the command palette over the window: closed, its items are
 	// empty.
 	palette      paletteState
@@ -111,12 +117,13 @@ func (a *App) start() {
 		a.win.Restore()
 		a.win.Focus()
 	})
-	if a.openArgs() {
-		return
-	}
-	if !a.restoreLastSession() {
+	if !a.openArgs() && !a.restoreLastSession() {
 		a.NewFile()
 	}
+	// The text the last window did not save comes back after the tabs it
+	// belongs to (ADR-024).
+	a.loadDrafts()
+	a.restoreDrafts()
 }
 
 // openArgs opens the files the program was started with — one tab each, the
@@ -140,6 +147,7 @@ func (a *App) state() uiw.State {
 	}
 	a.search.Follow(target)
 	a.trackSideWidth()
+	a.trackDrafts()
 	// The bar counts what it can as it draws; a text too big for that is
 	// counted here, a moment after it holds still.
 	a.countStats()
