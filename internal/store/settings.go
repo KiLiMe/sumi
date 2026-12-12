@@ -37,13 +37,16 @@ type Settings struct {
 	// ShowWhitespace draws every space and tab, rather than only those of
 	// the selection.
 	ShowWhitespace bool `json:"showWhitespace"`
+	// SideWidth is the width of the file tree, in DIPs: the divider keeps it
+	// while the window is open, and it is written when the window closes.
+	SideWidth float32 `json:"sideWidth"`
 }
 
 // Default is the settings of a machine that never ran the editor.
 func Default() Settings {
 	// The tabs of the last window come back by default, as FeatherPad's do:
 	// the window the user left is the one they expect to find.
-	return Settings{FontSize: 13, LineHeight: 1.5, TabSize: 4, ResumeSession: true, LineNumbers: true}
+	return Settings{FontSize: 13, LineHeight: 1.5, TabSize: 4, ResumeSession: true, LineNumbers: true, SideWidth: 220}
 }
 
 // Limits the numbers of the settings are kept within: a hand-edited file
@@ -55,6 +58,10 @@ const (
 	MaxLineHeight = 4
 	MinTabSize    = 1
 	MaxTabSize    = 16
+	// The file tree keeps two levels of names in view at its narrowest, and
+	// leaves the text most of the window at its widest.
+	MinSideWidth float32 = 120
+	MaxSideWidth float32 = 800
 )
 
 // Parse reads settings.json. A file that is not JSON, or says a field of
@@ -102,6 +109,8 @@ func Validate(s Settings) (Settings, []string) {
 	clamp("fontSize", float64(s.FontSize), MinFontSize, MaxFontSize, func(v float64) { s.FontSize = float32(v) })
 	clamp("lineHeight", float64(s.LineHeight), MinLineHeight, MaxLineHeight, func(v float64) { s.LineHeight = float32(v) })
 	clamp("tabSize", float64(s.TabSize), MinTabSize, MaxTabSize, func(v float64) { s.TabSize = int(v) })
+	clamp("sideWidth", float64(s.SideWidth), float64(MinSideWidth), float64(MaxSideWidth),
+		func(v float64) { s.SideWidth = float32(v) })
 	switch s.Theme {
 	case "", "light", "dark":
 	default:

@@ -51,7 +51,11 @@ func (a *App) saveSettings() {
 	}
 	if err := writeSettings(data); err != nil {
 		a.say(i18n.F("settingsFailed", map[string]any{"detail": err.Error()}))
+		return
 	}
+	// The file just written holds every setting, the width of the pane among
+	// them, so the window no longer has a width to write on its way out.
+	a.sideWidthDirty = false
 }
 
 // apply gives one tab the options of the settings: the fields the editor

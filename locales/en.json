@@ -68,6 +68,7 @@
   "quit": "Quit",
   "quitAsk": "{count} files have changes that are not saved. Quit anyway?",
   "redo": "Redo",
+  "refreshSide": "Refresh File Tree",
   "reload": "Read Again",
   "reloadFile": "Read Again from Disk",
   "reloadNoFile": "This tab has no file yet, so there is nothing to read again.",

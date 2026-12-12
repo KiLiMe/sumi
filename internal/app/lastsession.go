@@ -107,4 +107,10 @@ func (a *App) onClose(e *mygo.CloseEvent) {
 		return
 	}
 	a.saveLastSession()
+	// The divider drags the width of the pane, which is one of the settings: it
+	// is written here, with the window on its way out, so that a drag is not a
+	// write of settings.json per pixel.
+	if a.sideWidthDirty {
+		a.saveSettings()
+	}
 }

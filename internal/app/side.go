@@ -1,12 +1,15 @@
 package app
 
 import (
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/egoist/mygo"
 
 	"sumi/internal/i18n"
+	"sumi/internal/store"
 	"sumi/internal/sys"
 	uiw "sumi/internal/ui"
 )
@@ -23,11 +26,6 @@ type sidePane struct {
 	// width is the pane's width, which the divider keeps as it is dragged.
 	width float32
 }
-
-// sideWidth is the width a pane opens at: wide enough for two levels of a
-// tree and the names in them, narrow enough to leave the text most of the
-// window.
-const sideWidth float32 = 220
 
 // rows is what the pane shows, parents before their children: the folders
 // that are opened, each followed by what is in it, as deep as the user has
@@ -67,12 +65,12 @@ func (s *sidePane) title() string {
 	return filepath.Base(s.root)
 }
 
-// reveal puts the pane in the window, at the width it opens with the first
-// time.
-func (s *sidePane) reveal() {
+// reveal puts the pane in the window, at the width of the settings: the one the
+// divider was left at, or the default of a window that never dragged it.
+func (s *sidePane) reveal(width float32) {
 	s.shown = true
 	if s.width == 0 {
-		s.width = sideWidth
+		s.width = width
 	}
 }
 
@@ -105,7 +103,7 @@ func (a *App) ToggleSide() {
 		a.redraw()
 		return
 	}
-	a.side.reveal()
+	a.side.reveal(a.settings.SideWidth)
 	// The pane is about the file in front until the user opens another
 	// folder: a window that shows a file should show where it is.
 	a.followSide(a.current())
@@ -125,7 +123,7 @@ func (a *App) OpenFolder() {
 	if len(dir) == 0 {
 		return
 	}
-	a.side.reveal()
+	a.side.reveal(a.settings.SideWidth)
 	a.show(dir[0])
 }
 
@@ -156,6 +154,33 @@ func (a *App) SideRow(path string) {
 	a.redraw()
 }
 
+// RefreshSide reads the folders of the tree again: a file another program added
+// or removed shows up without folding the folder and opening it, which is the
+// only thing the listings of the pane otherwise wait for.
+func (a *App) RefreshSide() {
+	if a.side.root == "" {
+		a.say(i18n.T("sideNoFolder"))
+		return
+	}
+	// The folders that are open keep their shape: each is read again, and one
+	// that is gone closes as it does when it is opened. Parents come first, so
+	// that what a folder holds is known before it is walked into.
+	open := make([]string, 0, len(a.side.open))
+	for dir, isOpen := range a.side.open {
+		if isOpen && dir != a.side.root {
+			open = append(open, dir)
+		}
+	}
+	slices.Sort(open)
+	a.read(a.side.root)
+	for _, dir := range open {
+		if a.side.open[dir] {
+			a.read(dir)
+		}
+	}
+	a.redraw()
+}
+
 // followSide points the tree at the folder of the tab in front when it has
 // shown nothing yet, so that a window opened on a file has its folder
 // beside it without a second command.
@@ -164,6 +189,22 @@ func (a *App) followSide(t *tab) {
 		return
 	}
 	a.show(filepath.Dir(t.path))
+}
+
+// trackSideWidth keeps the width the divider gives the pane in the settings: the
+// view writes it as the divider is dragged, and it is written to the file once,
+// when the window closes. A width past what the settings allow is kept at the
+// limit rather than saved as a number Validate would clamp anyway.
+func (a *App) trackSideWidth() {
+	if a.side.width == 0 {
+		return
+	}
+	width := min(max(float32(math.Round(float64(a.side.width))), store.MinSideWidth), store.MaxSideWidth)
+	if width == a.settings.SideWidth {
+		return
+	}
+	a.settings.SideWidth = width
+	a.sideWidthDirty = true
 }
 
 // sideState is the pane as the view draws it.

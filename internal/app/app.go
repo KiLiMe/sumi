@@ -39,6 +39,10 @@ type App struct {
 	// of them (see later).
 	pending []pendingRead
 	reading bool
+	// sideWidthDirty says the divider was dragged since the settings were
+	// written: the width is kept in memory frame by frame and written once, on
+	// the way out, rather than on every pixel of the drag.
+	sideWidthDirty bool
 	// palette is the command palette over the window: closed, its items are
 	// empty.
 	palette      paletteState
@@ -135,6 +139,7 @@ func (a *App) state() uiw.State {
 		target = t.st
 	}
 	a.search.Follow(target)
+	a.trackSideWidth()
 	// The bar counts what it can as it draws; a text too big for that is
 	// counted here, a moment after it holds still.
 	a.countStats()

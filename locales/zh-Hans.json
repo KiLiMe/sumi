@@ -68,6 +68,7 @@
   "quit": "退出",
   "quitAsk": "有 {count} 个文件改过还没保存，仍要退出吗？",
   "redo": "重做",
+  "refreshSide": "刷新文件树",
   "reload": "重新读取",
   "reloadFile": "从磁盘重新读取",
   "reloadNoFile": "这个标签还没有文件，没有可重新读取的内容。",

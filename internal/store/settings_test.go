@@ -34,11 +34,12 @@ func TestParseRefusesWhatIsNotSettings(t *testing.T) {
 // TestValidateClampsAndSaysWhatItChanged: the window shows what it can and
 // the log says what it changed, so a hand-edited 9000 is not silent.
 func TestValidateClampsAndSaysWhatItChanged(t *testing.T) {
-	s, notes := Validate(Settings{FontSize: 9000, LineHeight: 0.1, TabSize: 99, Theme: "neon"})
-	if s.FontSize != MaxFontSize || s.LineHeight != MinLineHeight || s.TabSize != MaxTabSize || s.Theme != "" {
+	s, notes := Validate(Settings{FontSize: 9000, LineHeight: 0.1, TabSize: 99, SideWidth: 900, Theme: "neon"})
+	if s.FontSize != MaxFontSize || s.LineHeight != MinLineHeight || s.TabSize != MaxTabSize ||
+		s.SideWidth != MaxSideWidth || s.Theme != "" {
 		t.Fatalf("settings %+v, want the limits", s)
 	}
-	if len(notes) != 4 {
+	if len(notes) != 5 {
 		t.Fatalf("notes %q, want one per changed field", notes)
 	}
 	if !strings.HasPrefix(notes[0], "fontSize 9000 → 48") {

@@ -84,6 +84,10 @@ var All = []Action{
 	{ID: "toggleWhitespace", Group: GroupView},
 	// FeatherPad opens its side pane with F9.
 	{ID: "toggleSide", Group: GroupView, Key: "F9"},
+	// F5 reads the folders again, the key a file manager puts on the same
+	// thing: the tree lists a folder when it is opened, so a file added by
+	// another program otherwise waits for the folder to be folded and opened.
+	{ID: "refreshSide", Group: GroupView, Key: "F5"},
 	// F11 is the key every window manager and editor gives to full screen.
 	{ID: "toggleFullScreen", Group: GroupView, Key: "F11"},
 	// The command palette lists every action of the catalog and the symbols

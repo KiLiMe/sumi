@@ -107,6 +107,7 @@ func init() {
 		"toggleLineNumbers": (*App).ToggleLineNumbers,
 		"toggleWhitespace":  (*App).ToggleWhitespace,
 		"toggleSide":        (*App).ToggleSide,
+		"refreshSide":       (*App).RefreshSide,
 		"toggleFullScreen":  (*App).ToggleFullScreen,
 		"commandPalette":    (*App).TogglePalette,
 		"zoomIn":            (*App).ZoomIn,

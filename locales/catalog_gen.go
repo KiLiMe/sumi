@@ -714,6 +714,16 @@ func (msgs Messages) Redo() string {
 	return Catalog.Format(msgs.locale, "redo", nil)
 }
 
+// RefreshSide says "Refresh File Tree"
+// in the language the app shows.
+func RefreshSide() string { return In(i18n.Locale()).RefreshSide() }
+
+// RefreshSide says "Refresh File Tree"
+// in the language of msgs.
+func (msgs Messages) RefreshSide() string {
+	return Catalog.Format(msgs.locale, "refreshSide", nil)
+}
+
 // Reload says "Read Again"
 // in the language the app shows.
 func Reload() string { return In(i18n.Locale()).Reload() }
