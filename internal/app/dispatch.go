@@ -83,6 +83,8 @@ func init() {
 
 		// Tabs
 		"closeTab":       func(a *App) { a.CloseTab(a.active) },
+		"reopenTab":      (*App).reopenTab,
+		"recentTab":      (*App).recentTab,
 		"closeOtherTabs": (*App).CloseOtherTabs,
 		"closeTabsLeft":  (*App).CloseTabsLeft,
 		"closeTabsRight": (*App).CloseTabsRight,

@@ -65,11 +65,13 @@ var All = []Action{
 	{ID: "findPrevious", Group: GroupSearch, Key: "Shift+F3"},
 	{ID: "goToLine", Group: GroupSearch, Key: "CmdOrCtrl+G", Separator: true},
 	{ID: "closeTab", Group: GroupTab, Key: "CmdOrCtrl+W"},
+	{ID: "reopenTab", Group: GroupTab, Key: "CmdOrCtrl+Shift+T"},
 	{ID: "closeOtherTabs", Group: GroupTab},
 	{ID: "closeTabsLeft", Group: GroupTab},
 	{ID: "closeTabsRight", Group: GroupTab},
 	{ID: "closeAllTabs", Group: GroupTab},
-	{ID: "nextTab", Group: GroupTab, Key: "Ctrl+Tab", Separator: true},
+	{ID: "recentTab", Group: GroupTab, Key: "Ctrl+Tab", Separator: true},
+	{ID: "nextTab", Group: GroupTab, Key: "Ctrl+PageDown"},
 	{ID: "previousTab", Group: GroupTab, Key: "Ctrl+Shift+Tab"},
 	// Alt+Up and Alt+Down are the editor's own: they move the line the
 	// caret is on, so the ends of the row are menu items without a key.

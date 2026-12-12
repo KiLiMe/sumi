@@ -22,10 +22,11 @@ import (
 // tab is one file the window shows: where it is, what it is called, the
 // text, and the editor's state over it.
 type tab struct {
-	path  string
-	title string
-	buf   *editor.Buffer
-	st    *editor.State
+	lastVisit uint64
+	path      string
+	title     string
+	buf       *editor.Buffer
+	st        *editor.State
 	// enc is the encoding the file is read and written in. A tab keeps it
 	// from the file it came from, so saving does not change how the file
 	// spells its characters.
@@ -98,7 +99,7 @@ func (a *App) NewFile() {
 		name = base + " " + strconv.Itoa(n)
 	}
 	a.tabs = append(a.tabs, a.newTab("", name, codec.Decoded{}))
-	a.active = len(a.tabs) - 1
+	a.activate(len(a.tabs) - 1)
 	a.message = ""
 	a.refresh()
 }
@@ -132,7 +133,7 @@ func (a *App) open(path string) {
 	}
 	for i, t := range a.tabs {
 		if t.path != "" && samePath(t.path, path) {
-			a.active = i
+			a.activate(i)
 			a.refresh()
 			return
 		}
@@ -171,16 +172,17 @@ func (a *App) open(path string) {
 func (a *App) place(path string, doc codec.Decoded) *tab {
 	t := a.newTab(path, filepath.Base(path), doc)
 	if path != "" {
+		a.closedPaths = slices.DeleteFunc(a.closedPaths, func(p string) bool { return samePath(p, path) })
 		a.stamp(t)
 		a.noteRecent(path)
 	}
 	if len(a.tabs) == 1 && a.tabs[0].path == "" && !a.tabs[0].modified() {
 		a.tabs[0] = t
-		a.active = 0
+		a.activate(0)
 		return t
 	}
 	a.tabs = append(a.tabs, t)
-	a.active = len(a.tabs) - 1
+	a.activate(len(a.tabs) - 1)
 	a.followSide(t)
 	return t
 }
@@ -305,24 +307,13 @@ func (a *App) CloseTab(index int) {
 	if !a.confirmClose(a.tabs[index]) {
 		return
 	}
-	a.forgetDraft(a.tabs[index])
-	a.tabs = append(a.tabs[:index], a.tabs[index+1:]...)
+	a.rememberClosed(a.tabs[index])
+	a.tabs = slices.Delete(a.tabs, index, index+1)
 	if index < a.active {
 		a.active--
 	}
-	a.clampActive()
+	a.activate(min(a.active, len(a.tabs)-1))
 	a.refresh()
-}
-
-// clampActive keeps the front on a tab that exists: the index it was at while
-// there are that many, else the last of what is left.
-func (a *App) clampActive() {
-	switch {
-	case a.active >= len(a.tabs):
-		a.active = len(a.tabs) - 1
-	case a.active < 0:
-		a.active = 0
-	}
 }
 
 // CloseOtherTabs, CloseTabsLeft, CloseTabsRight and CloseAllTabs close the
@@ -353,12 +344,12 @@ func (a *App) closeWhere(keep func(i int) bool) {
 		closing = append(closing, t)
 	}
 	for _, t := range closing {
-		a.forgetDraft(t)
+		a.rememberClosed(t)
 	}
 	a.tabs = kept
 	// The front stays where it was; when that tab went, the first of what is
 	// left comes to the front.
-	a.active = max(slices.Index(kept, front), 0)
+	a.activate(max(slices.Index(kept, front), 0))
 	a.refresh()
 }
 
@@ -462,7 +453,7 @@ func (a *App) MoveTab(from, to int) {
 // SelectTab brings the tab at index to the front.
 func (a *App) SelectTab(index int) {
 	if index >= 0 && index < len(a.tabs) {
-		a.active = index
+		a.activate(index)
 		a.refresh()
 	}
 }
@@ -475,7 +466,7 @@ func (a *App) stepTab(delta int) {
 	if len(a.tabs) == 0 {
 		return
 	}
-	a.active = (a.active + delta + len(a.tabs)) % len(a.tabs)
+	a.activate((a.active + delta + len(a.tabs)) % len(a.tabs))
 	a.refresh()
 }
 

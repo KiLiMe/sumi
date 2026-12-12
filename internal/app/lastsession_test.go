@@ -44,7 +44,7 @@ func TestLastSessionComesBackWithCarets(t *testing.T) {
 		a.newTab(first, "one.txt", codec.Decoded{Text: "first line\nsecond line\n"}),
 		a.newTab(second, "two.txt", codec.Decoded{Text: "first line\nsecond line\n"}),
 	}
-	a.active = 1
+	a.active = 0
 	caret := len("first line\nsec")
 	a.tabs[0].st.SetSelections(editor.Selection{Anchor: caret, Head: caret})
 	a.saveLastSession()
@@ -64,8 +64,8 @@ func TestLastSessionComesBackWithCarets(t *testing.T) {
 	if b.tabs[0].path != first || b.tabs[1].path != second {
 		t.Errorf("the tabs edit %q and %q, want %q and %q", b.tabs[0].path, b.tabs[1].path, first, second)
 	}
-	if b.active != 1 {
-		t.Errorf("the tab in front is %d, want 1", b.active)
+	if b.active != 0 {
+		t.Errorf("the tab in front is %d, want 0", b.active)
 	}
 	if got := b.tabs[0].st.Cursor(); got != caret {
 		t.Errorf("the caret of the first tab is at %d, want %d", got, caret)

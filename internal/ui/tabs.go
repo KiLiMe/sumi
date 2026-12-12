@@ -10,11 +10,23 @@ import (
 // out, the rest are muted while the pointer leaves them alone, and each
 // carries its close button. The row scrolls sideways once the tabs outgrow
 // the window, and the one in front comes into view when it changes.
-func tabStrip(c *ui.Context, s State, acts Actions, reveal bool) {
+func tabStrip(c *ui.Context, s State, acts Actions, scroll *ui.ScrollState, reveal bool) {
 	t := c.Theme()
 	ui.Row(c).FillWidth().Shrink(0).Padding(4, 8).AlignItems(ui.Center).
 		Background(t.Surface).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+		strip := ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Gap(4).TrackScroll(scroll)
+		strip.HandleInput(func(ev ui.InputEvent) bool {
+			if ev.Kind != ui.InputScroll || ev.Precise || ev.DY == 0 || ev.Mods != 0 {
+				return false
+			}
+			if ev.DY > 0 {
+				acts.Do("nextTab")
+			} else {
+				acts.Do("previousTab")
+			}
+			return true
+		})
+		strip.Children(func() {
 			for i, tab := range s.Tabs {
 				i, tab := i, tab
 				front := i == s.Active
@@ -73,6 +85,21 @@ func tabStrip(c *ui.Context, s State, acts Actions, reveal bool) {
 				})
 			}
 		})
+		if strip.DoubleClicked() {
+			acts.Do("newFile")
+		}
+		if scroll.MaxX > 0 {
+			label := i18n.T("listTabs")
+			list := ui.ButtonBase(c).Size(28, 28).Shrink(0).Radius(t.Radius).Label(label).Tooltip(label)
+			list.Background(fluentButtonFace(list, t, ui.Transparent)).Children(func() { ui.Text(c, "⌄").TextColor(t.TextMuted) })
+			list.Menu(func(m *ui.Menu) {
+				for i, tab := range s.Tabs {
+					if m.Item(tab.Title).Radio(i == s.Active).Chosen() {
+						acts.SelectTab(i)
+					}
+				}
+			})
+		}
 		label := i18n.T("newFile")
 		newTab := ui.ButtonBase(c).Size(28, 28).Padding(0).Radius(t.Radius).Shrink(0).
 			Label(label).Tooltip(label).OnClick(func() { acts.Do("newFile") })

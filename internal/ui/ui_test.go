@@ -277,3 +277,43 @@ func TestTabStripOnlyForMultipleDocuments(t *testing.T) {
 		}
 	}
 }
+
+func TestTabStripGestures(t *testing.T) {
+	acts := &recorder{}
+	s := State{Tabs: []Tab{tabOf("a", ""), tabOf("b", "")}}
+	tt := ui.NewTester(View(func() State { return s }, acts), 520, 320)
+	tt.Wheel(35, 60, 0, 40)
+	tt.Wheel(130, 60, 0, -40)
+	if acts.done["nextTab"] != 1 || acts.done["previousTab"] != 1 {
+		t.Errorf("wheel: %v", acts.done)
+	}
+	tt.ClickAt(35, 60)
+	tt.ClickAt(35, 60)
+	if acts.done["newFile"] != 0 {
+		t.Error("double clicking a tab created a document")
+	}
+	tt.ClickAt(350, 60)
+	tt.ClickAt(350, 60)
+	if acts.done["newFile"] != 1 {
+		t.Errorf("blank strip: %v", acts.done)
+	}
+	if tt.HasText("⌄") {
+		t.Error("unexpected overflow")
+	}
+	for _, name := range []string{"c", "d", "e", "f", "g", "h", "i"} {
+		s.Tabs = append(s.Tabs, tabOf(name, ""))
+	}
+	tt.Frame()
+	if !tt.HasText("⌄") {
+		t.Errorf("no overflow: %v", tt.Texts())
+	}
+	if err := tt.Click("⌄"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("i"); err != nil {
+		t.Fatalf("%v: %v", err, tt.Menu())
+	}
+	if acts.selected != 8 {
+		t.Fatalf("selected %d", acts.selected)
+	}
+}

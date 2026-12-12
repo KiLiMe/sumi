@@ -154,6 +154,36 @@ func (msgs Messages) CloseTab() string {
 	return Catalog.Format(msgs.locale, "closeTab", nil)
 }
 
+// ReopenTab says "Reopen Closed File"
+// in the language the app shows.
+func ReopenTab() string { return In(i18n.Locale()).ReopenTab() }
+
+// ReopenTab says "Reopen Closed File"
+// in the language of msgs.
+func (msgs Messages) ReopenTab() string {
+	return Catalog.Format(msgs.locale, "reopenTab", nil)
+}
+
+// RecentTab says "Last Used Tab"
+// in the language the app shows.
+func RecentTab() string { return In(i18n.Locale()).RecentTab() }
+
+// RecentTab says "Last Used Tab"
+// in the language of msgs.
+func (msgs Messages) RecentTab() string {
+	return Catalog.Format(msgs.locale, "recentTab", nil)
+}
+
+// ListTabs says "List Open Tabs"
+// in the language the app shows.
+func ListTabs() string { return In(i18n.Locale()).ListTabs() }
+
+// ListTabs says "List Open Tabs"
+// in the language of msgs.
+func (msgs Messages) ListTabs() string {
+	return Catalog.Format(msgs.locale, "listTabs", nil)
+}
+
 // CloseTabAsk says "Save changes to “{name}”?"
 // in the language the app shows.
 func CloseTabAsk(name string) string { return In(i18n.Locale()).CloseTabAsk(name) }

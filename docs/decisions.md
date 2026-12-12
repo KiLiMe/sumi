@@ -149,9 +149,9 @@
 
 ## ADR-016 单实例：第二次启动把文件交给已在开的窗口
 
-**背景**：双击一个文本文件时，系统按注册的打开方式起一个进程。没有单实例锁时，这会是**第二个窗口**——用户看得见两份标签、两个会话文件在抢 `last.sumisession`，而且第二个窗口退出时会用自己的标签覆盖第一个的会话。mygo 给出 `App.RequestSingleInstanceLock`（第一个实例返回 true，后来的实例把 `os.Args[1:]` 与工作目录交给第一个，然后返回 false）与 `App.OnSecondInstance`；文件参数本来就由 `deliverArgs` 交给 `OnOpenFile`，sumi 在 `Run` 里注册的 `a.open(path)` 收得到。
+**背景**：mygo 的 `OnOpenFile` 按已登记的扩展名筛选命令行参数。仅靠它接收第二次启动的文件时，`Local State`、`Variations` 等无扩展名文件会被忽略。
 
-**决定**：`Run` 的第一件事是 `mygo.App.RequestSingleInstanceLock()`，拿不到就直接返回（那个进程的活已经交给第一个实例了）。第二个实例注册 `OnSecondInstance`：只把窗口 `Restore` + `Focus`，不自己解析参数——打开文件是 mygo 的 `fileArgs` 与 sumi 的 `OnOpenFile` 的活，同一份代码也为“把文件拖到图标上”“`sumi a.txt`”服务，写两遍只会两份行为。相对路径按转发时的工作目录解析，这也是 mygo 做的。
+**决定**：`RequestSingleInstanceLock` 将后续启动的参数和工作目录交给首个实例。`OnSecondInstance` 按原顺序打开这些路径，相对路径以发送进程的工作目录为准。首次启动和转发共用 `openLaunch` 解析本地路径和文件 URI。保留 `OnOpenFile` 接收最近文件等原生事件，并跳过同一批转发产生的重复通知。
 
 **后果**：一个用户一个窗口，第二次双击是把文件加进已有窗口的标签里并把它提到前面，会话文件只有一个写者。代价：`mygo dev` 的热重载与测试里的并行启动也走这把锁，mygo 自己为这两者留了口子（`MYGO_GENERATE`、dev 的日志分支），所以调试时不会卡住；如果锁文件所在目录不可写（比如只读的 HOME），mygo 记一行日志并当作拿到锁，编辑器照常开两个窗口——那比拒绝启动好。
 

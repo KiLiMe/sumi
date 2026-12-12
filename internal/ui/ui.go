@@ -106,6 +106,7 @@ func View(state func() State, acts Actions) func(c *ui.Context) {
 	// then: doing it every frame would pull the row back from a scroll of
 	// the user's own.
 	lastActive := -1
+	var tabScroll ui.ScrollState
 	bar := &barMenus{}
 	return func(c *ui.Context) {
 		s := state()
@@ -114,7 +115,7 @@ func View(state func() State, acts Actions) func(c *ui.Context) {
 		ui.Column(c).Fill().Background(t.Background).Children(func() {
 			toolbar(c, acts, s.Enabled)
 			if len(s.Tabs) > 1 {
-				tabStrip(c, s, acts, s.Active != lastActive)
+				tabStrip(c, s, acts, &tabScroll, s.Active != lastActive)
 				lastActive = s.Active
 			} else {
 				lastActive = -1

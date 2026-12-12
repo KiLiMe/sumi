@@ -34,6 +34,8 @@ type App struct {
 	settings     store.Settings
 	tabs         []*tab
 	active       int
+	visit        uint64
+	closedPaths  []string
 	// message is what the window says, "" for nothing.
 	message string
 	// side is the file tree beside the editor.
@@ -97,7 +99,6 @@ func (a *App) start() {
 		mygo.App.SetLocale(a.settings.Language)
 	}
 	a.installMenu()
-	mygo.App.OnOpenFile(func(path string) { a.open(path) })
 	a.win = mygo.NewWindow(mygo.WindowOptions{
 		Title:     i18n.T("appName"),
 		Width:     1100,
@@ -120,12 +121,7 @@ func (a *App) start() {
 	// The tabs of the last window come back, and the session is written again
 	// on the way out (see lastsession.go).
 	a.win.OnClose(a.onClose)
-	// The files of a second launch are opened by OnOpenFile, which mygo calls
-	// with them too; this is the window coming forward to say so.
-	mygo.App.OnSecondInstance(func([]string, string) {
-		a.win.Restore()
-		a.win.Focus()
-	})
+	a.listenForFiles()
 	if !a.openArgs() && !a.restoreLastSession() {
 		a.NewFile()
 	}
@@ -134,19 +130,6 @@ func (a *App) start() {
 	a.loadDrafts()
 	a.restoreDrafts()
 	a.armAutoSave()
-}
-
-// openArgs opens the files the program was started with — one tab each, the
-// last of them in front — and says whether there were any. A start with none
-// comes back to the last session instead, and a start whose arguments are
-// there but open nothing stays an empty window rather than making an untitled
-// tab the user did not ask for.
-func (a *App) openArgs() bool {
-	args := os.Args[1:]
-	for _, path := range args {
-		a.open(path)
-	}
-	return len(args) > 0
 }
 
 // state is what the view draws this frame.

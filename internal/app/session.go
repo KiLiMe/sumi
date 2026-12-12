@@ -155,6 +155,7 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 		return 0, 0, false
 	}
 	dir := filepath.Dir(path)
+	selected := -1
 	for i, f := range s.Files {
 		// A relative path is taken from the folder the session file is in, so
 		// a session saved beside the files it names works when the folder
@@ -171,12 +172,13 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 		if at := a.tabIndex(file); at >= 0 {
 			a.restoreTab(a.tabs[at], f)
 			if i == s.Active {
-				// The tab in front comes back in front; a.open leaves its tab
-				// in front, so the index only has to be found again.
-				a.active = at
+				selected = at
 			}
 		}
 		opened++
+	}
+	if selected >= 0 {
+		a.activate(selected)
 	}
 	return opened, gone, true
 }

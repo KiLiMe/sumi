@@ -53,7 +53,9 @@ func (a *App) documentEnabled(id string) bool {
 		return t != nil && t.path != ""
 	case "saveAllFiles", "closeAllTabs", "closeTab":
 		return t != nil
-	case "closeOtherTabs", "nextTab", "previousTab":
+	case "reopenTab":
+		return len(a.closedPaths) > 0
+	case "closeOtherTabs", "recentTab", "nextTab", "previousTab":
 		return len(a.tabs) > 1
 	case "closeTabsLeft", "firstTab":
 		return t != nil && a.active > 0
