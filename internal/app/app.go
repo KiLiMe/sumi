@@ -34,6 +34,11 @@ type App struct {
 	side sidePane
 	// settingsOpen tells whether the settings page is over the window.
 	settingsOpen bool
+	// pending are the files waiting to be read and reading says one is on its
+	// way: a batch of large files costs one text in memory at a time, not all
+	// of them (see later).
+	pending []pendingRead
+	reading bool
 	// palette is the command palette over the window: closed, its items are
 	// empty.
 	palette      paletteState

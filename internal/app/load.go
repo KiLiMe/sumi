@@ -51,25 +51,74 @@ func (a *App) binaryWanted(path string) bool {
 		map[string]any{"name": filepath.Base(path)})
 }
 
-// openLater shows the tab at once and reads its file in the background, so
-// that the window stays alive while a large file comes in.
+// pendingRead is a file waiting to be read: the tab it goes in, and the version
+// of the empty text the tab held when it was queued, which a keystroke changes.
+type pendingRead struct {
+	tab     *tab
+	version uint64
+}
+
+// openLater shows the tab at once and hands its file to the reader, so that the
+// window stays alive while a large file comes in.
 func (a *App) openLater(path string) {
 	t := a.place(path, codec.Decoded{})
 	t.loading = true
-	// The version of the empty text the tab holds: a different one when the
-	// file arrives means the user typed, and their text wins over the file.
-	version := t.buf.Version()
 	a.message = ""
 	a.refresh()
+	a.later(t)
+}
+
+// later hands the tab of a file to be read: it is read at once when nothing
+// else is being read, and waits its turn otherwise. A batch of large files —
+// the command line, a session, a drop of twenty of them — is then read one
+// text at a time, rather than putting all of them in memory at once as so many
+// goroutines would (TextViewer queues its opens the same way).
+func (a *App) later(t *tab) {
+	// The version of the empty text the tab holds: a different one when the
+	// file arrives means the user typed, and their text wins over the file.
+	a.pending = append(a.pending, pendingRead{tab: t, version: t.buf.Version()})
+	if head, ok := a.nextRead(); ok {
+		a.readFile(head)
+	}
+}
+
+// nextRead takes the file at the head of the queue, if nothing is being read
+// and one is waiting: the queue is one deep by design, and a tab closed while
+// it waited is skipped rather than read for nobody.
+func (a *App) nextRead() (pendingRead, bool) {
+	if a.reading {
+		return pendingRead{}, false
+	}
+	for len(a.pending) > 0 {
+		head := a.pending[0]
+		a.pending = a.pending[1:]
+		if a.isOpen(head.tab) {
+			a.reading = true
+			return head, true
+		}
+	}
+	return pendingRead{}, false
+}
+
+// readFile reads the file of head off the thread that draws, and hands the text
+// back to fill on it.
+func (a *App) readFile(head pendingRead) {
 	go func() {
-		doc, err := sys.ReadText(path)
-		mygo.RunOnMain(func() { a.fill(t, version, doc, err) })
+		doc, err := sys.ReadText(head.tab.path)
+		mygo.RunOnMain(func() { a.fill(head.tab, head.version, doc, err) })
 	}()
 }
 
 // fill puts the text of a file read in the background into its tab, unless
-// the tab is gone or the user typed into it meanwhile.
+// the tab is gone or the user typed into it meanwhile, and then lets the next
+// file of the batch be read.
 func (a *App) fill(t *tab, version uint64, doc codec.Decoded, err error) {
+	defer func() {
+		a.reading = false
+		if head, ok := a.nextRead(); ok {
+			a.readFile(head)
+		}
+	}()
 	if !a.isOpen(t) {
 		// The tab was closed while its file was read: nothing to fill.
 		return
