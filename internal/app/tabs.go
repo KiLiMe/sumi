@@ -414,6 +414,21 @@ func (a *App) SaveAllFiles() {
 	a.refresh()
 }
 
+// MoveTab moves the tab at from to the place of the tab at to: a tab dragged
+// onto another takes its place, and the tab in front stays the one it was,
+// wherever it ends up.
+func (a *App) MoveTab(from, to int) {
+	if from == to || from < 0 || from >= len(a.tabs) || to < 0 || to >= len(a.tabs) {
+		return
+	}
+	moving := a.tabs[from]
+	front := a.current()
+	a.tabs = slices.Delete(a.tabs, from, from+1)
+	a.tabs = slices.Insert(a.tabs, to, moving)
+	a.active = slices.Index(a.tabs, front)
+	a.refresh()
+}
+
 // SelectTab brings the tab at index to the front.
 func (a *App) SelectTab(index int) {
 	if index >= 0 && index < len(a.tabs) {

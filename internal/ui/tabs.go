@@ -22,11 +22,25 @@ func tabStrip(c *ui.Context, s State, acts Actions, reveal bool) {
 				row := ui.ButtonBase(c).Gap(6).Height(32).Padding(0, 8).Radius(t.Radius).Shrink(0).
 					MinWidth(76).MaxWidth(180).Role(ui.RoleTab).Label(tab.Title).AccessSelected(front).
 					OnClick(func() { acts.SelectTab(i) })
+				// A tab drags to another's place, which is how the row is
+				// ordered: the value is the tab's index, and the tab it is let
+				// go on says where it goes.
+				row.Drag(i)
+				if from, ok := ui.Drop[int](row); ok {
+					acts.MoveTab(from, i)
+				}
+				over := false
+				if from, ok := ui.DragOver[int](row); ok && from != i {
+					over = true
+				}
 				face := ui.Transparent
 				if front {
 					face = t.Background
 				}
 				row.Background(fluentButtonFace(row, t, face))
+				if over {
+					row.BorderWidth(1).BorderColor(t.Accent)
+				}
 				if front && reveal {
 					row.ScrollIntoView()
 				}

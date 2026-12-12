@@ -93,6 +93,9 @@ type Actions interface {
 	Do(id string)
 	CloseTab(index int)
 	SelectTab(index int)
+	// MoveTab moves the tab at from to the place of the tab at to, as a drag
+	// of one tab onto another does.
+	MoveTab(from, to int)
 }
 
 // View draws the window. state is read on every frame rather than taken

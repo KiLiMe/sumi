@@ -13,6 +13,7 @@ type recorder struct {
 	done     map[string]int
 	selected int
 	closed   int
+	moved    [2]int
 }
 
 func (r *recorder) Do(id string) {
@@ -21,8 +22,9 @@ func (r *recorder) Do(id string) {
 	}
 	r.done[id]++
 }
-func (r *recorder) CloseTab(i int)  { r.closed = i }
-func (r *recorder) SelectTab(i int) { r.selected = i }
+func (r *recorder) CloseTab(i int)       { r.closed = i }
+func (r *recorder) SelectTab(i int)      { r.selected = i }
+func (r *recorder) MoveTab(from, to int) { r.moved = [2]int{from, to} }
 
 func tabOf(title, text string) Tab {
 	buf := editor.NewBuffer(text)
@@ -219,5 +221,34 @@ func TestStatusBarSaysASchemeIsUnlitAndTheTextReadOnly(t *testing.T) {
 	}
 	if tt.HasText("Plain Text") {
 		t.Errorf("texts %q: an unlit scheme is still the scheme, not plain text", tt.Texts())
+	}
+}
+
+// TestTabsAreReorderedByDragging: a tab pressed and dragged onto another asks
+// the app to take the other's place, and a drag is not a click on the tab it
+// started from.
+func TestTabsAreReorderedByDragging(t *testing.T) {
+	acts := &recorder{}
+	s := State{Tabs: []Tab{tabOf("one.go", "package one\n"), tabOf("two.md", "# two\n")}}
+	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+
+	one, ok := tt.Find("one.go")
+	if !ok {
+		t.Fatalf("texts %q: the first tab is not there", tt.Texts())
+	}
+	two, ok := tt.Find("two.md")
+	if !ok {
+		t.Fatalf("texts %q: the second tab is not there", tt.Texts())
+	}
+	tt.Press(one.X+one.W/2, one.Y+one.H/2)
+	tt.Move(one.X+one.W/2+10, one.Y+one.H/2)
+	tt.Move(two.X+two.W/2, two.Y+two.H/2)
+	tt.Release(two.X+two.W/2, two.Y+two.H/2)
+
+	if acts.moved != [2]int{0, 1} {
+		t.Errorf("the drag asked to move %v, want the first tab onto the second", acts.moved)
+	}
+	if acts.selected != 0 {
+		t.Error("the drag counted as a click on the tab it started from")
 	}
 }

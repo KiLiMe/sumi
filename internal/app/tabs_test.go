@@ -250,3 +250,25 @@ func TestOpeningAFilePastTheLimitIsRefused(t *testing.T) {
 		t.Error("the window asked a question about a file it did not open")
 	}
 }
+
+// TestMoveTabReordersTheRowAndKeepsTheFront: a tab dragged onto another takes
+// its place, and the tab in front stays the one it was, wherever it went.
+func TestMoveTabReordersTheRowAndKeepsTheFront(t *testing.T) {
+	a := tabsOf("one", "two", "three") // "two" is in front
+	a.MoveTab(2, 0)
+
+	if got, want := titlesOf(a), []string{"three", "one", "two"}; !slices.Equal(got, want) {
+		t.Errorf("the row reads %v, want %v", got, want)
+	}
+	if a.active != 2 {
+		t.Errorf("the front is %d, want the 2 the tab in front moved to", a.active)
+	}
+
+	// A tab let go on itself, or past the row, leaves the row as it was.
+	a.MoveTab(1, 1)
+	a.MoveTab(0, 9)
+	a.MoveTab(-1, 0)
+	if got, want := titlesOf(a), []string{"three", "one", "two"}; !slices.Equal(got, want) {
+		t.Errorf("the row reads %v after moves that go nowhere, want %v", got, want)
+	}
+}
