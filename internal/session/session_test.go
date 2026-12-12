@@ -79,3 +79,49 @@ func TestSessionOfAnotherVersionIsAnError(t *testing.T) {
 		t.Fatal("a file that is not JSON is read without complaint")
 	}
 }
+
+// TestSessionKeepsTheEncodingAndTheScheme: what the window was told about how
+// to read and write a file goes into the session file and comes back out of
+// it, so that a choice the file itself cannot give back survives a restart.
+func TestSessionKeepsTheEncodingAndTheScheme(t *testing.T) {
+	want := Session{Files: []File{
+		{Path: "/notes/a.txt", Caret: 3, Encoding: "GB18030", Language: "Go"},
+		{Path: "/notes/b.txt", Encoding: "UTF-8"},
+	}, Active: 1}
+	data, err := Marshal(want)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	got, err := Parse(data)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if len(got.Files) != 2 {
+		t.Fatalf("the session holds %d files, want 2", len(got.Files))
+	}
+	first, second := got.Files[0], got.Files[1]
+	if first.Caret != 3 || first.Encoding != "GB18030" || first.Language != "Go" {
+		t.Errorf("the first file reads %+v, want its caret, encoding and scheme", first)
+	}
+	if second.Encoding != "UTF-8" || second.Language != "" {
+		t.Errorf("the second file reads %+v, want its encoding and no scheme", second)
+	}
+}
+
+// TestSessionOfVersion2IsReadWithoutEncoding: a session from before the window
+// wrote the encoding has neither field, and is read with the file's own choices.
+func TestSessionOfVersion2IsReadWithoutEncoding(t *testing.T) {
+	got, err := Parse([]byte(`{"version": 2, "files": [{"path": "/a", "caret": 2}], "active": 0}`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if len(got.Files) != 1 || got.Files[0].Caret != 2 {
+		t.Fatalf("the session holds %v, want the file with its caret", got.Files)
+	}
+	if got.Files[0].Encoding != "" || got.Files[0].Language != "" {
+		t.Errorf("a version 2 file gives %+v, want no encoding and no scheme", got.Files[0])
+	}
+	if got.Version != Version {
+		t.Errorf("the session reads as version %d, want %d", got.Version, Version)
+	}
+}

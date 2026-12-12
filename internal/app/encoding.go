@@ -27,6 +27,18 @@ var encodingNames = func() []string {
 	return out
 }()
 
+// encodingNamed is the encoding of that name, false for a name this window does
+// not offer: a session written by another version may name one, and the file's
+// own encoding is a better answer than a guess.
+func encodingNamed(name string) (codec.Encoding, bool) {
+	for _, enc := range encodings {
+		if string(enc) == name {
+			return enc, true
+		}
+	}
+	return "", false
+}
+
 // currentEncoding is what the tab in front is written with, UTF-8 while
 // the window holds no tab at all.
 func (a *App) currentEncoding() codec.Encoding {

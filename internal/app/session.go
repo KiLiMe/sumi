@@ -10,6 +10,7 @@ import (
 
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
+	"sumi/internal/languages"
 	"sumi/internal/session"
 	"sumi/internal/sys"
 )
@@ -32,7 +33,13 @@ func (a *App) sessionFiles() (files []session.File, active int) {
 		if i == a.active {
 			active = len(files)
 		}
-		files = append(files, session.File{Path: t.path, Caret: t.st.Cursor()})
+		f := session.File{Path: t.path, Caret: t.st.Cursor(), Encoding: string(t.enc)}
+		// The scheme is the file's own unless the user picked it, and a picked
+		// one is the only thing reading the file again cannot give back.
+		if t.langChosen {
+			f.Language = t.lang
+		}
+		files = append(files, f)
 	}
 	return files, active
 }
@@ -157,11 +164,7 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 		}
 		a.open(file)
 		if at := a.tabIndex(file); at >= 0 {
-			// The caret comes back where it was, in a text that may have
-			// changed since: SetSelections keeps it inside what is there.
-			if f.Caret > 0 {
-				a.tabs[at].st.SetSelections(editor.Selection{Anchor: f.Caret, Head: f.Caret})
-			}
+			a.restoreTab(a.tabs[at], f)
 			if i == s.Active {
 				// The tab in front comes back in front; a.open leaves its tab
 				// in front, so the index only has to be found again.
@@ -171,6 +174,28 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 		opened++
 	}
 	return opened, gone, true
+}
+
+// restoreTab gives a tab of a session what the file itself does not say: where
+// the caret was, the encoding the window was told to write, and a scheme the
+// user picked. The caret comes back in a text that may have changed since, and
+// SetSelections keeps it inside what is there.
+func (a *App) restoreTab(t *tab, f session.File) {
+	if f.Encoding != "" {
+		if enc, ok := encodingNamed(f.Encoding); ok && enc != t.enc {
+			// The file is read in the encoding it names; the window was told
+			// to write another, which is a change waiting for a save.
+			t.enc = enc
+			t.encDirty = true
+		}
+	}
+	if f.Language != "" {
+		t.setLanguage(languages.Named(f.Language))
+		t.langChosen = true
+	}
+	if f.Caret > 0 {
+		t.st.SetSelections(editor.Selection{Anchor: f.Caret, Head: f.Caret})
+	}
 }
 
 // tabIndex is where the tab editing path sits, -1 when the window has none.

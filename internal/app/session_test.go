@@ -136,3 +136,93 @@ func TestOpenSessionOfABrokenFileSaysSo(t *testing.T) {
 		t.Errorf("the window says %q, want it to name %s", a.message, want)
 	}
 }
+
+// TestSessionKeepsWhatTheWindowWasTold: the encoding a tab writes and a scheme
+// the user picked are in the session — a re-read of the file gives back neither
+// — and come back with the tabs.
+func TestSessionKeepsWhatTheWindowWasTold(t *testing.T) {
+	noRealSettings(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "notes.txt")
+	if err := os.WriteFile(path, []byte("alpha\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+
+	a := &App{settings: store.Default()}
+	a.open(path)
+	a.SetEncoding(codec.GB18030)
+	a.SetLanguage("Go")
+	files, _ := a.sessionFiles()
+	if len(files) != 1 {
+		t.Fatalf("the session names %d files, want 1", len(files))
+	}
+	if files[0].Encoding != string(codec.GB18030) {
+		t.Errorf("the session says %q, want the chosen encoding", files[0].Encoding)
+	}
+	if files[0].Language != "Go" {
+		t.Errorf("the session says the scheme %q, want the one the user picked", files[0].Language)
+	}
+
+	spath := filepath.Join(dir, "kept."+sessionExt)
+	if err := a.writeSession(spath, files, 0); err != nil {
+		t.Fatalf("writing the session: %v", err)
+	}
+	b := &App{settings: store.Default()}
+	if opened, _, ok := b.loadSession(spath, true); !ok || opened != 1 {
+		t.Fatalf("the session opened %d files (ok %v), want 1", opened, ok)
+	}
+	tab := b.tabs[0]
+	if tab.enc != codec.GB18030 || !tab.encDirty {
+		t.Errorf("the tab writes %q (changed %v), want GB18030 and a change to save", tab.enc, tab.encDirty)
+	}
+	if !tab.langChosen || tab.lang != "Go" {
+		t.Errorf("the tab reads %q (chosen %v), want the Go the user picked", tab.lang, tab.langChosen)
+	}
+	if l := tab.buf.Language(); l == nil || l.Name != "Go" {
+		t.Errorf("the buffer reads %v, want the Go scheme", l)
+	}
+}
+
+// TestASessionDoesNotPinTheSchemeOfAFile: a tab whose scheme comes from the
+// file does not name it in the session, so that the file still says what it is
+// when it is opened again.
+func TestASessionDoesNotPinTheSchemeOfAFile(t *testing.T) {
+	noRealSettings(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "main.go")
+	if err := os.WriteFile(path, []byte("package main\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+	a := &App{settings: store.Default()}
+	a.open(path)
+
+	files, _ := a.sessionFiles()
+	if files[0].Language != "" {
+		t.Errorf("the session names the scheme %q, want it left to the file", files[0].Language)
+	}
+	if files[0].Encoding != string(codec.UTF8) {
+		t.Errorf("the session says %q, want the encoding the tab writes", files[0].Encoding)
+	}
+}
+
+// TestASessionNamingAnUnknownEncodingLeavesTheFilesOwn: a session from a version
+// with more encodings than this one is not taken at its word.
+func TestASessionNamingAnUnknownEncodingLeavesTheFilesOwn(t *testing.T) {
+	noRealSettings(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "notes.txt")
+	if err := os.WriteFile(path, []byte("alpha\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+	a := &App{settings: store.Default()}
+	a.open(path)
+
+	a.restoreTab(a.tabs[0], session.File{Path: path, Encoding: "KOI8-R"})
+
+	if got := a.tabs[0].enc; got != codec.UTF8 {
+		t.Errorf("the tab writes %q, want the UTF-8 the file is in", got)
+	}
+	if a.tabs[0].encDirty {
+		t.Error("a name the window does not know counts as a change to save")
+	}
+}

@@ -10,11 +10,13 @@ import (
 )
 
 // Version is the format this package writes. Version 1 named its files
-// without their carets; those files are still read, and written again as
-// version 2 with the carets at the start of their files.
-const Version = 2
+// without their carets, and version 2 without the encoding and the scheme the
+// window was told to use; those files are still read, and written again as
+// version 3.
+const Version = 3
 
-// File is one file a session holds: where it is, and where the caret was.
+// File is one file a session holds: where it is, where the caret was, and what
+// the window was told about how to read and write it.
 type File struct {
 	// Path is the file, as an absolute path.
 	Path string `json:"path"`
@@ -22,6 +24,15 @@ type File struct {
 	// shorter than it was leaves the caret at its end, which is what
 	// SetSelections does with an offset past the end.
 	Caret int `json:"caret,omitempty"`
+	// Encoding is how the file is written, as the status bar names it. It is
+	// the encoding the window had, which a re-read of the file might pick
+	// differently: "" leaves the choice to the file, as it was before the
+	// window was told.
+	Encoding string `json:"encoding,omitempty"`
+	// Language is the scheme the tab was read with, when the user picked one:
+	// a scheme a file's name and text do not lead to cannot be found again.
+	// "" leaves it to the file.
+	Language string `json:"language,omitempty"`
 }
 
 // UnmarshalJSON reads a File, and also the bare path a version 1 session
@@ -62,9 +73,11 @@ func Parse(data []byte) (Session, error) {
 	if err := json.Unmarshal(data, &s); err != nil {
 		return Session{}, err
 	}
-	// Version 1 is read as far as it goes: its files have no carets.
-	if s.Version != Version && s.Version != 1 {
-		return Session{}, fmt.Errorf("session version %d, want %d", s.Version, Version)
+	// Older versions are read as far as they go: their files have no carets
+	// (1), and no encoding or scheme (2). A newer one is not read at all: its
+	// fields may mean something else.
+	if s.Version < 1 || s.Version > Version {
+		return Session{}, fmt.Errorf("session version %d, want %d or older", s.Version, Version)
 	}
 	s = s.Clean()
 	return s, nil
