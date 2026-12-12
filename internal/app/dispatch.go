@@ -12,10 +12,6 @@ import (
 	"sumi/internal/sys"
 )
 
-// Do runs the action of id: the menu, the toolbar and the command palette all
-// come here. So do the lists the status bar and the settings page open — an
-// encoding, a scheme, a size, a line of a page — which are data rather than
-// actions and arrive as "name:argument".
 func (a *App) Do(id string) {
 	prefix, arg, ok := strings.Cut(id, ":")
 	if !a.enabled(prefix) {
@@ -33,12 +29,8 @@ func (a *App) Do(id string) {
 	case "language":
 		a.SetLanguage(arg)
 	case "sideRow":
-		// A line of the file tree: its path, which holds colons of its own on
-		// Windows, is everything after the first one.
 		a.SideRow(arg)
 	case "setting":
-		// A line of the settings page: the field, and the direction a press
-		// took it in.
 		a.changeSetting(arg)
 	case "zoom", "paletteMove", "palettePick":
 		n, err := strconv.Atoi(arg)
@@ -56,16 +48,10 @@ func (a *App) Do(id string) {
 	}
 }
 
-// actions is what choosing an action does, by the id the catalog gave it: the
-// menu, the toolbar and the palette all name an id, and this is the one place
-// it turns into a call. It is filled in init rather than written as a
-// variable: the methods it names reach back to it through the menu, and a
-// literal here would be a cycle of initialization.
 var actions map[string]func(*App)
 
+// Menu construction refers back to actions, so a literal would create an initialization cycle.
 func init() {
-	// The table follows the catalog's groups, so that an action and what it
-	// does are found in the same order as the menu lists them.
 	actions = map[string]func(*App){
 		// File
 		"newFile":      (*App).NewFile,
@@ -105,8 +91,8 @@ func init() {
 		"previousTab":    (*App).PreviousTab,
 		"firstTab":       (*App).FirstTab,
 		"lastTab":        (*App).LastTab,
-		"copyName":       (*App).CopyName,
-		"copyPath":       (*App).CopyPath,
+		"copyName":       func(a *App) { mygo.Clipboard.WriteText(filepath.Base(a.current().path)) },
+		"copyPath":       func(a *App) { mygo.Clipboard.WriteText(a.current().path) },
 		"revealFile":     func(a *App) { mygo.Shell.ShowItemInFolder(a.current().path) },
 		"openSettingsFolder": func(a *App) {
 			if path, err := sys.SettingsFile(); err == nil {
@@ -147,5 +133,13 @@ func init() {
 		// Help
 		"projectHome": (*App).openProjectHome,
 		"aboutApp":    (*App).showAbout,
+	}
+}
+
+func editorAction(cmd editor.Command) func(*App) {
+	return func(a *App) {
+		if a.current().st.Run(cmd) {
+			a.redraw()
+		}
 	}
 }

@@ -12,7 +12,7 @@ func (a *App) Replace() { a.openSearch(true) }
 
 func (a *App) openSearch(replace bool) {
 	t := a.current()
-	if t == nil || t.loading || a.win == nil {
+	if a.win == nil {
 		return
 	}
 	a.search.Open(t.st, replace)

@@ -6,35 +6,14 @@ import (
 	"sumi/internal/store"
 )
 
-// zoomStep is how far one press of a zoom key moves the text, in percent: the
-// four steps the status bar offers are wider than a key pressed on its own.
 const zoomStep = 10
 
-// ZoomIn, ZoomOut and ResetZoom give the text of the tab in front a larger,
-// smaller, or the settings' size. The zoom is that tab's own (ADR-025):
-// enlarging one file's text does not enlarge the next one's, and it is not a
-// setting, so nothing is written.
-func (a *App) ZoomIn()  { a.zoomBy(zoomStep) }
-func (a *App) ZoomOut() { a.zoomBy(-zoomStep) }
-func (a *App) ResetZoom() {
-	a.setZoom(a.current(), 100)
-}
+func (a *App) ZoomIn()    { a.SetZoom(a.current().zoomOf() + zoomStep) }
+func (a *App) ZoomOut()   { a.SetZoom(a.current().zoomOf() - zoomStep) }
+func (a *App) ResetZoom() { a.SetZoom(100) }
 
-// SetZoom gives the text of the tab in front the size the percent names, as the
-// status bar offers it.
-func (a *App) SetZoom(percent int) { a.setZoom(a.current(), percent) }
-
-func (a *App) zoomBy(step int) {
+func (a *App) SetZoom(percent int) {
 	t := a.current()
-	if t == nil {
-		return
-	}
-	a.setZoom(t, t.zoomOf()+step)
-}
-
-// setZoom gives the tab the zoom, within what the window can show: a percent
-// past the largest size would have the bar name a size the text does not have.
-func (a *App) setZoom(t *tab, percent int) {
 	if t == nil {
 		return
 	}

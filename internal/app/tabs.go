@@ -189,17 +189,14 @@ func (a *App) SaveFile() {
 		return
 	}
 	if t.path == "" {
-		a.SaveFileAs()
+		a.saveAs(t)
 		return
 	}
 	a.save(t, t.path)
 }
 
 // SaveFileAs asks where to write the tab in front, and writes it there.
-func (a *App) SaveFileAs() {
-	t := a.current()
-	a.saveAs(t)
-}
+func (a *App) SaveFileAs() { a.saveAs(a.current()) }
 
 func (a *App) saveAs(t *tab) bool {
 	if t == nil || t.loading {
@@ -417,21 +414,6 @@ func (a *App) ask(kind mygo.MessageType, titleKey, askKey, yesKey string, loss b
 // FirstTab and LastTab bring the ends of the row to the front.
 func (a *App) FirstTab() { a.SelectTab(0) }
 func (a *App) LastTab()  { a.SelectTab(len(a.tabs) - 1) }
-
-// CopyName and CopyPath put the name of the tab in front, or the whole path
-// it was opened from, on the clipboard: a path is read elsewhere far more
-// often than it is retyped.
-func (a *App) CopyName() { a.copyOf(filepath.Base) }
-func (a *App) CopyPath() { a.copyOf(func(path string) string { return path }) }
-
-// copyOf puts the part of the path of the tab in front that of names — the
-// whole path, or the name at its end — on the clipboard. A tab with no file
-// has nothing to copy.
-func (a *App) copyOf(of func(path string) string) {
-	if t := a.current(); t != nil && t.path != "" {
-		mygo.Clipboard.WriteText(of(t.path))
-	}
-}
 
 // SaveAllFiles writes every tab that has changes, asking where a tab with no
 // file yet goes, and stopping there if the user changes their mind: the tabs
