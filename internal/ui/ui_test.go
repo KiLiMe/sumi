@@ -67,7 +67,7 @@ func TestModifiedTabShowsADot(t *testing.T) {
 	acts := &recorder{}
 	tab := tabOf("notes.txt", "alpha")
 	tab.Modified = true
-	s := State{Tabs: []Tab{tab}}
+	s := State{Tabs: []Tab{tab, tabOf("two.md", "")}}
 	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
 	r, _ := tt.Find("notes.txt")
 	tt.Move(r.X+1, r.Y+1)
@@ -261,5 +261,19 @@ func TestMiddleButtonClosesBackgroundTab(t *testing.T) {
 	tt.Frame()
 	if acts.closed != 1 || acts.selected != -1 {
 		t.Fatalf("closed %d, selected %d", acts.closed, acts.selected)
+	}
+}
+
+func TestTabStripOnlyForMultipleDocuments(t *testing.T) {
+	s := State{Active: -1}
+	tt := ui.NewTester(View(func() State { return s }, &recorder{}), 900, 600)
+	tabs := []Tab{tabOf("one.go", "one"), tabOf("two.md", "two")}
+	for _, n := range []int{0, 1, 2, 1, 2, 0} {
+		s.Tabs = tabs[:n]
+		s.Active = n - 1
+		tt.Frame()
+		if tt.HasText("one.go") != (n > 1) || tt.HasText("×") != (n > 1) {
+			t.Fatalf("%d tabs: %q", n, tt.Texts())
+		}
 	}
 }

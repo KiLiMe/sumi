@@ -113,8 +113,12 @@ func View(state func() State, acts Actions) func(c *ui.Context) {
 		c.SetTheme(t)
 		ui.Column(c).Fill().Background(t.Background).Children(func() {
 			toolbar(c, acts, s.Enabled)
-			tabStrip(c, s, acts, s.Active != lastActive)
-			lastActive = s.Active
+			if len(s.Tabs) > 1 {
+				tabStrip(c, s, acts, s.Active != lastActive)
+				lastActive = s.Active
+			} else {
+				lastActive = -1
+			}
 			shown := s.Active >= 0 && s.Active < len(s.Tabs)
 			// The text and the tree beside it; the bar under both, as wide as
 			// the window, so what it says reads as one line.

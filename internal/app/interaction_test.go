@@ -152,7 +152,12 @@ func TestRepeatedNewTabClicks(t *testing.T) {
 	a := tabsOf("first")
 	tt := ui.NewTester(uiw.View(a.state, a), 520, 320)
 	tt.Frame()
-	for i := 1; i <= 30; i++ {
+	tt.ClickAt(24, 20) // The toolbar opens the second tab.
+	tt.Frame()
+	if len(a.tabs) != 2 || a.active != 1 {
+		t.Fatal("toolbar did not open the second tab")
+	}
+	for i := 2; i <= 30; i++ {
 		// The plus button stays at the right edge as the strip starts scrolling.
 		tt.ClickAt(498, 60)
 		tt.Frame()

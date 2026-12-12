@@ -26,12 +26,14 @@ import (
 
 // App is the window's state, kept across frames.
 type App struct {
-	win         *mygo.Window
-	history     map[string]bool
-	menuPending bool
-	settings    store.Settings
-	tabs        []*tab
-	active      int
+	win          *mygo.Window
+	windowDoc    string
+	windowEdited bool
+	history      map[string]bool
+	menuPending  bool
+	settings     store.Settings
+	tabs         []*tab
+	active       int
 	// message is what the window says, "" for nothing.
 	message string
 	// side is the file tree beside the editor.
@@ -176,7 +178,10 @@ func (a *App) state() uiw.State {
 			Stats:    t.stats,
 		}
 	}
-	distinguishTabs(tabs)
+	if len(tabs) > 1 {
+		distinguishTabs(tabs)
+	}
+	a.syncWindowTitle(tabs)
 	return uiw.State{
 		Tabs:      tabs,
 		Enabled:   a.enabled,
@@ -254,4 +259,28 @@ func (a *App) newTab(path, title string, doc codec.Decoded) *tab {
 	a.search.Bind(t.st, a.redrawSearch, a.closeSearch)
 	a.apply(t)
 	return t
+}
+
+// The window identifies the document even when the tab strip is hidden.
+func (a *App) syncWindowTitle(tabs []uiw.Tab) {
+	if a.win == nil {
+		return
+	}
+	var name string
+	var edited bool
+	if a.current() != nil {
+		name, edited = tabs[a.active].Title, tabs[a.active].Modified
+	}
+	if name != a.windowDoc {
+		title := i18n.T("appName")
+		if name != "" {
+			title = name + " — " + title
+		}
+		a.win.SetTitle(title)
+		a.windowDoc = name
+	}
+	if edited != a.windowEdited {
+		a.win.SetDocumentEdited(edited)
+		a.windowEdited = edited
+	}
 }

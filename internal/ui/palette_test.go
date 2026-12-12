@@ -29,7 +29,7 @@ func paletteOf(query string, selected int, n int) *CommandPalette {
 // shows every item with what it is on the right, and says which keys work.
 func TestPaletteSaysWhatItHolds(t *testing.T) {
 	acts := &recorder{}
-	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Palette: paletteOf("", 0, 3)}
+	s := State{Tabs: []Tab{tabOf("one.go", "package one\n"), tabOf("two.md", "")}, Palette: paletteOf("", 0, 3)}
 	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
 
 	for _, text := range []string{"Command Palette", "Item 0", "Item 2", "Ctrl+A", "Enter runs"} {
