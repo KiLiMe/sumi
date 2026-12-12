@@ -154,11 +154,11 @@ func (msgs Messages) CloseTab() string {
 	return Catalog.Format(msgs.locale, "closeTab", nil)
 }
 
-// CloseTabAsk says "{name} has changes. Close it and lose them?"
+// CloseTabAsk says "Save changes to “{name}”?"
 // in the language the app shows.
 func CloseTabAsk(name string) string { return In(i18n.Locale()).CloseTabAsk(name) }
 
-// CloseTabAsk says "{name} has changes. Close it and lose them?"
+// CloseTabAsk says "Save changes to “{name}”?"
 // in the language of msgs.
 func (msgs Messages) CloseTabAsk(name string) string {
 	return Catalog.Format(msgs.locale, "closeTabAsk", map[string]any{"name": name})
@@ -224,6 +224,16 @@ func (msgs Messages) CopyPath() string {
 	return Catalog.Format(msgs.locale, "copyPath", nil)
 }
 
+// CopySettingsPath says "Copy settings path"
+// in the language the app shows.
+func CopySettingsPath() string { return In(i18n.Locale()).CopySettingsPath() }
+
+// CopySettingsPath says "Copy settings path"
+// in the language of msgs.
+func (msgs Messages) CopySettingsPath() string {
+	return Catalog.Format(msgs.locale, "copySettingsPath", nil)
+}
+
 // Cut says "Cut"
 // in the language the app shows.
 func Cut() string { return In(i18n.Locale()).Cut() }
@@ -234,11 +244,11 @@ func (msgs Messages) Cut() string {
 	return Catalog.Format(msgs.locale, "cut", nil)
 }
 
-// Discard says "Close Without Saving"
+// Discard says "Don’t Save"
 // in the language the app shows.
 func Discard() string { return In(i18n.Locale()).Discard() }
 
-// Discard says "Close Without Saving"
+// Discard says "Don’t Save"
 // in the language of msgs.
 func (msgs Messages) Discard() string {
 	return Catalog.Format(msgs.locale, "discard", nil)
@@ -484,6 +494,16 @@ func (msgs Messages) LineEndingLf() string {
 	return Catalog.Format(msgs.locale, "lineEndingLf", nil)
 }
 
+// LoadingFile says "Loading file…"
+// in the language the app shows.
+func LoadingFile() string { return In(i18n.Locale()).LoadingFile() }
+
+// LoadingFile says "Loading file…"
+// in the language of msgs.
+func (msgs Messages) LoadingFile() string {
+	return Catalog.Format(msgs.locale, "loadingFile", nil)
+}
+
 // Modified says "Edited"
 // in the language the app shows.
 func Modified() string { return In(i18n.Locale()).Modified() }
@@ -582,6 +602,16 @@ func OpenSession() string { return In(i18n.Locale()).OpenSession() }
 // in the language of msgs.
 func (msgs Messages) OpenSession() string {
 	return Catalog.Format(msgs.locale, "openSession", nil)
+}
+
+// OpenSettingsFolder says "Open settings folder"
+// in the language the app shows.
+func OpenSettingsFolder() string { return In(i18n.Locale()).OpenSettingsFolder() }
+
+// OpenSettingsFolder says "Open settings folder"
+// in the language of msgs.
+func (msgs Messages) OpenSettingsFolder() string {
+	return Catalog.Format(msgs.locale, "openSettingsFolder", nil)
 }
 
 // Overwrite says "Overwrite"
@@ -704,11 +734,11 @@ func (msgs Messages) Quit() string {
 	return Catalog.Format(msgs.locale, "quit", nil)
 }
 
-// QuitAsk says "{count} files have changes that are not saved. Quit anyway?"
+// QuitAsk says "Save changes to {count} files before quitting?"
 // in the language the app shows.
 func QuitAsk(count string) string { return In(i18n.Locale()).QuitAsk(count) }
 
-// QuitAsk says "{count} files have changes that are not saved. Quit anyway?"
+// QuitAsk says "Save changes to {count} files before quitting?"
 // in the language of msgs.
 func (msgs Messages) QuitAsk(count string) string {
 	return Catalog.Format(msgs.locale, "quitAsk", map[string]any{"count": count})
@@ -814,6 +844,16 @@ func (msgs Messages) ResumeSession() string {
 	return Catalog.Format(msgs.locale, "resumeSession", nil)
 }
 
+// RevealFile says "Show in File Manager"
+// in the language the app shows.
+func RevealFile() string { return In(i18n.Locale()).RevealFile() }
+
+// RevealFile says "Show in File Manager"
+// in the language of msgs.
+func (msgs Messages) RevealFile() string {
+	return Catalog.Format(msgs.locale, "revealFile", nil)
+}
+
 // SaveAllFiles says "Save All"
 // in the language the app shows.
 func SaveAllFiles() string { return In(i18n.Locale()).SaveAllFiles() }
@@ -864,6 +904,16 @@ func (msgs Messages) SaveSession() string {
 	return Catalog.Format(msgs.locale, "saveSession", nil)
 }
 
+// ScopeExpired says "Select text again or turn off Selection only."
+// in the language the app shows.
+func ScopeExpired() string { return In(i18n.Locale()).ScopeExpired() }
+
+// ScopeExpired says "Select text again or turn off Selection only."
+// in the language of msgs.
+func (msgs Messages) ScopeExpired() string {
+	return Catalog.Format(msgs.locale, "scopeExpired", nil)
+}
+
 // SearchClearHistory says "Clear History"
 // in the language the app shows.
 func SearchClearHistory() string { return In(i18n.Locale()).SearchClearHistory() }
@@ -892,16 +942,6 @@ func SearchEmptyReplacement() string { return In(i18n.Locale()).SearchEmptyRepla
 // in the language of msgs.
 func (msgs Messages) SearchEmptyReplacement() string {
 	return Catalog.Format(msgs.locale, "searchEmptyReplacement", nil)
-}
-
-// SearchFindAll says "Find All"
-// in the language the app shows.
-func SearchFindAll() string { return In(i18n.Locale()).SearchFindAll() }
-
-// SearchFindAll says "Find All"
-// in the language of msgs.
-func (msgs Messages) SearchFindAll() string {
-	return Catalog.Format(msgs.locale, "searchFindAll", nil)
 }
 
 // SearchFindTitle says "Find Text"
@@ -974,16 +1014,6 @@ func (msgs Messages) SearchReplaceAll() string {
 	return Catalog.Format(msgs.locale, "searchReplaceAll", nil)
 }
 
-// SearchReplaceInSelection says "Replace in Selection"
-// in the language the app shows.
-func SearchReplaceInSelection() string { return In(i18n.Locale()).SearchReplaceInSelection() }
-
-// SearchReplaceInSelection says "Replace in Selection"
-// in the language of msgs.
-func (msgs Messages) SearchReplaceInSelection() string {
-	return Catalog.Format(msgs.locale, "searchReplaceInSelection", nil)
-}
-
 // SearchReplaceOnce says "Replace Once"
 // in the language the app shows.
 func SearchReplaceOnce() string { return In(i18n.Locale()).SearchReplaceOnce() }
@@ -1034,11 +1064,11 @@ func (msgs Messages) SearchSelectAll() string {
 	return Catalog.Format(msgs.locale, "searchSelectAll", nil)
 }
 
-// SearchSelectionScope says "Search in selection"
+// SearchSelectionScope says "Selection only"
 // in the language the app shows.
 func SearchSelectionScope() string { return In(i18n.Locale()).SearchSelectionScope() }
 
-// SearchSelectionScope says "Search in selection"
+// SearchSelectionScope says "Selection only"
 // in the language of msgs.
 func (msgs Messages) SearchSelectionScope() string {
 	return Catalog.Format(msgs.locale, "searchSelectionScope", nil)
@@ -1072,16 +1102,6 @@ func SearchText() string { return In(i18n.Locale()).SearchText() }
 // in the language of msgs.
 func (msgs Messages) SearchText() string {
 	return Catalog.Format(msgs.locale, "searchText", nil)
-}
-
-// SearchTotal says "Matches: {count}"
-// in the language the app shows.
-func SearchTotal(count string) string { return In(i18n.Locale()).SearchTotal(count) }
-
-// SearchTotal says "Matches: {count}"
-// in the language of msgs.
-func (msgs Messages) SearchTotal(count string) string {
-	return Catalog.Format(msgs.locale, "searchTotal", map[string]any{"count": count})
 }
 
 // SearchWholeWord says "Whole word only"
@@ -1170,11 +1190,11 @@ func (msgs Messages) SessionSaved(count string, path string) string {
 	return Catalog.Format(msgs.locale, "sessionSaved", map[string]any{"count": count, "path": path})
 }
 
-// SettingAutoSave says "Save changes every"
+// SettingAutoSave says "Auto-save (minutes, 0 disables)"
 // in the language the app shows.
 func SettingAutoSave() string { return In(i18n.Locale()).SettingAutoSave() }
 
-// SettingAutoSave says "Save changes every"
+// SettingAutoSave says "Auto-save (minutes, 0 disables)"
 // in the language of msgs.
 func (msgs Messages) SettingAutoSave() string {
 	return Catalog.Format(msgs.locale, "settingAutoSave", nil)
@@ -1360,6 +1380,16 @@ func (msgs Messages) SettingWrap() string {
 	return Catalog.Format(msgs.locale, "settingWrap", nil)
 }
 
+// SettingsAppearance says "Appearance and language"
+// in the language the app shows.
+func SettingsAppearance() string { return In(i18n.Locale()).SettingsAppearance() }
+
+// SettingsAppearance says "Appearance and language"
+// in the language of msgs.
+func (msgs Messages) SettingsAppearance() string {
+	return Catalog.Format(msgs.locale, "settingsAppearance", nil)
+}
+
 // SettingsDone says "Done"
 // in the language the app shows.
 func SettingsDone() string { return In(i18n.Locale()).SettingsDone() }
@@ -1370,6 +1400,16 @@ func (msgs Messages) SettingsDone() string {
 	return Catalog.Format(msgs.locale, "settingsDone", nil)
 }
 
+// SettingsEditor says "Editor"
+// in the language the app shows.
+func SettingsEditor() string { return In(i18n.Locale()).SettingsEditor() }
+
+// SettingsEditor says "Editor"
+// in the language of msgs.
+func (msgs Messages) SettingsEditor() string {
+	return Catalog.Format(msgs.locale, "settingsEditor", nil)
+}
+
 // SettingsFailed says "Could not write the settings: {detail}"
 // in the language the app shows.
 func SettingsFailed(detail string) string { return In(i18n.Locale()).SettingsFailed(detail) }
@@ -1378,6 +1418,16 @@ func SettingsFailed(detail string) string { return In(i18n.Locale()).SettingsFai
 // in the language of msgs.
 func (msgs Messages) SettingsFailed(detail string) string {
 	return Catalog.Format(msgs.locale, "settingsFailed", map[string]any{"detail": detail})
+}
+
+// SettingsFiles says "Files and saving"
+// in the language the app shows.
+func SettingsFiles() string { return In(i18n.Locale()).SettingsFiles() }
+
+// SettingsFiles says "Files and saving"
+// in the language of msgs.
+func (msgs Messages) SettingsFiles() string {
+	return Catalog.Format(msgs.locale, "settingsFiles", nil)
 }
 
 // SettingsTitle says "Settings"
