@@ -26,7 +26,7 @@
 
 ## ADR-004 mygo 依赖指向 KiLiMe 的 fork
 
-**背景**：上游 `github.com/egoist/mygo` 的行尾、剪贴板、控制台各有不足；工作区里 `wt-go` 已在用 `github.com/KiLiMe/mygo` 的分支 `my-go-custom`（同一批补丁压在上游 v0.11.1 之上），用 `replace` 指过去，库与 `go tool mygo` 就来自同一处。
+**背景**：上游 `github.com/egoist/mygo` 的行尾、剪贴板、控制台各有不足；工作区里 `wt-go` 已在用 `github.com/KiLiMe/mygo` 的分支 `my-go-custom-gtk3`（同一批补丁压在上游 v0.11.1 之上；fork 里 `my-go-custom` 与它同指一个提交），用 `replace` 指过去，库与 `go tool mygo` 就来自同一处。
 
 **决定**：`go.mod` 里 `require github.com/egoist/mygo v0.8.3` 与 `replace` 指向的 fork 提交（`v0.9.1-0.20261204082120-680cb128acef`）都和 `wt-go` 逐字一致，`go tool mygo` 的 `tool` 行同样在；import 路径不改，换版本只改 `replace` 那一行（`require` 的版本号在 `replace` 生效时只是占位，与 `wt-go` 保持一致是为了两边 diff 时能一眼看出是不是同一个）。
 
@@ -159,7 +159,7 @@
 
 **背景**：mygo 1.0 的保留式 UI 只提供 GTK 4.14+ 的 Linux 后端，`libgtk-4.so.1` 是硬编码；目标环境仍以 GTK 3 为主。1.0 的迁移涉及 31 个 sumi 文件与整层 `ui.Signal` API，不是能靠编译开关回退的依赖升级。
 
-**决定**：fork 的 `my-go-custom` 回到 mygo 1.0 之前的 `680cb128`（GTK 3 + 同一批自有提交）；sumi 回到 `30a1fac^` 的即时模式 UI，更新依赖 pin，并把之后仍适用的字体、INI、项目主页、标签省略与文件关联补回来。字体选择在旧设置页上用 `SettingChoice` 的左右箭头，而不是 1.0 的下拉。
+**决定**：fork 的 `my-go-custom-gtk3` 回到 mygo 1.0 之前的 `680cb128`（GTK 3 + 同一批自有提交）；sumi 回到 `30a1fac^` 的即时模式 UI，更新依赖 pin，并把之后仍适用的字体、INI、项目主页、标签省略与文件关联补回来。字体选择在旧设置页上用 `SettingChoice` 的左右箭头，而不是 1.0 的下拉。
 
 **后果**：Linux 只需 GTK 3（原生 UI 不加载 WebKitGTK 4.1）；代价是失去 1.0 的保留式 UI 与 GTK 4 的 Vulkan 渲染路径。以后若再迁 1.0，需要重做这次回退，而不是改一行依赖。
 
