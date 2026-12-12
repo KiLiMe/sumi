@@ -39,7 +39,7 @@ func TestDoRunsTheChoicesTheBarOffers(t *testing.T) {
 		t.Errorf("encoding %q after encoding:%s, want %s", got, codec.UTF16LE, codec.UTF16LE)
 	}
 	a.Do("zoom:125")
-	if got := zoomPercent(a.settings.FontSize); got != 125 {
+	if got := a.tabs[0].zoomOf(); got != 125 {
 		t.Errorf("zoom %d after zoom:125, want 125", got)
 	}
 }

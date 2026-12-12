@@ -31,6 +31,9 @@ type Tab struct {
 	// Unlit marks such a text: the scheme is not coloring it, and the bar
 	// says so rather than leaving the name to be read as a scheme at work.
 	Unlit bool
+	// Zoom is how large the text of this tab is drawn, in percent of the size
+	// of the settings: 100 is that size itself.
+	Zoom int
 	// Loading tells whether the text is still being read: the counts wait
 	// for it rather than claiming an empty file.
 	Loading bool
@@ -69,8 +72,6 @@ type State struct {
 	Active int
 	// Message is the line the app has to say, "" for none.
 	Message string
-	// Zoom is the size of the text as a percentage of the normal one.
-	Zoom int
 	// Encodings are the encodings the bar offers to write the file with:
 	// the list is the app's, so the bar does not carry a second one.
 	Encodings []string

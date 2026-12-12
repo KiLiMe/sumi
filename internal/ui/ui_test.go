@@ -81,7 +81,8 @@ func TestModifiedTabShowsADot(t *testing.T) {
 func TestStatusBarSaysWhereTheCaretIs(t *testing.T) {
 	acts := &recorder{}
 	tab := tabOf("notes.txt", "alpha\nbeta")
-	s := State{Tabs: []Tab{tab}, Message: "hello", Zoom: 100}
+	tab.Zoom = 100
+	s := State{Tabs: []Tab{tab}, Message: "hello"}
 	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
 	for _, want := range []string{"Line 1/2", "Col 1", "Chars 1/0", "Sel lines 0", "100%", "10 bytes", "hello"} {
 		if !tt.HasText(want) {
@@ -149,7 +150,8 @@ func TestStatusBarOpensTheEncodings(t *testing.T) {
 	acts := &recorder{}
 	tab := tabOf("notes.txt", "alpha")
 	tab.Encoding = "UTF-8"
-	s := State{Tabs: []Tab{tab}, Zoom: 100, Encodings: []string{"UTF-8", "GB18030"}}
+	tab.Zoom = 100
+	s := State{Tabs: []Tab{tab}, Encodings: []string{"UTF-8", "GB18030"}}
 	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
 
 	if _, ok := tt.Find("GB18030"); ok {
@@ -171,7 +173,8 @@ func TestStatusBarOpensTheEncodings(t *testing.T) {
 func TestStatusBarOpensTheLineEndings(t *testing.T) {
 	acts := &recorder{}
 	tab := tabOf("notes.txt", "alpha")
-	s := State{Tabs: []Tab{tab}, Zoom: 100}
+	tab.Zoom = 100
+	s := State{Tabs: []Tab{tab}}
 	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
 
 	if err := tt.Click("LF"); err != nil {

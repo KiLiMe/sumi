@@ -10,35 +10,50 @@ import (
 	"sumi/internal/store"
 )
 
-// TestZoomStepsTheSizeOfTheText: a step is one DIP, the bar counts it from
-// the size of a fresh install, and the window's limits hold the ends.
-func TestZoomStepsTheSizeOfTheText(t *testing.T) {
+// TestZoomStepsTheSizeOfTheTextOfOneTab: a step is ten percent of the settings'
+// size, the tab in front is the one it grows, and the window's limits hold the
+// ends — the settings themselves are not touched (ADR-025).
+func TestZoomStepsTheSizeOfTheTextOfOneTab(t *testing.T) {
 	noRealSettings(t)
 	a := &App{settings: store.Default()}
-	a.tabs = []*tab{a.newTab("notes.txt", "notes.txt", codec.Decoded{Text: "alpha"})}
+	a.tabs = []*tab{
+		a.newTab("one.txt", "one.txt", codec.Decoded{Text: "alpha"}),
+		a.newTab("two.txt", "two.txt", codec.Decoded{Text: "beta"}),
+	}
 	a.active = 0
-	if got := zoomPercent(a.settings.FontSize); got != 100 {
-		t.Fatalf("a fresh install is at %d%%, want 100%%", got)
+	if got := a.tabs[0].zoomOf(); got != 100 {
+		t.Fatalf("a fresh tab is at %d%%, want 100%%", got)
 	}
 
 	a.ZoomIn()
-	if a.settings.FontSize != 14 || zoomPercent(a.settings.FontSize) != 108 {
-		t.Errorf("one step up is %v (%d%%), want 14 (108%%)", a.settings.FontSize, zoomPercent(a.settings.FontSize))
+	if got := a.tabs[0].zoomOf(); got != 110 {
+		t.Errorf("one step up is %d%%, want 110%%", got)
 	}
-	if got := a.tabs[0].st.Font.Size; got != 14 {
-		t.Errorf("the tab's text is %v, want 14", got)
+	if got := a.tabs[0].st.Font.Size; got != 14.3 {
+		t.Errorf("the tab's text is %v, want the 14.3 that 110%% of 13 names", got)
+	}
+	if got := a.tabs[1].zoomOf(); got != 100 {
+		t.Errorf("the other tab is at %d%%, want the 100 it was left at", got)
+	}
+	if a.settings.FontSize != store.Default().FontSize {
+		t.Errorf("the settings say %v, want the zoom to stay out of them", a.settings.FontSize)
 	}
 
 	a.ResetZoom()
-	if a.settings.FontSize != zoomBase {
-		t.Errorf("actual size is %v, want %v", a.settings.FontSize, float32(zoomBase))
+	if got := a.tabs[0].st.Font.Size; got != store.Default().FontSize {
+		t.Errorf("actual size is %v, want the settings' %v", got, store.Default().FontSize)
 	}
 
 	for range 100 {
 		a.ZoomOut()
 	}
-	if a.settings.FontSize != store.MinFontSize {
-		t.Errorf("zooming out stops at %v, got %v", float32(store.MinFontSize), a.settings.FontSize)
+	// The smallest size the window shows is the end of the zoom, and the bar
+	// says the percent that goes with it rather than one the text has not.
+	if got := a.tabs[0].st.Font.Size; got != store.MinFontSize {
+		t.Errorf("zooming out stops at %v, got %v", float32(store.MinFontSize), got)
+	}
+	if got, want := a.tabs[0].zoomOf(), clampZoom(0, a.settings.FontSize); got != want {
+		t.Errorf("the bar says %d%%, want the %d%% of the smallest size", got, want)
 	}
 }
 

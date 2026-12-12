@@ -2,7 +2,6 @@ package app
 
 import (
 	"log"
-	"math"
 
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
@@ -58,14 +57,17 @@ func (a *App) saveSettings() {
 	a.sideWidthDirty = false
 }
 
-// apply gives one tab the options of the settings: the fields the editor
-// has, each set by the field that names it.
+// apply gives one tab the options of the settings: the fields the editor has,
+// each set by the field that names it, and then the size of the text, which is
+// the size of the settings times the zoom of the tab and so is nobody's field
+// alone (ADR-025).
 func (a *App) apply(t *tab) {
 	for _, p := range prefs {
 		if p.apply != nil {
 			p.apply(t.st, a.settings)
 		}
 	}
+	t.st.Font.Size = t.fontSize(a.settings)
 }
 
 // ToggleWrap, ToggleLineNumbers and ToggleWhitespace turn a switch of the
@@ -84,36 +86,4 @@ func (a *App) ToggleFullScreen() {
 	}
 	a.win.ToggleFullScreen()
 	a.refresh()
-}
-
-// zoomBase is the font size the status bar calls 100%: the size of a
-// machine that never ran the editor.
-var zoomBase = store.Default().FontSize
-
-// ZoomIn, ZoomOut and ResetZoom step the size of the text of every tab by
-// one DIP, and keep the choice.
-func (a *App) ZoomIn()    { a.setFontSize(a.settings.FontSize + 1) }
-func (a *App) ZoomOut()   { a.setFontSize(a.settings.FontSize - 1) }
-func (a *App) ResetZoom() { a.setFontSize(zoomBase) }
-
-// SetZoom gives the text the size that percent of the normal one names, as
-// the status bar offers it.
-func (a *App) SetZoom(percent int) {
-	a.setFontSize(zoomBase * float32(percent) / 100)
-}
-
-// setFontSize gives every tab size, within what the window can show, and
-// writes the settings when it changed something.
-func (a *App) setFontSize(size float32) {
-	size = min(max(size, store.MinFontSize), store.MaxFontSize)
-	if size == a.settings.FontSize {
-		return
-	}
-	a.settings.FontSize = size
-	a.settingsChanged()
-}
-
-// zoomPercent is the size of the text as the status bar says it.
-func zoomPercent(size float32) int {
-	return int(math.Round(float64(size) / float64(zoomBase) * 100))
 }

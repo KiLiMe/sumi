@@ -270,3 +270,26 @@
 - **P1 恢复副本**：`internal/draft` + `internal/app/drafts.go` + `sys.DraftsDir`/`ClearDrafts`，失败码 `E308/E309`，设置 `keepUnsaved`，`drafts/` 的布局与恢复口径见 `docs/配置参考.md`。实现时定下的几处细节：副本在主线程写（停手之后那一次，最多一帧的代价，换来没有 goroutine 与版本竞态）；`draftWanted` 里也问了设置，所以关掉之后连“想抄”都不成立；恢复顺序是先会话后副本，副本能贴进会话已经开好的标签。
 - **P2 保存前备份**：`sys.CopyFile`（流式复制，与 `WriteText` 同一个临时文件 + rename 的原子写）在 `save` 写盘前把旧内容复制成 `<path>.bak`，失败码 `E310`；复制失败只记日志，保存照做。设置 `backupOnSave`，默认关（ADR 的理由不变）。
 - **P3 定时保存**：`internal/app/autosave.go` 的 `armAutoSave` 用一个 `time.AfterFunc` 链（不引 ticker），到点 `autoSave` 把有改动、有文件的标签按普通保存写回；写之前先问 `fileMoved`（`confirmOverwrite` 现在也用它），被别的程序改过的文件跳过而不是问一句——定时器里没有问句的位置。设置 `autoSaveMinutes`（0–60，0 = 关）。另加一条 `fileGone`：文件被删掉时也跳过，定时器不该把用户删掉的文件写回来。
+
+## ADR-025 查找词与缩放跟着标签走
+
+**背景**：代码导读待办第 1 条「为每个标签分别记住查找词和缩放」。现在两样都是窗口的：
+
+- 查找面板整个窗口一个（`ui.SearchPanel`），`p.query` 是窗口的：切标签时 `Follow` 把窗口的查找词塞进新标签，于是翻回上一个标签，词已经被换掉；一个标签里改过的词，别的标签也跟着变。
+- 缩放直接改 `settings.json` 的 `fontSize`（`setFontSize` → `settingsChanged`），放大一个标签等于放大全部，而且重启之后还是那个大小。状态栏的百分比以 13 DIP 为 100%（`zoomBase`），所以把字号设成 15 的人看到的是 115%。
+
+**决定**：
+
+1. **查找词按标签记**。`editor.State` 本来就每个标签一份 `FindQuery`，sumi 之前每次都用窗口那一份把它盖掉。现在 `SearchPanel.attach` 的词一律取自标签自己（`state.FindQuery().Text`），选项（区分大小写、整词、正则）仍是窗口的——那是「怎么找」，不是「找什么」。
+   - 一个从没搜过的标签打开查找时字段是空的：这是「每个文件找的东西不同」的直接结果。想沿用上一个词，历史下拉里有（历史仍是窗口的，见 ADR-009 的口径）。
+   - 替换文本不做成每标签一份：它与查找词历史成对，跨文件复用是常态。
+2. **缩放按标签记**：`tab.zoom`（百分比，`0` 与 `100` 都是「设置里的字号」）。正文的字号 = `settings.fontSize × zoom/100`，夹在 6–48。
+   - `settings.fontSize` 回到它本来的意思：**100% 的字号**。状态栏的百分比从此说的是这个标签的缩放，不再是「相对 13 的比值」（`zoomBase` 与 `zoomPercent` 随之下岗）。
+   - `ZoomIn`/`ZoomOut` 每次 10%，`ResetZoom` 回 100%；状态栏那四档（80/100/125/150）照旧，只是作用在当前标签。
+   - 缩放**不写 `settings.json`**：它是视图状态，跟标签走。改设置页的字号会按新的基数重算每个标签的字号（缩放比例不动）。
+   - 缩放存进会话（**version 4**，`zoom`，`omitempty`，100 不写）：与编码、语法一样，是文件本身说不出来的东西（ADR-023 的口径）。无标题标签的缩放不跨启动保留——会话只记有路径的标签。
+   - 缩放的上下限由字号能显示的范围推出来（`MinFontSize/fontSize` 到 `MaxFontSize/fontSize`），免得百分比说一个正文没有的大小。
+
+**后果**：翻标签不再丢各自的查找词，代价是从没搜过的标签打开查找时字段是空的（历史还在下拉里）；缩放从「一个设置」变成「每个标签的视图状态」，不再随设置持久化，而是随会话回来，超过上限的按下不再有效（状态栏不会显示一个正文没有的百分比）。`apply` 每帧不再只是把设置抄进去：字号要按标签的缩放算，所以字号这一项从 `pref.apply` 挪到了 `App.apply` 的最后一步。
+
+**落地状态**：两段都已实现。查找词那段是 `SearchPanel.attach` 的一处改写（词取自标签的 `FindQuery().Text`，选项与历史仍是窗口的）；缩放那段新增 `internal/app/zoom.go`（`tab.zoom`、`fontSize`、`clampZoom`），`pref.apply` 只管字体家族、字号在 `App.apply` 最后按标签算，状态栏的百分比从 `State.Zoom` 挪到 `ui.Tab.Zoom`，会话升到 **version 4**（`zoom`，100 不写）。缩放的上下限按字号能显示的范围向外取整，再由 `fontSize` 夹一次，所以 `Ctrl+-` 按到底正好停在 6 DIP、状态栏的百分比也不会说一个正文没有的大小。

@@ -85,7 +85,7 @@ func TestSessionOfAnotherVersionIsAnError(t *testing.T) {
 // it, so that a choice the file itself cannot give back survives a restart.
 func TestSessionKeepsTheEncodingAndTheScheme(t *testing.T) {
 	want := Session{Files: []File{
-		{Path: "/notes/a.txt", Caret: 3, Encoding: "GB18030", Language: "Go"},
+		{Path: "/notes/a.txt", Caret: 3, Encoding: "GB18030", Language: "Go", Zoom: 150},
 		{Path: "/notes/b.txt", Encoding: "UTF-8"},
 	}, Active: 1}
 	data, err := Marshal(want)
@@ -100,11 +100,29 @@ func TestSessionKeepsTheEncodingAndTheScheme(t *testing.T) {
 		t.Fatalf("the session holds %d files, want 2", len(got.Files))
 	}
 	first, second := got.Files[0], got.Files[1]
-	if first.Caret != 3 || first.Encoding != "GB18030" || first.Language != "Go" {
-		t.Errorf("the first file reads %+v, want its caret, encoding and scheme", first)
+	if first.Caret != 3 || first.Encoding != "GB18030" || first.Language != "Go" || first.Zoom != 150 {
+		t.Errorf("the first file reads %+v, want its caret, encoding, scheme and zoom", first)
 	}
 	if second.Encoding != "UTF-8" || second.Language != "" {
 		t.Errorf("the second file reads %+v, want its encoding and no scheme", second)
+	}
+}
+
+// TestSessionOfVersion3IsReadWithoutZoom: a session from before the window wrote
+// the zoom is read with the size of the settings, as if every tab said 100%.
+func TestSessionOfVersion3IsReadWithoutZoom(t *testing.T) {
+	got, err := Parse([]byte(`{"version": 3, "files": [{"path": "/a", "encoding": "UTF-8"}], "active": 0}`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if len(got.Files) != 1 || got.Files[0].Encoding != "UTF-8" {
+		t.Fatalf("the session holds %v, want the file with its encoding", got.Files)
+	}
+	if got.Files[0].Zoom != 0 {
+		t.Errorf("a version 3 file gives zoom %d, want none", got.Files[0].Zoom)
+	}
+	if got.Version != Version {
+		t.Errorf("the session reads as version %d, want %d", got.Version, Version)
 	}
 }
 

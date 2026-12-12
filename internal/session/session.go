@@ -10,10 +10,10 @@ import (
 )
 
 // Version is the format this package writes. Version 1 named its files
-// without their carets, and version 2 without the encoding and the scheme the
-// window was told to use; those files are still read, and written again as
-// version 3.
-const Version = 3
+// without their carets, version 2 without the encoding and the scheme the
+// window was told to use, and version 3 without the zoom of the text; those
+// files are still read, and written again as version 4.
+const Version = 4
 
 // File is one file a session holds: where it is, where the caret was, and what
 // the window was told about how to read and write it.
@@ -33,6 +33,10 @@ type File struct {
 	// a scheme a file's name and text do not lead to cannot be found again.
 	// "" leaves it to the file.
 	Language string `json:"language,omitempty"`
+	// Zoom is how large the text of the tab was drawn, in percent of the size
+	// of the settings. It is the tab's own, and the settings do not say it
+	// (ADR-025); omitted, and the size of the settings is what it was.
+	Zoom int `json:"zoom,omitempty"`
 }
 
 // UnmarshalJSON reads a File, and also the bare path a version 1 session
@@ -74,8 +78,8 @@ func Parse(data []byte) (Session, error) {
 		return Session{}, err
 	}
 	// Older versions are read as far as they go: their files have no carets
-	// (1), and no encoding or scheme (2). A newer one is not read at all: its
-	// fields may mean something else.
+	// (1), no encoding or scheme (2), and no zoom (3). A newer one is not read
+	// at all: its fields may mean something else.
 	if s.Version < 1 || s.Version > Version {
 		return Session{}, fmt.Errorf("session version %d, want %d or older", s.Version, Version)
 	}

@@ -4,7 +4,6 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"sumi/internal/i18n"
@@ -12,10 +11,12 @@ import (
 	uiw "sumi/internal/ui"
 )
 
-// applyEditorFont gives an editor the font of the settings: the family the
-// page picks, or the system's monospaced one when it picks none.
+// applyEditorFont gives an editor the family of the settings: the one the page
+// picks, or the system's monospaced one when it picks none. The size is not the
+// settings' alone — it is that size times the zoom of the tab — so it is set in
+// App.apply, after every field has had its say.
 func applyEditorFont(st *editor.State, s store.Settings) {
-	st.Font = ui.Font{Family: s.FontFamily, Size: s.FontSize}
+	st.Font.Family = s.FontFamily
 }
 
 // themes are the values settings.json takes for the appearance, in the order

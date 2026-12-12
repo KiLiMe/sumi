@@ -40,6 +40,10 @@ type tab struct {
 	// unlit marks a text whose longest line is too long to lay out in colors:
 	// the editor draws it plainly, and the bar says so beside the scheme.
 	unlit bool
+	// zoom is how large the text of this tab is drawn, in percent of the size of
+	// the settings: 0 and 100 are that size itself. It is the tab's own, so that
+	// enlarging one file's text does not enlarge the next one's (ADR-025).
+	zoom int
 	// draftID names the recovery copy of the unsaved text of this tab, "" while
 	// it has none. draftCopy is the version of the text the copy holds,
 	// draftSeen the last one looked at, and draftIdleAt/draftFirstAt when the
@@ -244,6 +248,10 @@ const backupSuffix = ".bak"
 // user asked to write, and the code says what the copy went wrong with (E310).
 func (a *App) backUp(path string) {
 	if !a.settings.BackupOnSave {
+		return
+	}
+	// A file that is not there has nothing to keep: the first save writes it.
+	if st, err := sys.Stat(path); err != nil || !st.Known() {
 		return
 	}
 	if err := sys.CopyFile(path, path+backupSuffix); err != nil {

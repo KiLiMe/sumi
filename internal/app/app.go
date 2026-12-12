@@ -165,6 +165,7 @@ func (a *App) state() uiw.State {
 			Ending:   t.ending,
 			Language: t.lang,
 			Unlit:    t.unlit,
+			Zoom:     t.zoomOf(),
 			Loading:  t.loading,
 			Stats:    t.stats,
 		}
@@ -177,7 +178,6 @@ func (a *App) state() uiw.State {
 		Tabs:      tabs,
 		Active:    a.active,
 		Message:   a.message,
-		Zoom:      zoomPercent(a.settings.FontSize),
 		Theme:     a.settings.Theme,
 		Encodings: encodingNames,
 		Side:      a.sideState(),

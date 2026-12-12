@@ -69,7 +69,7 @@ func statusBar(c *ui.Context, s State, tab Tab, m *barMenus, acts Actions) {
 		rule(c, t)
 		choiceCell(c, t, lineEndingName(tab.Ending), &m.ending, endingChoices(acts, tab.Ending))
 		rule(c, t)
-		choiceCell(c, t, i18n.F("statusZoom", map[string]any{"percent": s.Zoom}), &m.zoom, zoomChoices(acts, s.Zoom))
+		choiceCell(c, t, i18n.F("statusZoom", map[string]any{"percent": tab.Zoom}), &m.zoom, zoomChoices(acts, tab.Zoom))
 		rule(c, t)
 		cell(c, i18n.F("statusBytes", map[string]any{"count": number(buf.Len(), !tab.Loading)}), t.TextMuted)
 	})

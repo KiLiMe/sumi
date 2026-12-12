@@ -226,3 +226,42 @@ func TestASessionNamingAnUnknownEncodingLeavesTheFilesOwn(t *testing.T) {
 		t.Error("a name the window does not know counts as a change to save")
 	}
 }
+
+// TestTheZoomOfATabComesBackWithTheSession: the zoom is the tab's own and not a
+// setting, so the session is what keeps it; a tab drawn at the settings' size
+// says nothing about it (ADR-025).
+func TestTheZoomOfATabComesBackWithTheSession(t *testing.T) {
+	noRealSettings(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "notes.txt")
+	if err := os.WriteFile(path, []byte("alpha\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+
+	a := &App{settings: store.Default()}
+	a.open(path)
+	a.SetZoom(150)
+	files, _ := a.sessionFiles()
+	if files[0].Zoom != 150 {
+		t.Fatalf("the session says zoom %d, want 150", files[0].Zoom)
+	}
+
+	b := &App{settings: store.Default()}
+	b.open(path)
+	if got := b.tabs[0].zoomOf(); got != 100 {
+		t.Fatalf("the tab opens at %d%%, want the settings' 100%%", got)
+	}
+	b.restoreTab(b.tabs[0], files[0])
+	if got := b.tabs[0].zoomOf(); got != 150 {
+		t.Errorf("the tab came back at %d%%, want 150%%", got)
+	}
+	if got, want := b.tabs[0].st.Font.Size, store.Default().FontSize*1.5; got != want {
+		t.Errorf("the text came back at %v, want %v", got, want)
+	}
+
+	c := &App{settings: store.Default()}
+	c.open(path)
+	if files, _ := c.sessionFiles(); files[0].Zoom != 0 {
+		t.Errorf("a tab at the settings' size records zoom %d, want none", files[0].Zoom)
+	}
+}

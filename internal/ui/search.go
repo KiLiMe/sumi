@@ -76,7 +76,7 @@ func (p *SearchPanel) Bind(state *editor.State, changed func(), closeWindow func
 func (p *SearchPanel) Open(state *editor.State, replace bool) {
 	if !p.open {
 		p.open = true
-		p.attach(state, true)
+		p.attach(state)
 	}
 	p.SetMode(replace)
 }
@@ -93,14 +93,20 @@ func (p *SearchPanel) Close() {
 	p.result = searchResult{}
 }
 
-// Follow retargets an open tool window when the user switches editor tabs.
+// Follow retargets an open tool window when the user switches editor tabs: it
+// shows the query that tab was searched with, since what one file is searched
+// for is not what the next one is (ADR-025).
 func (p *SearchPanel) Follow(state *editor.State) {
 	if p.open && p.state != state {
-		p.attach(state, false)
+		p.attach(state)
 	}
 }
 
-func (p *SearchPanel) attach(state *editor.State, seed bool) {
+// attach points the panel at a tab: the text it shows is the tab's own, and the
+// options — case, word, regular expression — are the window's, since they say
+// how to search rather than what for. The histories stay the window's too: they
+// are what has been looked for, not what is being looked for here.
+func (p *SearchPanel) attach(state *editor.State) {
 	p.state = state
 	p.pending = 0
 	p.showTotal = false
@@ -113,14 +119,9 @@ func (p *SearchPanel) attach(state *editor.State, seed bool) {
 	p.version = state.Buffer.Version()
 	p.observed = state.Selections()
 	p.selections = scopeOf(p.observed)
-	if seed {
-		state.SetFindQuery(p.query)
-	}
-	state.Run(editor.Find)
-	if seed {
-		p.query.Text = state.FindQuery().Text
-	}
+	p.query.Text = state.FindQuery().Text
 	state.SetFindQuery(p.query)
+	state.Run(editor.Find)
 }
 
 // scopeOf is the selections a replace in the selection may touch: the ones

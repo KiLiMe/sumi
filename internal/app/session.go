@@ -39,6 +39,11 @@ func (a *App) sessionFiles() (files []session.File, active int) {
 		if t.langChosen {
 			f.Language = t.lang
 		}
+		// The zoom is the tab's, and 100% is what the settings say: only a tab
+		// drawn at another size has anything to record.
+		if zoom := t.zoomOf(); zoom != 100 {
+			f.Zoom = zoom
+		}
 		files = append(files, f)
 	}
 	return files, active
@@ -192,6 +197,10 @@ func (a *App) restoreTab(t *tab, f session.File) {
 	if f.Language != "" {
 		t.setLanguage(languages.Named(f.Language))
 		t.langChosen = true
+	}
+	if f.Zoom > 0 && f.Zoom != t.zoomOf() {
+		t.zoom = f.Zoom
+		a.apply(t)
 	}
 	if f.Caret > 0 {
 		t.st.SetSelections(editor.Selection{Anchor: f.Caret, Head: f.Caret})
