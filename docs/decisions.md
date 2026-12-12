@@ -265,4 +265,8 @@
 - **fsnotify 一类常驻监控**：与 ADR-022 同一口径，不为这件事加一个常驻的文件观察者。
 
 **后果**：默认开着恢复副本，意味着配置目录里多一个 `drafts/`（便携副本会把它一起带走）；关窗的问句、保存的路径、原子写都不变。崩溃之后下次启动会多出若干“已修改”的标签与一句话，用户据此决定保存还是丢弃。4 MB 以上的未保存正文仍只在内存里，关窗照样要问——这是唯一没被副本兜住的口子，也是刻意的。
-**落地状态**：**P1 恢复副本已实现**（`internal/draft` + `internal/app/drafts.go` + `sys.DraftsDir`/`ClearDrafts`，失败码 `E308/E309`，设置页与 `settings.json` 的 `keepUnsaved`，`drafts/` 的布局与恢复口径见 `docs/配置参考.md`）。实现时定下的几处细节：副本在主线程写（停手之后那一次，最多一帧的代价，换来没有 goroutine 与版本竞态）；`draftWanted` 里也问了设置，所以关掉之后连“想抄”都不成立；恢复顺序是先会话后副本，副本能贴进会话已经开好的标签。P2（保存前备份）与 P3（定时保存）待做。
+**落地状态**：三段都已实现。
+
+- **P1 恢复副本**：`internal/draft` + `internal/app/drafts.go` + `sys.DraftsDir`/`ClearDrafts`，失败码 `E308/E309`，设置 `keepUnsaved`，`drafts/` 的布局与恢复口径见 `docs/配置参考.md`。实现时定下的几处细节：副本在主线程写（停手之后那一次，最多一帧的代价，换来没有 goroutine 与版本竞态）；`draftWanted` 里也问了设置，所以关掉之后连“想抄”都不成立；恢复顺序是先会话后副本，副本能贴进会话已经开好的标签。
+- **P2 保存前备份**：`sys.CopyFile`（流式复制，与 `WriteText` 同一个临时文件 + rename 的原子写）在 `save` 写盘前把旧内容复制成 `<path>.bak`，失败码 `E310`；复制失败只记日志，保存照做。设置 `backupOnSave`，默认关（ADR 的理由不变）。
+- **P3 定时保存**：`internal/app/autosave.go` 的 `armAutoSave` 用一个 `time.AfterFunc` 链（不引 ticker），到点 `autoSave` 把有改动、有文件的标签按普通保存写回；写之前先问 `fileMoved`（`confirmOverwrite` 现在也用它），被别的程序改过的文件跳过而不是问一句——定时器里没有问句的位置。设置 `autoSaveMinutes`（0–60，0 = 关）。另加一条 `fileGone`：文件被删掉时也跳过，定时器不该把用户删掉的文件写回来。

@@ -1170,6 +1170,26 @@ func (msgs Messages) SessionSaved(count string, path string) string {
 	return Catalog.Format(msgs.locale, "sessionSaved", map[string]any{"count": count, "path": path})
 }
 
+// SettingAutoSave says "Save changes every"
+// in the language the app shows.
+func SettingAutoSave() string { return In(i18n.Locale()).SettingAutoSave() }
+
+// SettingAutoSave says "Save changes every"
+// in the language of msgs.
+func (msgs Messages) SettingAutoSave() string {
+	return Catalog.Format(msgs.locale, "settingAutoSave", nil)
+}
+
+// SettingBackup says "Keep a .bak of the file before saving"
+// in the language the app shows.
+func SettingBackup() string { return In(i18n.Locale()).SettingBackup() }
+
+// SettingBackup says "Keep a .bak of the file before saving"
+// in the language of msgs.
+func (msgs Messages) SettingBackup() string {
+	return Catalog.Format(msgs.locale, "settingBackup", nil)
+}
+
 // SettingFileLabel says "Settings file:"
 // in the language the app shows.
 func SettingFileLabel() string { return In(i18n.Locale()).SettingFileLabel() }
@@ -1238,6 +1258,16 @@ func SettingLineNumbers() string { return In(i18n.Locale()).SettingLineNumbers()
 // in the language of msgs.
 func (msgs Messages) SettingLineNumbers() string {
 	return Catalog.Format(msgs.locale, "settingLineNumbers", nil)
+}
+
+// SettingMinutes says "{count} min"
+// in the language the app shows.
+func SettingMinutes(count string) string { return In(i18n.Locale()).SettingMinutes(count) }
+
+// SettingMinutes says "{count} min"
+// in the language of msgs.
+func (msgs Messages) SettingMinutes(count string) string {
+	return Catalog.Format(msgs.locale, "settingMinutes", map[string]any{"count": count})
 }
 
 // SettingOff says "Off"

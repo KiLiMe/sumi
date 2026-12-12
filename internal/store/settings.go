@@ -43,6 +43,12 @@ type Settings struct {
 	// KeepUnsaved keeps the text that was not saved in a recovery copy, so
 	// that a crash or a forced quit does not lose it (ADR-024).
 	KeepUnsaved bool `json:"keepUnsaved"`
+	// BackupOnSave copies the file to <path>.bak before a save writes over it:
+	// the one copy, of the version before the save.
+	BackupOnSave bool `json:"backupOnSave"`
+	// AutoSaveMinutes is how often a text with changes is written to its own
+	// file, in minutes. 0, the default, writes only when the user asks.
+	AutoSaveMinutes int `json:"autoSaveMinutes"`
 }
 
 // Default is the settings of a machine that never ran the editor.
@@ -65,6 +71,10 @@ const (
 	// leaves the text most of the window at its widest.
 	MinSideWidth float32 = 120
 	MaxSideWidth float32 = 800
+	// A periodic save may be off, or an hour apart at most: an editor that
+	// writes a file the user is not looking at should not be in a hurry.
+	MinAutoSaveMinutes = 0
+	MaxAutoSaveMinutes = 60
 )
 
 // Parse reads settings.json. A file that is not JSON, or says a field of
@@ -114,6 +124,8 @@ func Validate(s Settings) (Settings, []string) {
 	clamp("tabSize", float64(s.TabSize), MinTabSize, MaxTabSize, func(v float64) { s.TabSize = int(v) })
 	clamp("sideWidth", float64(s.SideWidth), float64(MinSideWidth), float64(MaxSideWidth),
 		func(v float64) { s.SideWidth = float32(v) })
+	clamp("autoSaveMinutes", float64(s.AutoSaveMinutes), MinAutoSaveMinutes, MaxAutoSaveMinutes,
+		func(v float64) { s.AutoSaveMinutes = int(v) })
 	switch s.Theme {
 	case "", "light", "dark":
 	default:

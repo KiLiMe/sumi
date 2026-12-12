@@ -167,9 +167,34 @@ func failed(code fault.Code, path string, err error) error {
 	return fmt.Errorf("%s: %w", fault.Line(code, path), err)
 }
 
+// CopyFile copies the file at from to to, for the backup a save keeps of the
+// file it is about to write (ADR-024): the bytes are streamed, so a file of any
+// size is copied with the memory of one buffer.
+func CopyFile(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return failed(fault.BackupFile, to, err)
+	}
+	defer in.Close()
+	return writeAtomicWith(to, fault.BackupFile, func(w io.Writer) error {
+		_, err := io.Copy(w, in)
+		return err
+	})
+}
+
 // writeAtomic writes data to path through a temporary file beside it, so a
 // crash mid-write leaves the old file rather than half of a new one.
 func writeAtomic(path string, data []byte, code fault.Code) error {
+	return writeAtomicWith(path, code, func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	})
+}
+
+// writeAtomicWith writes what write gives it to path through a temporary file
+// beside it: a crash mid-write leaves the old file rather than half of a new
+// one.
+func writeAtomicWith(path string, code fault.Code, write func(io.Writer) error) error {
 	fail := func(err error) error { return failed(code, path, err) }
 	mode := os.FileMode(0o644)
 	if info, err := os.Stat(path); err == nil {
@@ -183,7 +208,7 @@ func writeAtomic(path string, data []byte, code fault.Code) error {
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName) // a successful rename leaves nothing to remove
-	if _, err := tmp.Write(data); err != nil {
+	if err := write(tmp); err != nil {
 		tmp.Close()
 		return fail(err)
 	}

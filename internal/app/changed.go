@@ -128,10 +128,31 @@ func (a *App) confirmOverwrite(t *tab) bool {
 		// A tab that was never written has no file to conflict with.
 		return true
 	}
-	st, err := sys.Stat(t.path)
-	if err != nil || st == t.stamp {
+	if !a.fileMoved(t) {
 		// Gone, or as this window left it: writing is what it expects.
 		return true
 	}
 	return a.ask(mygo.MessageWarning, "overwriteTitle", "overwriteAsk", "overwrite", true, map[string]any{"name": t.title})
+}
+
+// fileGone says whether the file of the tab is no longer on the disk. A timer
+// that writes files must not write one back into existence behind the user's
+// back, however much the text in the window is theirs.
+func (a *App) fileGone(t *tab) bool {
+	if t.path == "" {
+		return false
+	}
+	_, err := sys.Stat(t.path)
+	return err != nil
+}
+
+// fileMoved says whether another program wrote the file of t since this window
+// read or saved it. A file that is gone is not a file that moved: there is
+// nothing of another program's to keep.
+func (a *App) fileMoved(t *tab) bool {
+	if t.path == "" || !t.stamp.Known() {
+		return false
+	}
+	st, err := sys.Stat(t.path)
+	return err == nil && st != t.stamp
 }

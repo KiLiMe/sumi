@@ -54,6 +54,9 @@ func (a *App) changeSetting(msg string) {
 	if s.KeepUnsaved != before.KeepUnsaved {
 		a.keepUnsavedChanged()
 	}
+	if s.AutoSaveMinutes != before.AutoSaveMinutes {
+		a.armAutoSave()
+	}
 	a.settingsChanged()
 }
 

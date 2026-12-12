@@ -25,6 +25,7 @@ const (
 
 	DraftWrite Code = "E308" // a recovery copy of unsaved text could not be written
 	DraftRead  Code = "E309" // the recovery copies could not be read
+	BackupFile Code = "E310" // a file could not be backed up before a save
 )
 
 // Meanings are the one-line meanings of the codes, in the language of the
@@ -45,6 +46,7 @@ var Meanings = map[Code]string{
 	OpenURL:       "a link could not be opened",
 	DraftWrite:    "a recovery copy of unsaved text could not be written",
 	DraftRead:     "the recovery copies could not be read",
+	BackupFile:    "a file could not be backed up before a save",
 }
 
 // Short is what the code means, in one line.

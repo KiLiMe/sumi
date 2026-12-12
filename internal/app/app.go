@@ -49,6 +49,8 @@ type App struct {
 	// draftsTimer the one timer that looks at that text again between frames.
 	drafts      draft.Index
 	draftsTimer *time.Timer
+	// autoSaveTimer is the timer of the periodic save, nil while it is off.
+	autoSaveTimer *time.Timer
 	// palette is the command palette over the window: closed, its items are
 	// empty.
 	palette      paletteState
@@ -124,6 +126,7 @@ func (a *App) start() {
 	// belongs to (ADR-024).
 	a.loadDrafts()
 	a.restoreDrafts()
+	a.armAutoSave()
 }
 
 // openArgs opens the files the program was started with — one tab each, the

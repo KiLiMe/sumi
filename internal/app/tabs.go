@@ -217,6 +217,7 @@ func (a *App) save(t *tab, path string) bool {
 	if path == t.path && !a.confirmOverwrite(t) {
 		return false
 	}
+	a.backUp(path)
 	if err := sys.WriteText(path, withEnding(t.buf.String(), t.ending), t.enc); err != nil {
 		a.say(i18n.F("saveFailed", map[string]any{"path": path}))
 		return false
@@ -231,6 +232,23 @@ func (a *App) save(t *tab, path string) bool {
 	a.message = ""
 	a.redraw()
 	return true
+}
+
+// backupSuffix is the name a save keeps the file it is about to write under,
+// when the settings ask for it: one copy, of the version before the save.
+const backupSuffix = ".bak"
+
+// backUp copies the file of a save to <path>.bak before the save writes over
+// it. A file that is not there has nothing to keep, and a copy that cannot be
+// made is said in the log rather than stopping the save: the text is what the
+// user asked to write, and the code says what the copy went wrong with (E310).
+func (a *App) backUp(path string) {
+	if !a.settings.BackupOnSave {
+		return
+	}
+	if err := sys.CopyFile(path, path+backupSuffix); err != nil {
+		log.Print(err.Error())
+	}
 }
 
 // stamp records what the file of t looks like now, as the window has just read

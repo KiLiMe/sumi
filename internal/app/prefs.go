@@ -132,6 +132,28 @@ var prefs = []pref{
 		value:  func(s store.Settings) string { return onOff(s.KeepUnsaved) },
 		change: func(s *store.Settings, _ int) bool { s.KeepUnsaved = !s.KeepUnsaved; return true },
 	},
+	{
+		name: "backupOnSave", kind: uiw.SettingSwitch, label: "settingBackup",
+		value:  func(s store.Settings) string { return onOff(s.BackupOnSave) },
+		change: func(s *store.Settings, _ int) bool { s.BackupOnSave = !s.BackupOnSave; return true },
+	},
+	{
+		name: "autoSaveMinutes", kind: uiw.SettingNumber, label: "settingAutoSave",
+		value: func(s store.Settings) string {
+			if s.AutoSaveMinutes == 0 {
+				return i18n.T("settingOff")
+			}
+			return i18n.F("settingMinutes", map[string]any{"count": s.AutoSaveMinutes})
+		},
+		change: func(s *store.Settings, dir int) bool {
+			next := s.AutoSaveMinutes + dir
+			if next < store.MinAutoSaveMinutes || next > store.MaxAutoSaveMinutes {
+				return false
+			}
+			s.AutoSaveMinutes = next
+			return true
+		},
+	},
 }
 
 // prefByName is the field of that name, nil for a name no field has.
