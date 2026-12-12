@@ -95,7 +95,7 @@ func TestEveryActionHasAHandler(t *testing.T) {
 // nothing else, so a handler cannot be reached by no one.
 func TestEveryHandlerIsAnActionOrAMessage(t *testing.T) {
 	// The ids the view sends back that are not actions of the catalog.
-	messages := map[string]bool{"paletteClose": true}
+	messages := map[string]bool{"paletteClose": true, "openSettingsFolder": true, "copySettingsPath": true}
 	named := make(map[string]bool, len(action.All))
 	for _, act := range action.All {
 		named[act.ID] = true

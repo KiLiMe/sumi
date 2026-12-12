@@ -69,19 +69,6 @@ var prefs = []pref{
 		apply: func(st *editor.State, s store.Settings) { st.LineHeight = s.LineHeight },
 	},
 	{
-		name: "tabSize", kind: uiw.SettingNumber, label: "settingTabSize",
-		value: func(s store.Settings) string { return strconv.Itoa(s.TabSize) },
-		change: func(s *store.Settings, dir int) bool {
-			next := s.TabSize + dir
-			if next < store.MinTabSize || next > store.MaxTabSize {
-				return false
-			}
-			s.TabSize = next
-			return true
-		},
-		apply: func(st *editor.State, s store.Settings) { st.TabSize = s.TabSize },
-	},
-	{
 		name: "theme", kind: uiw.SettingChoice, label: "settingTheme",
 		value: func(s store.Settings) string { return themeName(s.Theme) },
 		change: func(s *store.Settings, dir int) bool {
@@ -94,6 +81,19 @@ var prefs = []pref{
 		change: func(s *store.Settings, dir int) bool {
 			return stepChoice(&s.Language, append([]string{""}, i18n.Languages()...), dir)
 		},
+	},
+	{
+		name: "tabSize", kind: uiw.SettingNumber, label: "settingTabSize",
+		value: func(s store.Settings) string { return strconv.Itoa(s.TabSize) },
+		change: func(s *store.Settings, dir int) bool {
+			next := s.TabSize + dir
+			if next < store.MinTabSize || next > store.MaxTabSize {
+				return false
+			}
+			s.TabSize = next
+			return true
+		},
+		apply: func(st *editor.State, s store.Settings) { st.TabSize = s.TabSize },
 	},
 	{
 		name: "wrap", kind: uiw.SettingSwitch, label: "settingWrap",

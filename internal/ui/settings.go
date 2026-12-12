@@ -1,9 +1,13 @@
 package ui
 
 import (
+	"math"
+	"slices"
 	"strconv"
 
 	"github.com/egoist/mygo/ui"
+
+	"sumi/internal/i18n"
 )
 
 // SettingKind says how a line of the settings page is chosen.
@@ -13,8 +17,7 @@ const (
 	// SettingNumber steps through the values of a number, with the − and +
 	// buttons on its line.
 	SettingNumber SettingKind = iota
-	// SettingChoice picks one of a few named values, with the arrows that
-	// step through them.
+	// SettingChoice restricts the field to known options.
 	SettingChoice
 	// SettingSwitch turns something on or off, by a press on what it is.
 	SettingSwitch
@@ -29,8 +32,16 @@ type Setting struct {
 	// Label names the line to the user.
 	Label string
 	// Value is what is set now, as the line shows it.
-	Value string
-	Kind  SettingKind
+	Value          string
+	Kind           SettingKind
+	Group          string
+	Options        []string
+	Searchable, On bool
+	Number         NumberSetting
+}
+
+type NumberSetting struct {
+	Value, Min, Max, Step float64
 }
 
 // SettingsPage is the settings page: a card over the window, a line per
@@ -67,81 +78,74 @@ func settingMessage(name string, dir int) string {
 // that ran past the bottom would hide the one way out.
 func settingsPage(c *ui.Context, p SettingsPage, acts Actions) {
 	t := c.Theme()
-	ui.Overlay(c, func() {
-		ui.Box(c).Absolute().Fill().Center().Background(ui.RGBA(0, 0, 0, 0.35)).Children(func() {
-			ui.Column(c).Width(460).MaxHeightPercent(94).Padding(20, 18).Gap(2).Radius(10).Background(t.Surface).
-				Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.35)).Children(func() {
-				ui.Text(c, p.Title).FontSize(15).Bold().TextColor(t.Text).Padding(0, 0, 0, 10)
-				ui.Scroll(c).Grow(1).Shrink(1).Width(420).Children(func() {
-					for _, row := range p.Rows {
-						settingLine(c, t, row, acts)
-					}
-				})
-				if p.File != "" {
-					ui.Text(c, p.FileLabel+" "+p.File).FontSize(11).SingleLine().Ellipsis("…").
-						TextColor(t.TextMuted).Padding(0, 10, 0, 0)
+	open := true
+	ui.DialogBase(c, &open, func(back, panel ui.Element) {
+		back.Background(ui.RGBA(0, 0, 0, 0.35))
+		_, height := c.Size()
+		panel.Width(480).MaxHeight(height*0.94).Padding(18, 16).Gap(8).Radius(10).Background(t.Surface).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.35))
+		ui.Text(c, p.Title).FontSize(16).Bold().TextColor(t.Text)
+		ui.Scroll(c).Grow(1).Shrink(1).FillWidth().Children(func() {
+			for _, row := range p.Rows {
+				if row.Group != "" {
+					ui.Text(c, row.Group).Bold().FontSize(12).TextColor(t.Accent).Padding(0, 10, 0, 4)
 				}
-				ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Padding(0, 12, 0, 0).Children(func() {
-					button(c, t, p.Done, func() { acts.Do("preferences") })
-				})
-			})
+				settingLine(c, t, row, acts)
+			}
+		})
+		if p.File != "" {
+			ui.Text(c, p.FileLabel+" "+p.File).FontSize(11).SingleLine().TruncateMiddle().Tooltip(p.File).TextColor(t.TextMuted)
+		}
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
+			if p.File != "" {
+				for _, id := range []string{"openSettingsFolder", "copySettingsPath"} {
+					if ui.Button(c, i18n.T(id)).Clicked() {
+						acts.Do(id)
+					}
+				}
+			}
+			ui.Box(c).Grow(1)
+			if ui.Button(c, p.Done).Clicked() {
+				open = false
+			}
 		})
 	})
+	if !open {
+		acts.Do("preferences")
+	}
 }
 
-// settingLine draws one line: its name on the left and what is set now on
-// the right, with what changes it beside it. A switch answers a press on the
-// whole line, since the line is what it turns over.
 func settingLine(c *ui.Context, t *ui.Theme, row Setting, acts Actions) {
-	line := ui.Row(c).FillWidth().Height(32).AlignItems(ui.Center)
-	if row.Kind == SettingSwitch {
-		line.OnClick(func() { acts.Do(settingMessage(row.Name, 0)) })
-	}
-	line.Children(func() {
-		ui.Text(c, row.Label).FontSize(13).SingleLine().TextColor(t.Text).Grow(1)
+	ui.Row(c).FillWidth().Height(38).AlignItems(ui.Center).Gap(6).Padding(0, 0, 10, 0).Children(func() {
+		label := ui.Text(c, row.Label).FontSize(13).SingleLine().Ellipsis("…").Tooltip(row.Label).TextColor(t.Text).Grow(1)
 		switch row.Kind {
-		case SettingNumber, SettingChoice:
-			// The arrows carry the name of what they move, so that a reader
-			// of the page hears which line they belong to.
-			step := func(dir int, glyph string) {
-				b := ui.Box(c).Size(24, 24).Radius(4).Center().Label(row.Label + " " + glyph).Shrink(0).
-					Background(t.Surface).OnClick(func() {
-					acts.Do(settingMessage(row.Name, dir))
-				})
-				if b.Hovered() {
-					b.Background(t.Border)
-				}
-				b.Children(func() {
-					ui.Text(c, glyph).FontSize(12).TextColor(t.Text)
-				})
-			}
-			step(-1, "◂")
-			ui.Text(c, row.Value).FontSize(13).SingleLine().Width(96).TextAlign(ui.Center).
-				TextColor(t.Accent)
-			step(1, "▸")
 		case SettingSwitch:
-			// The line itself answers the press; the chip only shows what is
-			// set, lit when it is on.
-			chip := ui.Box(c).Height(24).Padding(8, 4).Radius(4).Center().
-				Background(t.Surface)
-			if line.Hovered() {
-				chip.Background(t.Border)
+			toggle := func() { acts.Do(settingMessage(row.Name, 0)) }
+			label.OnClick(toggle)
+			on := row.On
+			ui.Switch(c, &on).Label(row.Label)
+			if on != row.On {
+				toggle()
 			}
-			chip.Children(func() {
-				ui.Text(c, row.Value).FontSize(13).TextColor(t.Accent)
-			})
+		case SettingChoice:
+			choice := row.Value
+			selectOption := ui.Select
+			if row.Searchable {
+				selectOption = ui.Combobox
+			}
+			selectOption(c, &choice, row.Options).Width(194).Label(row.Label)
+			from, to := slices.Index(row.Options, row.Value), slices.Index(row.Options, choice)
+			if from >= 0 && to >= 0 && from != to {
+				acts.Do(settingMessage(row.Name, to-from))
+			}
+		case SettingNumber:
+			n := row.Number
+			value := n.Value
+			ui.NumberInput(c, &value, n.Min, n.Max, n.Step).Width(128).Label(row.Label)
+			if value != n.Value {
+				if delta := int(math.Round((value - n.Value) / n.Step)); delta != 0 {
+					acts.Do(settingMessage(row.Name, delta))
+				}
+			}
 		}
-	})
-}
-
-// button is a pressable label, as the page's one button is.
-func button(c *ui.Context, t *ui.Theme, label string, on func()) {
-	b := ui.Box(c).Height(28).Padding(14, 4).Radius(5).Center().Label(label).
-		Background(t.Surface).OnClick(on)
-	if b.Hovered() {
-		b.Background(t.Border)
-	}
-	b.Children(func() {
-		ui.Text(c, label).FontSize(13).TextColor(t.Text)
 	})
 }

@@ -42,10 +42,8 @@ func TestTabsAreClickedAndClosed(t *testing.T) {
 	if !tt.HasText("one.go") || !tt.HasText("two.md") {
 		t.Fatalf("texts %q: the tab strip names the tabs", tt.Texts())
 	}
-	// A tab keeps one mark's width: a cross under the pointer, nothing
-	// without it, so the names do not shift as the pointer moves.
-	if _, ok := tt.Find("×"); ok {
-		t.Fatalf("texts %q: no tab is hovered, so no cross shows", tt.Texts())
+	if !tt.HasText("×") {
+		t.Fatal("close targets must be visible before hovering")
 	}
 	if err := tt.Click("two.md"); err != nil {
 		t.Fatal(err)
@@ -65,16 +63,15 @@ func TestTabsAreClickedAndClosed(t *testing.T) {
 	}
 }
 
-// TestModifiedTabShowsADot keeps the change mark in the same slot as the
-// cross: a file with unsaved changes says so until the pointer offers to
-// close it.
 func TestModifiedTabShowsADot(t *testing.T) {
 	acts := &recorder{}
 	tab := tabOf("notes.txt", "alpha")
 	tab.Modified = true
 	s := State{Tabs: []Tab{tab}}
 	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
-	if !tt.HasText("•") {
+	r, _ := tt.Find("notes.txt")
+	tt.Move(r.X+1, r.Y+1)
+	if !tt.HasText("•") || !tt.HasText("×") {
 		t.Errorf("texts %q: a changed file shows a dot", tt.Texts())
 	}
 }
@@ -250,5 +247,19 @@ func TestTabsAreReorderedByDragging(t *testing.T) {
 	}
 	if acts.selected != 0 {
 		t.Error("the drag counted as a click on the tab it started from")
+	}
+}
+
+func TestMiddleButtonClosesBackgroundTab(t *testing.T) {
+	acts := &recorder{closed: -1, selected: -1}
+	s := State{Tabs: []Tab{tabOf("first", ""), tabOf("second", "")}}
+	tt := ui.NewTester(View(func() State { return s }, acts), 520, 320)
+	r, _ := tt.Find("second")
+	tt.PressButton(2, r.X+r.W/2, r.Y+r.H/2)
+	tt.Frame()
+	tt.ReleaseButton(2, r.X+r.W/2, r.Y+r.H/2)
+	tt.Frame()
+	if acts.closed != 1 || acts.selected != -1 {
+		t.Fatalf("closed %d, selected %d", acts.closed, acts.selected)
 	}
 }

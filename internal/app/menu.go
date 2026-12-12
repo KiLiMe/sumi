@@ -17,6 +17,11 @@ const projectHomeURL = "https://github.com/KiLiMe/sumi"
 // project page does not start a browser.
 var openExternal = mygo.Shell.OpenExternal
 
+func (a *App) installMenu() {
+	a.history = map[string]bool{"undo": a.enabled("undo"), "redo": a.enabled("redo")}
+	mygo.App.SetMenu(a.menu())
+}
+
 // menu is the menu bar, built from the action catalog: the id, the group
 // and the default key of an action live there, and this package only says
 // what choosing one does.
@@ -26,7 +31,10 @@ func (a *App) menu() *mygo.Menu {
 	}
 	item := func(id string) *mygo.MenuItem {
 		act, _ := action.ByID(id)
-		it := &mygo.MenuItem{ID: id, Label: i18n.T(id), Accelerator: act.Key, Click: run(id)}
+		it := &mygo.MenuItem{ID: id, Label: i18n.T(id), Accelerator: act.Key, Disabled: !a.enabled(id), Click: run(id)}
+		if act.Key == "" && act.Shortcut() != "" {
+			it.Label += "    " + act.Shortcut()
+		}
 		if on, ok := checked[id]; ok {
 			it.Type = mygo.MenuItemCheckbox
 			it.Checked = on(a)

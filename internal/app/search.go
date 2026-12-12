@@ -12,7 +12,7 @@ func (a *App) Replace() { a.openSearch(true) }
 
 func (a *App) openSearch(replace bool) {
 	t := a.current()
-	if t == nil || a.win == nil {
+	if t == nil || t.loading || a.win == nil {
 		return
 	}
 	a.search.Open(t.st, replace)
@@ -24,7 +24,7 @@ func (a *App) openSearch(replace bool) {
 	}
 	w := mygo.NewWindow(mygo.WindowOptions{
 		Title: searchTitle(replace), Width: 690, Height: searchHeight(replace),
-		UseContentSize: true, MinWidth: 620, MinHeight: 248,
+		UseContentSize: true, MinWidth: 620, MinHeight: searchHeight(replace),
 		Parent: a.win, SkipTaskbar: true, AutoHideMenuBar: true,
 		DisableMinimize: true, DisableMaximize: true,
 		Content: ui.View(func(c *ui.Context) {
@@ -52,13 +52,14 @@ func searchHeight(replace bool) int {
 	if replace {
 		return 282
 	}
-	return 226
+	return 220
 }
 
 func (a *App) setSearchMode(replace bool) {
 	a.search.SetMode(replace)
 	if w := a.searchWindow; w != nil {
 		w.SetTitle(searchTitle(replace))
+		w.SetMinimumSize(620, searchHeight(replace))
 		width, height := w.ContentSize()
 		if width > 0 && height != searchHeight(replace) {
 			w.SetContentSize(width, searchHeight(replace))

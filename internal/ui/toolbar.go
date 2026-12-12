@@ -8,7 +8,7 @@ import (
 )
 
 // toolbar follows the action catalog so the menu and toolbar share the same commands.
-func toolbar(c *ui.Context, acts Actions) {
+func toolbar(c *ui.Context, acts Actions, enabled func(string) bool) {
 	t := c.Theme()
 	ui.Row(c).FillWidth().Shrink(0).Height(40).Gap(2).Padding(0, 8).
 		AlignItems(ui.Center).Background(t.Surface).
@@ -27,21 +27,25 @@ func toolbar(c *ui.Context, acts Actions) {
 			}
 			group = act.Group
 			c.Key(act.ID)
-			toolButton(c, t, svg, i18n.T(act.ID), act.Key, func() { acts.Do(act.ID) })
+			toolButton(c, t, svg, i18n.T(act.ID), act.Shortcut(), enabled != nil && !enabled(act.ID), func() { acts.Do(act.ID) })
 		}
 	})
 }
 
 // toolButton is one button of the toolbar: its icon, its name and key in
 // the tooltip, and a face of its own under the pointer.
-func toolButton(c *ui.Context, t *ui.Theme, svg *ui.SVG, label, keys string, on func()) {
+func toolButton(c *ui.Context, t *ui.Theme, svg *ui.SVG, label, keys string, disabled bool, on func()) {
 	tip := label
 	if keys != "" {
 		tip += "  " + keys
 	}
 	b := ui.ButtonBase(c).Size(32, 32).Padding(0).Radius(t.Radius).Shrink(0).
-		Label(label).Tooltip(tip).OnClick(on)
+		Label(label).Disabled(disabled).Tooltip(tip).OnClick(on)
 	b.Background(fluentButtonFace(b, t, ui.Transparent)).Children(func() {
-		ui.Icon(c, svg).Size(16, 16).TextColor(t.Text)
+		color := t.Text
+		if disabled {
+			color = t.TextMuted
+		}
+		ui.Icon(c, svg).Size(16, 16).TextColor(color)
 	})
 }

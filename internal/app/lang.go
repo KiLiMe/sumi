@@ -18,7 +18,7 @@ func (a *App) languageMenu() *mygo.MenuItem {
 	for _, l := range languages.All() {
 		items = append(items, a.languageItem(l.Name, l.Name, current))
 	}
-	return &mygo.MenuItem{Label: i18n.T("languageMenu"), Submenu: items}
+	return &mygo.MenuItem{Label: i18n.T("languageMenu"), Disabled: !a.enabled("language"), Submenu: items}
 }
 
 // languageItem is one scheme, checked when it is the one the tab in front

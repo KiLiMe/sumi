@@ -63,6 +63,7 @@ type pendingRead struct {
 func (a *App) openLater(path string) {
 	t := a.place(path, codec.Decoded{})
 	t.loading = true
+	t.st.ReadOnly = true
 	a.message = ""
 	a.refresh()
 	a.later(t)
@@ -135,6 +136,7 @@ func (a *App) fill(t *tab, version uint64, doc codec.Decoded, err error) {
 	if t.buf.Version() != version {
 		// The user typed before the file was ready; the text stays theirs.
 		t.loading = false
+		a.longLine(t, t.buf.String())
 		a.refresh()
 		return
 	}

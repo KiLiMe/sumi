@@ -27,6 +27,7 @@ import (
 // App is the window's state, kept across frames.
 type App struct {
 	win      *mygo.Window
+	history  map[string]bool
 	settings store.Settings
 	tabs     []*tab
 	active   int
@@ -89,7 +90,7 @@ func (a *App) start() {
 	if a.settings.Language != "" {
 		mygo.App.SetLocale(a.settings.Language)
 	}
-	mygo.App.SetMenu(a.menu())
+	a.installMenu()
 	mygo.App.OnOpenFile(func(path string) { a.open(path) })
 	a.win = mygo.NewWindow(mygo.WindowOptions{
 		Title:     i18n.T("appName"),
@@ -144,8 +145,9 @@ func (a *App) openArgs() bool {
 
 // state is what the view draws this frame.
 func (a *App) state() uiw.State {
+	a.syncHistory()
 	var target *editor.State
-	if t := a.current(); t != nil {
+	if t := a.current(); t != nil && !t.loading {
 		target = t.st
 	}
 	a.search.Follow(target)
@@ -170,12 +172,14 @@ func (a *App) state() uiw.State {
 			Stats:    t.stats,
 		}
 	}
+	distinguishTabs(tabs)
 	var page *uiw.SettingsPage
 	if a.settingsOpen {
 		page = a.settingsPage()
 	}
 	return uiw.State{
 		Tabs:      tabs,
+		Enabled:   a.enabled,
 		Active:    a.active,
 		Message:   a.message,
 		Theme:     a.settings.Theme,
@@ -217,7 +221,7 @@ func (a *App) Close() {
 func (a *App) refresh() {
 	a.redraw()
 	if a.win != nil {
-		mygo.App.SetMenu(a.menu())
+		a.installMenu()
 	}
 }
 

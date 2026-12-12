@@ -25,7 +25,10 @@ func TestSearchWindowReplacesOnlyOriginalSelection(t *testing.T) {
 	tool.Type("one")
 	tool.Key(0, ui.KeyTab)
 	tool.Type("two")
-	if err := tool.Click("Replace in Selection"); err != nil {
+	if err := tool.Click("Selection only"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tool.Click("Replace All"); err != nil {
 		t.Fatal(err)
 	}
 	if got := tab.Editor.Buffer.String(); got != "one one\ntwo two\none one\n" {
@@ -34,24 +37,21 @@ func TestSearchWindowReplacesOnlyOriginalSelection(t *testing.T) {
 	if len(panel.queries) != 1 || panel.queries[0] != "one" || len(panel.replacements) != 1 || panel.replacements[0] != "two" {
 		t.Fatalf("unexpected histories: %q, %q", panel.queries, panel.replacements)
 	}
-	if len(panel.selections) != 0 {
-		t.Fatal("the replacement left a stale selection available for reuse")
+	if !panel.inSelection || len(panel.selections) != 1 {
+		t.Fatal("replacement lost the selected range")
 	}
 }
 
-func TestSearchWindowFindAllAndSelectAll(t *testing.T) {
+func TestSearchWindowLiveCountAndSelectAll(t *testing.T) {
 	tab := tabOf("file.txt", "one two one")
 	panel := &SearchPanel{}
 	main, tool := searchTestViews(panel, tab, false)
 	tool.Type("one")
-	if main.HasText("Find All") {
+	if main.HasText("Select All Matches") {
 		t.Fatal("the editor view contains the detached search controls")
 	}
-	if err := tool.Click("Find All"); err != nil {
-		t.Fatal(err)
-	}
-	if !tool.HasText("Matches: 2") {
-		t.Fatalf("missing match count in %q", tool.Texts())
+	if panel.result.count != 2 || panel.result.status == "" {
+		t.Fatalf("missing live count: %+v", panel.result)
 	}
 	if err := tool.Click("Select All Matches"); err != nil {
 		t.Fatal(err)
@@ -145,5 +145,49 @@ func TestTheHistoriesStayOneForTheWindow(t *testing.T) {
 	main.Frame()
 	if len(panel.queries) != 2 || panel.queries[0] != "two" || panel.queries[1] != "one" {
 		t.Fatalf("histories %q, want both words, newest first", panel.queries)
+	}
+}
+
+func TestScopedReplacementTracksByteLength(t *testing.T) {
+	tab := tabOf("x", "one one one one")
+	tab.Editor.Select(4, 11)
+	panel := &SearchPanel{}
+	main, tool := searchTestViews(panel, tab, true)
+	tool.Type("one")
+	tool.Key(0, ui.KeyTab)
+	tool.Type("中文")
+	for _, button := range []string{"Selection only", "Find Next", "Replace Once", "Replace All"} {
+		if err := tool.Click(button); err != nil {
+			t.Fatal(err, tool.Texts())
+		}
+		main.Frame()
+	}
+	if got := tab.Editor.Buffer.String(); got != "one 中文 中文 one" {
+		t.Fatalf("scoped replacement %q", got)
+	}
+	if !panel.inSelection || len(panel.selections) != 1 || panel.selections[0].End() != 17 {
+		t.Fatalf("scope %+v", panel.selections)
+	}
+	tab.Editor.Select(0, 0)
+	main.Frame()
+	panel.pending = searchReplaceAll
+	main.Frame()
+	if !panel.result.invalid || tab.Editor.Buffer.String() != "one 中文 中文 one" {
+		t.Fatal("empty range expanded to the document")
+	}
+}
+
+func TestSearchWindowFitsMinimumSize(t *testing.T) {
+	for _, tc := range []struct {
+		replace bool
+		height  int
+		button  string
+	}{{false, 220, "Switch to Replace"}, {true, 282, "Switch to Find"}} {
+		panel := SearchPanel{replacing: tc.replace}
+		tt := ui.NewTester(func(c *ui.Context) { panel.View(c, "", func() {}, func() {}, panel.SetMode) }, 620, tc.height)
+		r, ok := tt.Find(tc.button)
+		if !ok || r.Y+r.H > float32(tc.height) {
+			t.Errorf("%s outside window: %+v %v", tc.button, r, tt.Texts())
+		}
 	}
 }

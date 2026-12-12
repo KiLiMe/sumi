@@ -6,7 +6,7 @@ package app
 // saves: that is a change to make, not one to hide.
 func (a *App) SetLineEnding(ending string) {
 	t := a.current()
-	if t == nil || t.ending == ending {
+	if t == nil || t.loading || t.st.ReadOnly || t.ending == ending {
 		return
 	}
 	t.ending = ending

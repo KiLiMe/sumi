@@ -7,6 +7,8 @@ package ui
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+
+	"sumi/internal/i18n"
 )
 
 // Tab is one file the window shows.
@@ -68,8 +70,9 @@ type TreeRow struct {
 // State is what the window shows, as the app has it: the view reads it
 // afresh every frame.
 type State struct {
-	Tabs   []Tab
-	Active int
+	Enabled func(string) bool
+	Tabs    []Tab
+	Active  int
 	// Message is the line the app has to say, "" for none.
 	Message string
 	// Encodings are the encodings the bar offers to write the file with:
@@ -111,7 +114,7 @@ func View(state func() State, acts Actions) func(c *ui.Context) {
 		t := fluentTheme(s.Theme, c.Theme().Dark)
 		c.SetTheme(t)
 		ui.Column(c).Fill().Background(t.Background).Children(func() {
-			toolbar(c, acts)
+			toolbar(c, acts, s.Enabled)
 			tabStrip(c, s, acts, s.Active != lastActive)
 			lastActive = s.Active
 			shown := s.Active >= 0 && s.Active < len(s.Tabs)
@@ -122,6 +125,10 @@ func View(state func() State, acts Actions) func(c *ui.Context) {
 					emptyHint(c, acts)
 					return
 				}
+				if s.Tabs[s.Active].Loading {
+					ui.Box(c).Grow(1).FillWidth().Center().Children(func() { ui.Text(c, i18n.T("loadingFile")).TextColor(t.TextMuted) })
+					return
+				}
 				editor.View(c, s.Tabs[s.Active].Editor).Grow(1).FillWidth()
 			}
 			if s.Side != nil {
@@ -129,7 +136,7 @@ func View(state func() State, acts Actions) func(c *ui.Context) {
 			} else {
 				body()
 			}
-			if shown {
+			if shown && !s.Tabs[s.Active].Loading {
 				statusBar(c, s, s.Tabs[s.Active], bar, acts)
 			}
 		})

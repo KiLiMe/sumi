@@ -1,12 +1,15 @@
 package app
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui/editor"
 
 	"sumi/internal/codec"
+	"sumi/internal/sys"
 )
 
 // Do runs the action of id: the menu, the toolbar and the command palette all
@@ -15,6 +18,9 @@ import (
 // actions and arrive as "name:argument".
 func (a *App) Do(id string) {
 	prefix, arg, ok := strings.Cut(id, ":")
+	if !a.enabled(prefix) {
+		return
+	}
 	if !ok {
 		if run, ok := actions[id]; ok {
 			run(a)
@@ -101,6 +107,19 @@ func init() {
 		"lastTab":        (*App).LastTab,
 		"copyName":       (*App).CopyName,
 		"copyPath":       (*App).CopyPath,
+		"revealFile":     func(a *App) { mygo.Shell.ShowItemInFolder(a.current().path) },
+		"openSettingsFolder": func(a *App) {
+			if path, err := sys.SettingsFile(); err == nil {
+				if err := mygo.Shell.OpenPath(filepath.Dir(path)); err != nil {
+					a.say(err.Error())
+				}
+			}
+		},
+		"copySettingsPath": func(a *App) {
+			if path, err := sys.SettingsFile(); err == nil {
+				mygo.Clipboard.WriteText(path)
+			}
+		},
 
 		// View
 		"toggleWrap":        (*App).ToggleWrap,

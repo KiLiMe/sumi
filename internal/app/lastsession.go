@@ -95,7 +95,7 @@ func (a *App) confirmQuit() bool {
 	if changed == 0 {
 		return true
 	}
-	return a.ask(mygo.MessageWarning, "quit", "quitAsk", "discard", true, map[string]any{"count": changed})
+	return a.confirmChanges("quit", "quitAsk", "saveAllFiles", map[string]any{"count": changed}, a.saveAll)
 }
 
 // onClose keeps the session and asks about unsaved work when the window is

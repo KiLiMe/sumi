@@ -1,7 +1,6 @@
 package app
 
 import (
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -36,7 +35,7 @@ func (a *App) TogglePalette() {
 		return
 	}
 	a.palette = paletteState{open: true, all: a.paletteItems()}
-	a.redraw()
+	a.refresh()
 }
 
 // ClosePalette closes the palette, leaving what it ran behind it.
@@ -45,7 +44,7 @@ func (a *App) ClosePalette() {
 		return
 	}
 	a.palette = paletteState{}
-	a.redraw()
+	a.refresh()
 }
 
 // paletteItems is everything the palette offers: the actions of the catalog,
@@ -53,7 +52,7 @@ func (a *App) ClosePalette() {
 func (a *App) paletteItems() []palette.Item {
 	items := make([]palette.Item, 0, len(action.All)+16)
 	for _, act := range action.All {
-		items = append(items, palette.Item{ID: act.ID, Title: i18n.T(act.ID), Detail: keyLabel(act.Key)})
+		items = append(items, palette.Item{ID: act.ID, Title: i18n.T(act.ID), Detail: act.Shortcut()})
 	}
 	t := a.current()
 	if t == nil {
@@ -113,6 +112,9 @@ func (a *App) PickPalette(index int) {
 		return
 	}
 	item := items[index]
+	if !a.documentEnabled(item.ID) {
+		return
+	}
 	a.ClosePalette()
 	a.runPaletteItem(item)
 	a.redraw()
@@ -143,7 +145,7 @@ func (a *App) palettePage() *uiw.CommandPalette {
 	selected := min(max(a.palette.selected, 0), max(len(items)-1, 0))
 	rows := make([]uiw.PaletteItem, len(items))
 	for i, it := range items {
-		rows[i] = uiw.PaletteItem{ID: it.ID, Title: it.Title, Detail: it.Detail}
+		rows[i] = uiw.PaletteItem{Disabled: !a.documentEnabled(it.ID), ID: it.ID, Title: it.Title, Detail: it.Detail}
 	}
 	return &uiw.CommandPalette{
 		Title:       i18n.T("paletteTitle"),
@@ -154,16 +156,4 @@ func (a *App) palettePage() *uiw.CommandPalette {
 		Empty:       i18n.T("paletteEmpty"),
 		Hint:        i18n.T("paletteHint"),
 	}
-}
-
-// keyLabel is an accelerator as the menus show it: the Ctrl of the desktops
-// on macOS is Cmd, and an action with no default key shows nothing.
-func keyLabel(key string) string {
-	if key == "" {
-		return ""
-	}
-	if runtime.GOOS == "darwin" {
-		return strings.ReplaceAll(key, "CmdOrCtrl", "Cmd")
-	}
-	return strings.ReplaceAll(key, "CmdOrCtrl", "Ctrl")
 }

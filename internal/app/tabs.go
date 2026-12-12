@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -67,7 +68,9 @@ type tab struct {
 	// stamp is what the file looked like when this tab last read or wrote
 	// it: a file whose stamp moved since was written by another program,
 	// and the window offers to read it again (see CheckDisk).
-	stamp sys.Stamp
+	stamp    sys.Stamp
+	notified sys.Stamp
+	missing  bool
 	// stats is the count of the text made off the thread that draws, for a
 	// text too big for the bar to walk (see maybeCount), and statsVer the
 	// buffer version it counts. counting is the version being counted, 0
@@ -85,7 +88,16 @@ func (t *tab) modified() bool {
 
 // NewFile opens an empty tab.
 func (a *App) NewFile() {
-	a.tabs = append(a.tabs, a.newTab("", i18n.T("untitled"), codec.Decoded{}))
+	base := i18n.T("untitled")
+	used := make(map[string]bool, len(a.tabs))
+	for _, t := range a.tabs {
+		used[t.title] = true
+	}
+	name := base
+	for n := 2; used[name]; n++ {
+		name = base + " " + strconv.Itoa(n)
+	}
+	a.tabs = append(a.tabs, a.newTab("", name, codec.Decoded{}))
 	a.active = len(a.tabs) - 1
 	a.message = ""
 	a.refresh()
@@ -186,8 +198,12 @@ func (a *App) SaveFile() {
 // SaveFileAs asks where to write the tab in front, and writes it there.
 func (a *App) SaveFileAs() {
 	t := a.current()
-	if t == nil {
-		return
+	a.saveAs(t)
+}
+
+func (a *App) saveAs(t *tab) bool {
+	if t == nil || t.loading {
+		return false
 	}
 	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 		Parent:      a.win,
@@ -196,19 +212,19 @@ func (a *App) SaveFileAs() {
 	})
 	if err != nil {
 		a.say(err.Error())
-		return
+		return false
 	}
-	if path == "" {
-		return
-	}
-	if a.save(t, path) {
+	if path != "" && a.save(t, path) {
 		t.path = path
+		a.stamp(t)
 		t.title = filepath.Base(path)
 		if !t.langChosen {
 			t.setLanguage(languages.ForText(path, t.buf.String()))
 		}
 		a.refresh()
+		return true
 	}
+	return false
 }
 
 // save writes the text of t to path, and says what went wrong when it
@@ -218,7 +234,7 @@ func (a *App) save(t *tab, path string) bool {
 	// loses that program's work: the user is asked rather than told. A tab
 	// saved under another name has no stamp for its new path, and the save
 	// dialog has already asked about replacing that file.
-	if path == t.path && !a.confirmOverwrite(t) {
+	if t.loading || (path == t.path && !a.confirmOverwrite(t)) {
 		return false
 	}
 	a.backUp(path)
@@ -232,7 +248,9 @@ func (a *App) save(t *tab, path string) bool {
 	a.forgetDraft(t)
 	// The file is the one this tab wrote: its stamp is the new one, so the
 	// window does not take its own writing for another program's.
-	a.stamp(t)
+	if path == t.path {
+		a.stamp(t)
+	}
 	a.message = ""
 	a.redraw()
 	return true
@@ -263,9 +281,9 @@ func (a *App) backUp(path string) {
 // or written it: a file whose stamp moves afterwards was written by another
 // program, which is what CheckDisk tells apart from this window's own work.
 func (a *App) stamp(t *tab) {
-	if st, err := sys.Stat(t.path); err == nil {
-		t.stamp = st
-	}
+	t.stamp, _ = sys.Stat(t.path)
+	t.notified = sys.Stamp{}
+	t.missing = false
 }
 
 // withEnding returns text, kept with \n breaks, written with ending: every
@@ -288,6 +306,9 @@ func (a *App) CloseTab(index int) {
 	}
 	a.forgetDraft(a.tabs[index])
 	a.tabs = append(a.tabs[:index], a.tabs[index+1:]...)
+	if index < a.active {
+		a.active--
+	}
 	a.clampActive()
 	a.refresh()
 }
@@ -316,6 +337,7 @@ func (a *App) CloseAllTabs()   { a.closeWhere(func(int) bool { return false }) }
 // on the first of what is left when that one went.
 func (a *App) closeWhere(keep func(i int) bool) {
 	front := a.current()
+	var closing []*tab
 	kept := make([]*tab, 0, len(a.tabs))
 	for i, t := range a.tabs {
 		if keep(i) {
@@ -327,6 +349,9 @@ func (a *App) closeWhere(keep func(i int) bool) {
 		if !a.confirmClose(t) {
 			return
 		}
+		closing = append(closing, t)
+	}
+	for _, t := range closing {
 		a.forgetDraft(t)
 	}
 	a.tabs = kept
@@ -336,13 +361,34 @@ func (a *App) closeWhere(keep func(i int) bool) {
 	a.refresh()
 }
 
-// confirmClose tells whether the tab may go: a tab with changes asks first,
-// and anything but the discard button keeps it.
+// Saving a background tab must not redirect the save to the active editor.
 func (a *App) confirmClose(t *tab) bool {
 	if !t.modified() {
 		return true
 	}
-	return a.ask(mygo.MessageWarning, "closeTab", "closeTabAsk", "discard", true, map[string]any{"name": t.title})
+	return a.confirmChanges("closeTab", "closeTabAsk", "saveFile", map[string]any{"name": t.title}, func() bool {
+		if t.path == "" {
+			return a.saveAs(t)
+		}
+		return a.save(t, t.path)
+	})
+}
+
+func (a *App) messageBox(opts mygo.MessageOptions) (mygo.MessageResult, error) {
+	if a.dialog != nil {
+		return a.dialog(opts)
+	}
+	return mygo.Dialog.Message(opts)
+}
+
+func (a *App) confirmChanges(title, question, saveLabel string, args map[string]any, save func() bool) bool {
+	res, err := a.messageBox(mygo.MessageOptions{
+		Parent: a.win, Type: mygo.MessageWarning,
+		Title: i18n.T(title), Message: i18n.F(question, args),
+		Buttons:            []string{i18n.T("discard"), i18n.T("cancel"), i18n.T(saveLabel)},
+		DestructiveButtons: []int{0}, CancelButton: 1, DefaultButton: 2,
+	})
+	return err == nil && (res.Button == 0 || res.Button == 2 && save())
 }
 
 // ask asks a yes/no question before the window does something, in the words
@@ -364,11 +410,7 @@ func (a *App) ask(kind mygo.MessageType, titleKey, askKey, yesKey string, loss b
 	if loss {
 		opts.DestructiveButtons = []int{0}
 	}
-	dialog := a.dialog
-	if dialog == nil {
-		dialog = mygo.Dialog.Message
-	}
-	res, err := dialog(opts)
+	res, err := a.messageBox(opts)
 	return err == nil && res.Button == 0
 }
 
@@ -394,24 +436,26 @@ func (a *App) copyOf(of func(path string) string) {
 // SaveAllFiles writes every tab that has changes, asking where a tab with no
 // file yet goes, and stopping there if the user changes their mind: the tabs
 // are written in the order the row shows them.
-func (a *App) SaveAllFiles() {
+func (a *App) SaveAllFiles() { a.saveAll() }
+
+func (a *App) saveAll() bool {
 	for i, t := range a.tabs {
 		if !t.modified() {
 			continue
 		}
 		if t.path == "" {
 			a.SelectTab(i)
-			a.SaveFileAs()
-			if t.path == "" {
-				return
+			if !a.saveAs(t) {
+				return false
 			}
 			continue
 		}
 		if !a.save(t, t.path) {
-			return
+			return false
 		}
 	}
 	a.refresh()
+	return true
 }
 
 // MoveTab moves the tab at from to the place of the tab at to: a tab dragged
@@ -478,5 +522,43 @@ func (a *App) noteRecent(path string) {
 	}
 	if err := mygo.App.AddRecentDocument(path); err != nil {
 		log.Print(err.Error())
+	}
+}
+
+// Only duplicate names pay for comparing directory suffixes.
+func distinguishTabs(tabs []uiw.Tab) {
+	counts := make(map[string]int, len(tabs))
+	for _, t := range tabs {
+		counts[t.Title]++
+	}
+	for i, t := range tabs {
+		if counts[t.Title] < 2 || t.Path == "" {
+			continue
+		}
+		dir := filepath.Dir(t.Path)
+		suffix := filepath.Base(dir)
+		for {
+			unique := true
+			for j, other := range tabs {
+				if i == j || other.Path == "" || filepath.Base(other.Path) != t.Title {
+					continue
+				}
+				d := filepath.Dir(other.Path)
+				if d == suffix || strings.HasSuffix(d, string(filepath.Separator)+suffix) {
+					unique = false
+					break
+				}
+			}
+			if unique {
+				break
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+			suffix = filepath.Join(filepath.Base(dir), suffix)
+		}
+		tabs[i].Title = t.Title + " — " + suffix
 	}
 }

@@ -28,11 +28,9 @@ type searchAction int
 const (
 	searchNext searchAction = iota + 1
 	searchPrevious
-	searchAll
 	searchSelectAll
 	searchReplaceOne
 	searchReplaceAll
-	searchReplaceSelection
 )
 
 type searchResult struct {
@@ -46,17 +44,17 @@ type searchResult struct {
 // SearchPanel shares the tool window's query and history between tabs. Finder
 // operations run in the editor's frame so MyGo owns highlighting and undo.
 type SearchPanel struct {
-	state                                         *editor.State
-	open, replacing, focusQuery                   bool
-	query                                         editor.FindQuery
-	replacement                                   string
-	queries, replacements                         []string
-	inSelection, monospace, closeAfter, showTotal bool
-	selections                                    []editor.Selection
-	observed                                      []editor.Selection
-	version                                       uint64
-	pending                                       searchAction
-	result                                        searchResult
+	state                              *editor.State
+	open, replacing, focusQuery        bool
+	query                              editor.FindQuery
+	replacement                        string
+	queries, replacements              []string
+	inSelection, monospace, closeAfter bool
+	selections                         []editor.Selection
+	observed                           []editor.Selection
+	version                            uint64
+	pending                            searchAction
+	result                             searchResult
 }
 
 // Bind routes the editor's finder through the tool window while retaining
@@ -108,8 +106,8 @@ func (p *SearchPanel) Follow(state *editor.State) {
 // are what has been looked for, not what is being looked for here.
 func (p *SearchPanel) attach(state *editor.State) {
 	p.state = state
+	p.result = searchResult{}
 	p.pending = 0
-	p.showTotal = false
 	p.inSelection = false
 	p.selections = nil
 	p.observed = nil
@@ -120,8 +118,9 @@ func (p *SearchPanel) attach(state *editor.State) {
 	p.observed = state.Selections()
 	p.selections = scopeOf(p.observed)
 	p.query.Text = state.FindQuery().Text
-	state.SetFindQuery(p.query)
 	state.Run(editor.Find)
+	// Opening the native finder seeds it from a single-line selection. Keep the tool query and original range independent.
+	state.SetFindQuery(p.query)
 }
 
 // scopeOf is the selections a replace in the selection may touch: the ones
@@ -135,17 +134,24 @@ func (p *SearchPanel) update(f *editor.FindBar, changed, closeWindow func()) {
 		p.state.SetFindQuery(p.query)
 	}
 	*f.Replacement() = p.replacement
-	if p.version != p.state.Buffer.Version() {
-		p.inSelection = false
-		p.selections = nil
-		p.version = p.state.Buffer.Version()
-	}
-	// Main-window selection changes can set a new scope while the tool is open.
 	selection := p.state.Selections()
-	if !slices.Equal(selection, p.observed) {
+	if p.version != p.state.Buffer.Version() {
+		p.version = p.state.Buffer.Version()
+		p.selections = nil
+		p.observed = selection
+		p.pending = 0
+	} else if !slices.Equal(selection, p.observed) {
 		p.observed = selection
 		p.selections = scopeOf(selection)
-		p.inSelection = false
+		if p.inSelection {
+			resetScope(f)
+			p.pending = 0
+		}
+	}
+	if p.inSelection && len(p.selections) == 0 {
+		p.pending = 0
+		p.publish(searchResult{status: i18n.T("scopeExpired"), invalid: true}, changed)
+		return
 	}
 	if p.inSelection && !*f.InSelection() {
 		p.state.SetSelections(p.selections...)
@@ -157,27 +163,59 @@ func (p *SearchPanel) update(f *editor.FindBar, changed, closeWindow func()) {
 	p.pending = 0
 	count, _ := f.Matches()
 	if action != 0 && p.query.Text != "" && f.Err() == nil {
+		before := p.state.Buffer.Len()
 		if p.run(f, action, count) {
 			f.Close()
 			closeWindow()
 			return
 		}
 		if p.version != p.state.Buffer.Version() {
-			// A replacement changed the text under the scope: the selections
-			// it named are gone, and the placement is the user's again.
-			p.selections = nil
-			p.inSelection = false
-			*f.InSelection() = false
+			p.adjustScope(f, p.state.Buffer.Len()-before)
 			p.version = p.state.Buffer.Version()
 		}
 		p.observed = p.state.Selections()
 		count, _ = f.Matches()
 	}
-	status := f.Status()
-	if p.showTotal && f.Err() == nil {
-		status = i18n.F("searchTotal", map[string]any{"count": count})
+	if p.inSelection && len(p.selections) == 0 {
+		p.publish(searchResult{status: i18n.T("scopeExpired"), invalid: true}, changed)
+		return
 	}
-	result := searchResult{status, count, f.Err() != nil, f.CanReplace(), len(p.selections) != 0}
+	p.publish(searchResult{f.Status(), count, f.Err() != nil, f.CanReplace(), len(p.selections) != 0}, changed)
+}
+
+// A single range grows by the total byte delta, including regex expansions.
+// With multiple ranges we cannot attribute that delta safely, so pause until
+// the user selects a new range or explicitly switches to the whole document.
+func (p *SearchPanel) adjustScope(f *editor.FindBar, delta int) {
+	if !p.inSelection || len(p.selections) != 1 {
+		p.selections = nil
+		return
+	}
+	span := p.selections[0]
+	end := span.End() + delta
+	if end <= span.Start() {
+		p.selections = nil
+		return
+	}
+	p.selections[0] = editor.Selection{Anchor: span.Start(), Head: end}
+	if delta == 0 {
+		return
+	}
+	resetScope(f)
+	next := p.state.Selections()
+	p.state.SetSelections(p.selections...)
+	*f.InSelection() = true
+	f.Matches()
+	p.state.SetSelections(next...)
+}
+
+// MyGo captures the range when the option changes, even if the query is unchanged.
+func resetScope(f *editor.FindBar) {
+	*f.InSelection() = false
+	f.Matches()
+}
+
+func (p *SearchPanel) publish(result searchResult, changed func()) {
 	if result != p.result {
 		p.result = result
 		changed()
@@ -199,8 +237,6 @@ func (p *SearchPanel) run(f *editor.FindBar, action searchAction, count int) boo
 		f.Next()
 	case searchPrevious:
 		f.Previous()
-	case searchAll:
-		p.showTotal = true
 	case searchSelectAll:
 		if count > 0 {
 			f.SelectAll()
@@ -210,18 +246,7 @@ func (p *SearchPanel) run(f *editor.FindBar, action searchAction, count int) boo
 		f.Replace()
 	case searchReplaceAll:
 		f.ReplaceAll()
-	case searchReplaceSelection:
-		if len(p.selections) > 0 {
-			// The scope is the selections taken when the tool was opened, not
-			// whatever a replacement left behind, and the bar's own flag goes
-			// back to the user's choice afterwards.
-			if !*f.InSelection() {
-				p.state.SetSelections(p.selections...)
-				*f.InSelection() = true
-			}
-			f.ReplaceAll()
-			*f.InSelection() = p.inSelection
-		}
+
 	}
 	return p.closeAfter && (p.state.Buffer.Version() != before || count > 0 && (action == searchNext || action == searchPrevious))
 }
@@ -242,9 +267,9 @@ func (p *SearchPanel) View(c *ui.Context, theme string, refresh, closeWindow fun
 			refresh()
 		}
 	}
-	ui.Column(c).Fill().Background(t.Background).Padding(16, 14).Gap(12).Children(func() {
+	ui.Column(c).Fill().Background(t.Background).Padding(14, 10).Gap(6).Children(func() {
 		ui.Row(c).Gap(14).FillWidth().Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(10).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 				p.field(c, "searchText", "searchQueryHistory", &p.query.Text, &p.queries, p.result.invalid, p.focusQuery, func() {
 					switch mods := c.Modifiers(); {
 					case mods&ui.Shift != 0:
@@ -268,20 +293,18 @@ func (p *SearchPanel) View(c *ui.Context, theme string, refresh, closeWindow fun
 			})
 			p.buttons(c, submit)
 		})
-		ui.Box(c).Grow(1)
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Grow(1).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, p.result.status).Role(ui.RoleStatus).TextColor(t.TextMuted).Grow(1)
 			label := "searchSwitchToReplace"
 			if p.replacing {
 				label = "searchSwitchToFind"
 			}
-			if ui.Button(c, i18n.T(label)).Height(28).Clicked() {
+			if ui.Button(c, i18n.T(label)).Height(28).MinHeight(0).Clicked() {
 				switchMode(!p.replacing)
 			}
 		})
 	})
 	if before != p.query || replacement != p.replacement || scope != p.inSelection {
-		p.showTotal = false
 		refresh()
 	}
 }
@@ -338,7 +361,7 @@ func (p *SearchPanel) options(c *ui.Context) {
 			ui.Checkbox(c, &p.query.Regexp, i18n.T("searchRegexp"))
 		})
 		ui.Column(c).Grow(1).Gap(4).Children(func() {
-			ui.Checkbox(c, &p.inSelection, i18n.T("searchSelectionScope")).Disabled(!p.result.hasScope)
+			ui.Checkbox(c, &p.inSelection, i18n.T("searchSelectionScope")).Disabled(!p.inSelection && !p.result.hasScope)
 			ui.Checkbox(c, &p.closeAfter, i18n.T("searchCloseAfter"))
 			ui.Checkbox(c, &p.monospace, i18n.T("searchMonospace"))
 		})
@@ -355,14 +378,12 @@ func (p *SearchPanel) buttons(c *ui.Context, submit func(searchAction)) {
 		valid := p.state != nil && p.query.Text != "" && !p.result.invalid
 		button("findNext", valid, searchNext)
 		button("findPrevious", valid, searchPrevious)
-		button("searchFindAll", valid, searchAll)
+		button("searchSelectAll", valid && p.result.count > 0, searchSelectAll)
 		if !p.replacing {
-			button("searchSelectAll", p.result.count > 0, searchSelectAll)
 			return
 		}
 		canReplace := p.result.canReplace && p.result.count > 0
 		button("searchReplaceOnce", canReplace, searchReplaceOne)
 		button("searchReplaceAll", canReplace, searchReplaceAll)
-		button("searchReplaceInSelection", valid && p.result.canReplace && p.result.hasScope, searchReplaceSelection)
 	})
 }

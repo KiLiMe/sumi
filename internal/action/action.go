@@ -77,6 +77,7 @@ var All = []Action{
 	{ID: "lastTab", Group: GroupTab},
 	{ID: "copyName", Group: GroupTab, Separator: true},
 	{ID: "copyPath", Group: GroupTab},
+	{ID: "revealFile", Group: GroupTab},
 	{ID: "toggleWrap", Group: GroupView, Key: "Alt+Z"},
 	// The gutter and the dots of the whitespace are the two things a text
 	// is read with, and FeatherPad keeps both in its View menu.

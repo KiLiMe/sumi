@@ -11,6 +11,7 @@ import (
 // PaletteItem is one thing the palette offers, as the app built it: a
 // command of the menu, or a symbol of the tab in front.
 type PaletteItem struct {
+	Disabled bool
 	// ID is what running it sends back to the app.
 	ID string
 	// Title is what is shown, and what the query was matched against.
@@ -50,24 +51,27 @@ const paletteRows = 9
 // the window stays under it, which is where the command it runs will show.
 func commandPalette(c *ui.Context, p CommandPalette, acts Actions) {
 	t := c.Theme()
-	ui.Overlay(c, func() {
-		ui.Box(c).Absolute().Fill().Center().Background(ui.RGBA(0, 0, 0, 0.35)).Children(func() {
-			ui.Column(c).Width(520).Padding(14, 12).Gap(4).Radius(10).Background(t.Surface).
-				Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.35)).Children(func() {
-				ui.Text(c, p.Title).FontSize(12).Bold().TextColor(t.TextMuted).Padding(0, 0, 0, 6)
-				ui.TextInput(c, p.Query).Width(492).Placeholder(p.Placeholder).Label(p.Title).AutoFocus().
-					OnTextKey(func(k ui.TextKey) bool { return paletteKey(k, p.Selected, acts) })
-				if len(p.Items) == 0 {
-					ui.Text(c, p.Empty).FontSize(13).TextColor(t.TextMuted).Padding(6, 4)
-				}
-				top, last := palette.Window(len(p.Items), p.Selected, paletteRows)
-				for i := top; i < last; i++ {
-					paletteLine(c, t, p.Items[i], i == p.Selected, i, acts)
-				}
-				ui.Text(c, p.Hint).FontSize(11).TextColor(t.TextMuted).Padding(6, 4, 0, 0)
-			})
-		})
+	open := true
+	width, height := c.Size()
+	rows := min(paletteRows, max(1, int(height-132)/32))
+	ui.DialogBase(c, &open, func(back, panel ui.Element) {
+		back.Background(ui.RGBA(0, 0, 0, 0.35))
+		panel.Width(min(width-24, 520)).Padding(14, 12).Gap(4).Radius(10).Background(t.Surface).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.35))
+		ui.Text(c, p.Title).FontSize(12).Bold().TextColor(t.TextMuted).Padding(0, 0, 0, 6)
+		ui.TextInput(c, p.Query).FillWidth().Placeholder(p.Placeholder).Label(p.Title).AutoFocus().
+			OnTextKey(func(k ui.TextKey) bool { return paletteKey(k, p.Selected, rows, acts) })
+		if len(p.Items) == 0 {
+			ui.Text(c, p.Empty).FontSize(13).TextColor(t.TextMuted).Padding(6, 4)
+		}
+		top, last := palette.Window(len(p.Items), p.Selected, rows)
+		for i := top; i < last; i++ {
+			paletteLine(c, t, p.Items[i], i == p.Selected, i, acts)
+		}
+		ui.Text(c, p.Hint).FontSize(11).TextColor(t.TextMuted).Padding(6, 4, 0, 0)
 	})
+	if !open {
+		acts.Do("paletteClose")
+	}
 }
 
 // paletteLine draws one item: its title, what it is on the right, and a
@@ -75,16 +79,20 @@ func commandPalette(c *ui.Context, p CommandPalette, acts Actions) {
 func paletteLine(c *ui.Context, t *ui.Theme, it PaletteItem, selected bool, index int, acts Actions) {
 	row := ui.Row(c).FillWidth().Height(28).AlignItems(ui.Center).Padding(6, 2).Radius(4)
 	switch {
+	case selected && it.Disabled:
+		row.Background(t.Border)
 	case selected:
 		row.Background(t.Accent)
 	case row.Hovered():
 		row.Background(t.Border)
 	}
-	row.OnClick(func() { acts.Do("palettePick:" + strconv.Itoa(index)) })
+	row.Disabled(it.Disabled).OnClick(func() { acts.Do("palettePick:" + strconv.Itoa(index)) })
 	row.Children(func() {
 		color := t.Text
-		if selected {
-			color = t.Background
+		if it.Disabled {
+			color = t.TextMuted
+		} else if selected {
+			color = t.AccentText
 		}
 		ui.Text(c, it.Title).FontSize(13).SingleLine().Ellipsis("…").TextColor(color).Grow(1)
 		if it.Detail != "" {
@@ -96,16 +104,16 @@ func paletteLine(c *ui.Context, t *ui.Theme, it PaletteItem, selected bool, inde
 // paletteKey takes the keys that move through the list and run what is on it,
 // before the field types them: the arrows, Enter, Escape and the two keys a
 // page turns by.
-func paletteKey(k ui.TextKey, selected int, acts Actions) bool {
+func paletteKey(k ui.TextKey, selected, rows int, acts Actions) bool {
 	switch k.Key {
 	case ui.KeyUp:
 		acts.Do("paletteMove:-1")
 	case ui.KeyDown:
 		acts.Do("paletteMove:1")
 	case ui.KeyPageUp:
-		acts.Do("paletteMove:-" + strconv.Itoa(paletteRows))
+		acts.Do("paletteMove:-" + strconv.Itoa(rows))
 	case ui.KeyPageDown:
-		acts.Do("paletteMove:" + strconv.Itoa(paletteRows))
+		acts.Do("paletteMove:" + strconv.Itoa(rows))
 	case ui.KeyEnter:
 		acts.Do("palettePick:" + strconv.Itoa(selected))
 	case ui.KeyEscape:

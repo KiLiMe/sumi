@@ -190,7 +190,7 @@ func TestThePageNamesEveryField(t *testing.T) {
 			t.Errorf("the line of %q is not named in the language of the window: %q", row.Name, row.Label)
 		}
 	}
-	want := []string{"fontFamily", "fontSize", "lineHeight", "tabSize", "theme", "language", "wrap", "lineNumbers", "showWhitespace", "resumeSession", "keepUnsaved", "backupOnSave", "autoSaveMinutes"}
+	want := []string{"fontFamily", "fontSize", "lineHeight", "theme", "language", "tabSize", "wrap", "lineNumbers", "showWhitespace", "resumeSession", "keepUnsaved", "backupOnSave", "autoSaveMinutes"}
 	if len(names) != len(want) {
 		t.Fatalf("the page has the lines %v, want %v", names, want)
 	}
@@ -205,7 +205,7 @@ func TestThePageNamesEveryField(t *testing.T) {
 	if got := page.Rows[2].Value; got != "1.5" {
 		t.Errorf("the line spacing is shown as %q, want 1.5", got)
 	}
-	if got := page.Rows[4].Value; got == "" {
+	if got := page.Rows[3].Value; got == "" {
 		t.Error("the appearance is shown as nothing")
 	}
 	if got := page.Rows[6].Value; got == "" {

@@ -25,21 +25,19 @@ func (a *App) checkTab(t *tab) {
 	}
 	st, err := sys.Stat(t.path)
 	if err != nil {
-		if t.stamp.Known() {
-			// Said once: the stamp of a file that is gone is no stamp, so
-			// the next look says nothing more about it.
-			t.stamp = sys.Stamp{}
+		if t.stamp.Known() && !t.missing {
+			t.missing = true
+			t.notified = sys.Stamp{}
 			a.say(i18n.F("fileGone", map[string]any{"path": t.path}))
 		}
 		return
 	}
-	if st == t.stamp {
+	t.missing = false
+	if st == t.stamp || st == t.notified {
 		return
 	}
-	// The new stamp is recorded before the question is asked: a dialog left
-	// open, or a window that comes back to the front again, must not bring
-	// the same question twice.
-	t.stamp = st
+	// Suppress duplicate prompts without acknowledging an unread disk version.
+	t.notified = st
 	a.offerReload(t)
 }
 
@@ -61,12 +59,13 @@ func (a *App) offerReload(t *tab) {
 		opts.Message = i18n.F("changedOnDiskUnsaved", map[string]any{"name": t.title})
 		opts.Buttons = []string{i18n.T("keepMine"), i18n.T("reload")}
 		opts.DestructiveButtons = []int{1}
+		opts.CancelButton = 0
 		readAgain = 1
 	} else {
 		opts.Message = i18n.F("changedOnDisk", map[string]any{"name": t.title})
 		opts.Buttons = []string{i18n.T("reload"), i18n.T("keepAsIs")}
 	}
-	res, err := mygo.Dialog.Message(opts)
+	res, err := a.messageBox(opts)
 	if err != nil || res.Button != readAgain {
 		return
 	}
@@ -78,7 +77,7 @@ func (a *App) offerReload(t *tab) {
 // same way the question about another program's change is.
 func (a *App) ReloadFile() {
 	t := a.current()
-	if t == nil {
+	if t == nil || t.loading {
 		return
 	}
 	if t.path == "" {

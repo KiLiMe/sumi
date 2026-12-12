@@ -33,7 +33,7 @@ func changeSettings(s store.Settings, msg string) (store.Settings, bool) {
 // page's own button are one action, so they cannot leave it open twice.
 func (a *App) ToggleSettings() {
 	a.settingsOpen = !a.settingsOpen
-	a.redraw()
+	a.refresh()
 }
 
 // changeSetting applies what the page or the menu sent: the settings take the
@@ -76,7 +76,7 @@ func (a *App) settingsChanged() {
 func (a *App) settingsPage() *uiw.SettingsPage {
 	rows := make([]uiw.Setting, len(prefs))
 	for i, p := range prefs {
-		rows[i] = uiw.Setting{Name: p.name, Label: i18n.T(p.label), Value: p.value(a.settings), Kind: p.kind}
+		rows[i] = settingRow(p, a.settings)
 	}
 	page := &uiw.SettingsPage{
 		Title:     i18n.T("settingsTitle"),
@@ -88,4 +88,44 @@ func (a *App) settingsPage() *uiw.SettingsPage {
 		page.File = path
 	}
 	return page
+}
+
+func settingRow(p pref, s store.Settings) uiw.Setting {
+	r := uiw.Setting{Name: p.name, Label: i18n.T(p.label), Value: p.value(s), Kind: p.kind}
+	switch p.name {
+	case "fontFamily":
+		r.Group = i18n.T("settingsAppearance")
+		r.Options = fontFamilyChoices(s)
+		r.Options[0] = i18n.T("settingSystemMonospace")
+		r.Searchable = true
+	case "theme":
+		for _, v := range themes {
+			r.Options = append(r.Options, themeName(v))
+		}
+	case "language":
+		r.Options = append([]string{languageTagName("")}, i18n.Languages()...)
+	case "fontSize":
+		r.Number = uiw.NumberSetting{Value: float64(s.FontSize), Min: store.MinFontSize, Max: store.MaxFontSize, Step: 1}
+	case "lineHeight":
+		r.Number = uiw.NumberSetting{Value: float64(s.LineHeight), Min: store.MinLineHeight, Max: store.MaxLineHeight, Step: 0.1}
+	case "tabSize":
+		r.Group = i18n.T("settingsEditor")
+		r.Number = uiw.NumberSetting{Value: float64(s.TabSize), Min: store.MinTabSize, Max: store.MaxTabSize, Step: 1}
+	case "wrap":
+		r.On = s.Wrap
+	case "lineNumbers":
+		r.On = s.LineNumbers
+	case "showWhitespace":
+		r.On = s.ShowWhitespace
+	case "keepUnsaved":
+		r.On = s.KeepUnsaved
+	case "backupOnSave":
+		r.On = s.BackupOnSave
+	case "resumeSession":
+		r.On = s.ResumeSession
+		r.Group = i18n.T("settingsFiles")
+	case "autoSaveMinutes":
+		r.Number = uiw.NumberSetting{Value: float64(s.AutoSaveMinutes), Min: store.MinAutoSaveMinutes, Max: store.MaxAutoSaveMinutes, Step: 1}
+	}
+	return r
 }

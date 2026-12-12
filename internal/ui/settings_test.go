@@ -12,8 +12,8 @@ func settingsOf() *SettingsPage {
 	return &SettingsPage{
 		Title: "Settings",
 		Rows: []Setting{
-			{Name: "fontSize", Label: "Text size", Value: "13", Kind: SettingNumber},
-			{Name: "theme", Label: "Appearance", Value: "System", Kind: SettingChoice},
+			{Name: "fontSize", Label: "Text size", Value: "13", Kind: SettingNumber, Number: NumberSetting{13, 6, 72, 1}},
+			{Name: "theme", Label: "Appearance", Value: "System", Kind: SettingChoice, Options: []string{"System", "Dark"}},
 			{Name: "wrap", Label: "Wrap long lines", Value: "Off", Kind: SettingSwitch},
 		},
 		Done:      "Done",
@@ -29,7 +29,7 @@ func TestSettingsPageSaysWhatIsSet(t *testing.T) {
 	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Settings: settingsOf()}
 	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
 
-	for _, text := range []string{"Settings", "Text size", "13", "Appearance", "System", "Wrap long lines", "Off", "Done"} {
+	for _, text := range []string{"Settings", "Text size", "Increase", "Decrease", "Appearance", "System", "Wrap long lines", "Done"} {
 		if !tt.HasText(text) {
 			t.Errorf("texts %q: the page says %q", tt.Texts(), text)
 		}
@@ -44,28 +44,18 @@ func TestSettingsPageSaysWhatIsSet(t *testing.T) {
 	}
 }
 
-// TestSettingsArrowsSendTheChange: each arrow sends its line and direction,
-// and the button that closes the page sends the action that opened it.
-func TestSettingsArrowsSendTheChange(t *testing.T) {
+func TestSettingsControls(t *testing.T) {
 	acts := &recorder{}
 	s := State{Tabs: []Tab{tabOf("one.go", "package one\n")}, Settings: settingsOf()}
 	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
-
-	for _, click := range []string{"Text size ◂", "Text size ▸", "Appearance ▸", "Wrap long lines", "Done"} {
+	for _, click := range []string{"Increase", "Decrease", "System", "Dark", "Wrap long lines", "Done"} {
 		if err := tt.Click(click); err != nil {
-			t.Fatalf("clicking %q: %v (texts %q)", click, err, tt.Texts())
+			t.Fatal(err, tt.Texts())
 		}
 	}
-	want := map[string]int{
-		"setting:fontSize:-1": 1,
-		"setting:fontSize:1":  1,
-		"setting:theme:1":     1,
-		"setting:wrap":        1,
-		"preferences":         1,
-	}
-	for id, n := range want {
-		if acts.done[id] != n {
-			t.Errorf("%q was sent %d times, want %d (sent %v)", id, acts.done[id], n, acts.done)
+	for _, id := range []string{"setting:fontSize:1", "setting:fontSize:-1", "setting:theme:1", "setting:wrap", "preferences"} {
+		if acts.done[id] != 1 {
+			t.Errorf("expected %s once, got %v", id, acts.done)
 		}
 	}
 }
@@ -78,5 +68,15 @@ func TestNoSettingsPageDrawsNothing(t *testing.T) {
 	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
 	if tt.HasText("Settings") || tt.HasText("Done") {
 		t.Errorf("texts %q: a closed page is drawn", tt.Texts())
+	}
+}
+
+func TestSettingsEscape(t *testing.T) {
+	acts := &recorder{}
+	s := State{Settings: settingsOf()}
+	tt := ui.NewTester(View(func() State { return s }, acts), 520, 320)
+	tt.Key(0, ui.KeyEscape)
+	if acts.done["preferences"] != 1 {
+		t.Fatalf("escape: %v", acts.done)
 	}
 }

@@ -24,7 +24,8 @@ func statusBar(c *ui.Context, s State, tab Tab, m *barMenus, acts Actions) {
 	t := c.Theme()
 	buf := tab.Editor.Buffer
 	pos := tab.Editor.CursorPos()
-	stats := caretStatsOf(tab.Editor, tab.Stats)
+	width, _ := c.Size()
+	detailed := width >= 800
 	// The scheme is known by its name; the bar and its list show the name of
 	// the language of the window for the tab that has none, and a scheme the
 	// text is too long a line for says so beside its name.
@@ -39,39 +40,53 @@ func statusBar(c *ui.Context, s State, tab Tab, m *barMenus, acts Actions) {
 		rule(c, t)
 		cell(c, i18n.F("statusColumn", map[string]any{"col": columnOf(buf.Line(pos.Line), pos.Col)}), t.TextMuted)
 		rule(c, t)
-		cell(c, i18n.F("statusChars", map[string]any{
-			"chars":    number(stats.chars, stats.known),
-			"selected": number(stats.selected, stats.known),
-		}), t.TextMuted)
-		rule(c, t)
-		cell(c, i18n.F("statusWords", map[string]any{
-			"words":    number(stats.words, stats.known),
-			"selected": number(stats.wordsSel, stats.known),
-		}), t.TextMuted)
-		rule(c, t)
-		cell(c, i18n.F("statusSelectedLines", map[string]any{"count": number(stats.lines, stats.known)}), t.TextMuted)
-		if s.Message != "" {
+		if detailed {
+			stats := caretStatsOf(tab.Editor, tab.Stats)
+			cell(c, i18n.F("statusChars", map[string]any{
+				"chars":    number(stats.chars, stats.known),
+				"selected": number(stats.selected, stats.known),
+			}), t.TextMuted)
 			rule(c, t)
-			cell(c, s.Message, t.Text)
+			cell(c, i18n.F("statusWords", map[string]any{
+				"words":    number(stats.words, stats.known),
+				"selected": number(stats.wordsSel, stats.known),
+			}), t.TextMuted)
+			rule(c, t)
+			cell(c, i18n.F("statusSelectedLines", map[string]any{"count": number(stats.lines, stats.known)}), t.TextMuted)
+		}
+		if s.Message != "" {
+			if detailed {
+				rule(c, t)
+			}
+			cell(c, s.Message, t.Text).Grow(1).MaxWidth(max(80, width-710)).Tooltip(s.Message)
 		}
 		ui.Box(c).Grow(1)
 		if tab.Editor.ReadOnly {
 			cell(c, i18n.T("statusReadOnly"), t.TextMuted)
 			rule(c, t)
 		}
-		if tab.Editor.SoftWrap {
+		if tab.Editor.SoftWrap && width >= 650 {
 			cell(c, i18n.T("statusWrap"), t.TextMuted)
 			rule(c, t)
 		}
 		choiceCell(c, t, language, &m.language, languageChoices(acts, tab.Language))
 		rule(c, t)
-		choiceCell(c, t, tab.Encoding, &m.encoding, encodingChoices(acts, tab.Encoding, s.Encodings))
-		rule(c, t)
-		choiceCell(c, t, lineEndingName(tab.Ending), &m.ending, endingChoices(acts, tab.Ending))
-		rule(c, t)
+		if tab.Editor.ReadOnly {
+			cell(c, tab.Encoding, t.TextMuted)
+			rule(c, t)
+			cell(c, lineEndingName(tab.Ending), t.TextMuted)
+			rule(c, t)
+		} else {
+			choiceCell(c, t, tab.Encoding, &m.encoding, encodingChoices(acts, tab.Encoding, s.Encodings))
+			rule(c, t)
+			choiceCell(c, t, lineEndingName(tab.Ending), &m.ending, endingChoices(acts, tab.Ending))
+			rule(c, t)
+		}
 		choiceCell(c, t, i18n.F("statusZoom", map[string]any{"percent": tab.Zoom}), &m.zoom, zoomChoices(acts, tab.Zoom))
-		rule(c, t)
-		cell(c, i18n.F("statusBytes", map[string]any{"count": number(buf.Len(), !tab.Loading)}), t.TextMuted)
+		if width >= 650 {
+			rule(c, t)
+			cell(c, i18n.F("statusBytes", map[string]any{"count": number(buf.Len(), !tab.Loading)}), t.TextMuted)
+		}
 	})
 }
 

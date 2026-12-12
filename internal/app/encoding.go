@@ -56,14 +56,14 @@ func (a *App) encodingMenu() *mygo.MenuItem {
 	for _, enc := range encodings {
 		items = append(items, radioItem("encoding:"+string(enc), string(enc), enc == current, func() { a.SetEncoding(enc) }))
 	}
-	return &mygo.MenuItem{Label: i18n.T("encodingMenu"), Submenu: items}
+	return &mygo.MenuItem{Label: i18n.T("encodingMenu"), Disabled: !a.enabled("encoding"), Submenu: items}
 }
 
 // SetEncoding writes the file with another encoding from now on. The text
 // does not change, the bytes on disk do, so the tab counts as changed.
 func (a *App) SetEncoding(enc codec.Encoding) {
 	t := a.current()
-	if t == nil || t.enc == enc {
+	if t == nil || t.loading || t.st.ReadOnly || t.enc == enc {
 		return
 	}
 	t.enc = enc
