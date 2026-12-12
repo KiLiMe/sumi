@@ -17,7 +17,6 @@ import (
 	"sumi/internal/codec"
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
-	"sumi/internal/languages"
 	"sumi/internal/store"
 	"sumi/internal/sys"
 	uiw "sumi/internal/ui"
@@ -143,6 +142,8 @@ func (a *App) state() uiw.State {
 			Editor:   t.st,
 			Encoding: string(t.enc),
 			Ending:   t.ending,
+			Language: t.lang,
+			Unlit:    t.unlit,
 			Loading:  t.loading,
 			Stats:    t.stats,
 		}
@@ -214,10 +215,11 @@ func (a *App) newTab(path, title string, doc codec.Decoded) *tab {
 		// the bar says so before the first save.
 		ending = "\r\n"
 	}
-	if path != "" {
-		buf.SetLanguage(languages.ForText(path, doc.Text))
-	}
 	t := &tab{path: path, title: title, buf: buf, st: &editor.State{Buffer: buf}, enc: doc.Encoding, ending: ending, savedEnding: ending}
+	// The scheme, and what a line too long to draw in colors makes of it, come
+	// with the text rather than from the opening: a tab made from a read file
+	// and one filled in the background are read alike.
+	a.longLine(t, doc.Text)
 	a.search.Bind(t.st, a.redrawSearch, a.closeSearch)
 	a.apply(t)
 	return t

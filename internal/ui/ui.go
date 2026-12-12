@@ -24,6 +24,13 @@ type Tab struct {
 	// Ending is the line ending saving writes, CR+LF or LF, as the bar
 	// names it: the app decides it, the bar only shows it.
 	Ending string
+	// Language is the scheme the tab is read with, as the bar names it, ""
+	// for plain text. The app names it even when the editor is given none,
+	// as a text with a line too long to color still is a Go file.
+	Language string
+	// Unlit marks such a text: the scheme is not coloring it, and the bar
+	// says so rather than leaving the name to be read as a scheme at work.
+	Unlit bool
 	// Loading tells whether the text is still being read: the counts wait
 	// for it rather than claiming an empty file.
 	Loading bool

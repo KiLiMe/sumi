@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -32,6 +31,14 @@ type tab struct {
 	// langChosen marks a scheme the user picked in the menu: saving the tab
 	// under another name then keeps it instead of reading the new extension.
 	langChosen bool
+	// lang is the scheme the tab is read with, "" for plain text: what the app
+	// last asked the buffer for. A text with a line too long to highlight is
+	// held by a buffer with no scheme while it still is a Go file, so the name
+	// is kept here rather than read back from the buffer (see longLine).
+	lang string
+	// unlit marks a text whose longest line is too long to lay out in colors:
+	// the editor draws it plainly, and the bar says so beside the scheme.
+	unlit bool
 	// encDirty marks a change that is not in the text: the encoding the file
 	// is written with. The file on disk is still in the one it was read in.
 	encDirty bool
@@ -107,7 +114,7 @@ func (a *App) open(path string) {
 		}
 	}
 	if statErr == nil && info.Size() > maxOpenBytes {
-		a.say(i18n.F("fileTooLarge", map[string]any{"limit": fmt.Sprintf("%d MB", maxOpenBytes>>20)}))
+		a.say(i18n.F("fileTooLarge", map[string]any{"limit": megabytes(maxOpenBytes)}))
 		return
 	}
 	if !a.binaryWanted(path) {
@@ -122,8 +129,10 @@ func (a *App) open(path string) {
 		a.say(i18n.F("openFailed", map[string]any{"path": path}))
 		return
 	}
-	a.place(path, doc)
+	// The last message goes before the file does: the read itself may have
+	// something to say, as a text too long a line for the editor has.
 	a.message = ""
+	a.place(path, doc)
 	a.refresh()
 }
 
@@ -182,7 +191,7 @@ func (a *App) SaveFileAs() {
 		t.path = path
 		t.title = filepath.Base(path)
 		if !t.langChosen {
-			t.buf.SetLanguage(languages.ForText(path, t.buf.String()))
+			t.setLanguage(languages.ForText(path, t.buf.String()))
 		}
 		a.refresh()
 	}

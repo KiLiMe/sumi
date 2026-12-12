@@ -394,6 +394,16 @@ func (msgs Messages) HelpMenu() string {
 	return Catalog.Format(msgs.locale, "helpMenu", nil)
 }
 
+// HugeLineReadOnly says "A line of this file is longer than {limit}, so the text is read-only."
+// in the language the app shows.
+func HugeLineReadOnly(limit string) string { return In(i18n.Locale()).HugeLineReadOnly(limit) }
+
+// HugeLineReadOnly says "A line of this file is longer than {limit}, so the text is read-only."
+// in the language of msgs.
+func (msgs Messages) HugeLineReadOnly(limit string) string {
+	return Catalog.Format(msgs.locale, "hugeLineReadOnly", map[string]any{"limit": limit})
+}
+
 // KeepAsIs says "Leave It"
 // in the language the app shows.
 func KeepAsIs() string { return In(i18n.Locale()).KeepAsIs() }
@@ -422,6 +432,16 @@ func LanguageMenu() string { return In(i18n.Locale()).LanguageMenu() }
 // in the language of msgs.
 func (msgs Messages) LanguageMenu() string {
 	return Catalog.Format(msgs.locale, "languageMenu", nil)
+}
+
+// LanguageUnlit says "{name} (not highlighted)"
+// in the language the app shows.
+func LanguageUnlit(name string) string { return In(i18n.Locale()).LanguageUnlit(name) }
+
+// LanguageUnlit says "{name} (not highlighted)"
+// in the language of msgs.
+func (msgs Messages) LanguageUnlit(name string) string {
+	return Catalog.Format(msgs.locale, "languageUnlit", map[string]any{"name": name})
 }
 
 // LastTab says "Last Tab"
@@ -1370,6 +1390,16 @@ func StatusNoLanguage() string { return In(i18n.Locale()).StatusNoLanguage() }
 // in the language of msgs.
 func (msgs Messages) StatusNoLanguage() string {
 	return Catalog.Format(msgs.locale, "statusNoLanguage", nil)
+}
+
+// StatusReadOnly says "Read-only"
+// in the language the app shows.
+func StatusReadOnly() string { return In(i18n.Locale()).StatusReadOnly() }
+
+// StatusReadOnly says "Read-only"
+// in the language of msgs.
+func (msgs Messages) StatusReadOnly() string {
+	return Catalog.Format(msgs.locale, "statusReadOnly", nil)
 }
 
 // StatusSelectedLines says "Sel lines {count}"

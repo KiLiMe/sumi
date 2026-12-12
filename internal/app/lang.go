@@ -2,6 +2,8 @@ package app
 
 import (
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui/editor"
+
 	"sumi/internal/i18n"
 	"sumi/internal/languages"
 )
@@ -26,15 +28,11 @@ func (a *App) languageItem(label, name, current string) *mygo.MenuItem {
 }
 
 // languageName is the scheme of the tab in front, as the menus and the bar
-// know it: "" for a tab the editor highlights nothing in, which each of them
-// names in the language of the window as it shows it.
+// know it: "" for a tab the editor highlights nothing in. A text too long a
+// line for colors still names the scheme it would be read with.
 func (a *App) languageName() string {
-	t := a.current()
-	if t == nil {
-		return ""
-	}
-	if l := t.buf.Language(); l != nil {
-		return l.Name
+	if t := a.current(); t != nil {
+		return t.lang
 	}
 	return ""
 }
@@ -47,7 +45,24 @@ func (a *App) SetLanguage(name string) {
 	if t == nil {
 		return
 	}
-	t.buf.SetLanguage(languages.Named(name))
+	t.setLanguage(languages.Named(name))
 	t.langChosen = true
 	a.refresh()
+}
+
+// setLanguage reads the tab with l: the buffer highlights it, unless the text
+// is one whose line is too long for that, in which case the scheme is only what
+// the bar and the menus name and the text stays plain (see longLine). The
+// choice is kept either way, so that a save under another name keeps it too,
+// and picking a scheme on such a text does not make the editor walk its line
+// on every frame.
+func (t *tab) setLanguage(l *editor.Language) {
+	t.lang = ""
+	if l != nil {
+		t.lang = l.Name
+	}
+	if t.unlit {
+		l = nil
+	}
+	t.buf.SetLanguage(l)
 }

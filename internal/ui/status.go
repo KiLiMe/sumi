@@ -26,10 +26,11 @@ func statusBar(c *ui.Context, s State, tab Tab, m *barMenus, acts Actions) {
 	pos := tab.Editor.CursorPos()
 	stats := caretStatsOf(tab.Editor, tab.Stats)
 	// The scheme is known by its name; the bar and its list show the name of
-	// the language of the window for the tab that has none.
-	language := ""
-	if l := buf.Language(); l != nil {
-		language = l.Name
+	// the language of the window for the tab that has none, and a scheme the
+	// text is too long a line for says so beside its name.
+	language := languageLabel(tab.Language)
+	if tab.Unlit {
+		language = i18n.F("languageUnlit", map[string]any{"name": language})
 	}
 	row := ui.Row(c).FillWidth().Shrink(0).Height(26).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(t.Border)
@@ -54,11 +55,15 @@ func statusBar(c *ui.Context, s State, tab Tab, m *barMenus, acts Actions) {
 			cell(c, s.Message, t.Text)
 		}
 		ui.Box(c).Grow(1)
+		if tab.Editor.ReadOnly {
+			cell(c, i18n.T("statusReadOnly"), t.TextMuted)
+			rule(c, t)
+		}
 		if tab.Editor.SoftWrap {
 			cell(c, i18n.T("statusWrap"), t.TextMuted)
 			rule(c, t)
 		}
-		choiceCell(c, t, languageLabel(language), &m.language, languageChoices(acts, language))
+		choiceCell(c, t, language, &m.language, languageChoices(acts, tab.Language))
 		rule(c, t)
 		choiceCell(c, t, tab.Encoding, &m.encoding, encodingChoices(acts, tab.Encoding, s.Encodings))
 		rule(c, t)

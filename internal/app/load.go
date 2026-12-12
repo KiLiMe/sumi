@@ -1,10 +1,13 @@
 package app
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui/editor"
 
 	"sumi/internal/codec"
 	"sumi/internal/i18n"
@@ -21,6 +24,20 @@ const loadLimit = 4 << 20
 // lines and its undo history cost more memory than the window is worth, and
 // reading it would be the last thing the window did.
 const maxOpenBytes = 200 << 20
+
+// highlightLineLimit is the longest line worth laying out in colors: a whole
+// line is painted on every frame, so the one line of a minified script would
+// cost what the file weighs (zpad stops at the same 128 KB).
+const highlightLineLimit = 128 << 10
+
+// readOnlyLineLimit is the longest line worth editing: a keystroke walks the
+// line it is on, so a text with a longer one is shown read-only rather than
+// slow (FeatherPad stops a little under this, at 500 thousand characters).
+const readOnlyLineLimit = 1 << 20
+
+// megabytes names one of the limits above as the window says it, so that the
+// words and the number cannot drift apart.
+func megabytes(size int) string { return fmt.Sprintf("%d MB", size>>20) }
 
 // binaryWanted says whether to open a file whose first bytes look binary:
 // text it is not, so the window asks first. A file it cannot read at all is
@@ -88,10 +105,53 @@ func (a *App) isOpen(t *tab) bool { return slices.Contains(a.tabs, t) }
 // by another program is noticed and this read is not.
 func (a *App) put(t *tab, doc codec.Decoded) {
 	t.buf.Reset(doc.Text)
-	t.buf.SetLanguage(languages.ForText(t.path, doc.Text))
+	a.longLine(t, doc.Text)
 	t.enc = doc.Encoding
 	t.ending = t.buf.LineEnding()
 	t.savedEnding = t.ending
 	t.encDirty = false
 	a.stamp(t)
+}
+
+// longestLine is the length in bytes of the longest line of the buffer. It
+// reads the text a chunk at a time, so measuring a large one copies none of it
+// (zpad's hasLongLine): the buffer keeps its lines with \n, whatever the file
+// spelled them with, so a line is what lies between two of those.
+func longestLine(buf *editor.Buffer) int {
+	snap := buf.Snapshot()
+	longest, current := 0, 0
+	snap.Chunks(0, snap.Len(), func(piece string) bool {
+		for {
+			nl := strings.IndexByte(piece, '\n')
+			if nl < 0 {
+				current += len(piece)
+				return true
+			}
+			longest = max(longest, current+nl)
+			current = 0
+			piece = piece[nl+1:]
+		}
+	})
+	return max(longest, current)
+}
+
+// longLine gives the tab what follows from the longest line of its text: a line
+// too long to lay out in colors is read as plain text, and one too long to walk
+// is not edited at all. Both are said where the user looks — the bar names the
+// scheme as unlit and marks the tab read-only — because a window that quietly
+// stopped coloring a file would read as a highlighter that broke.
+func (a *App) longLine(t *tab, text string) {
+	longest := longestLine(t.buf)
+	t.st.ReadOnly = longest > readOnlyLineLimit
+	var l *editor.Language
+	if t.path != "" {
+		l = languages.ForText(t.path, text)
+	}
+	// A text with no scheme has none to leave unlit: the bar would otherwise
+	// say "plain text (not highlighted)", which is one thing said twice.
+	t.unlit = l != nil && longest > highlightLineLimit
+	t.setLanguage(l)
+	if t.st.ReadOnly {
+		a.say(i18n.F("hugeLineReadOnly", map[string]any{"limit": megabytes(readOnlyLineLimit)}))
+	}
 }

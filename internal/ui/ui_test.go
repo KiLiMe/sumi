@@ -196,3 +196,25 @@ func TestEmptyWindowOffersOpen(t *testing.T) {
 		t.Errorf("done %v, want openFile once", acts.done)
 	}
 }
+
+// TestStatusBarSaysASchemeIsUnlitAndTheTextReadOnly: a text too long a line to
+// color keeps its scheme's name with the word that it is not lit, and one too
+// long to edit says so beside it — a window that stopped coloring a file in
+// silence would read as a highlighter that broke.
+func TestStatusBarSaysASchemeIsUnlitAndTheTextReadOnly(t *testing.T) {
+	acts := &recorder{}
+	tab := tabOf("big.js", "alpha")
+	tab.Language = "JavaScript"
+	tab.Unlit = true
+	tab.Editor.ReadOnly = true
+	s := State{Tabs: []Tab{tab}}
+	tt := ui.NewTester(View(func() State { return s }, acts), 900, 600)
+	for _, want := range []string{"JavaScript (not highlighted)", "Read-only"} {
+		if !tt.HasText(want) {
+			t.Errorf("texts %q: the status bar should say %q", tt.Texts(), want)
+		}
+	}
+	if tt.HasText("Plain Text") {
+		t.Errorf("texts %q: an unlit scheme is still the scheme, not plain text", tt.Texts())
+	}
+}

@@ -133,3 +133,29 @@ func BenchmarkLargeOpen(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkLargeOneLine is the other bad shape: one 20 MB line, the minified
+// script the long-line limits are about. No scheme is given to it, so a frame
+// lays out only what is in view (≈0.5 ms) and a keystroke does not walk the
+// line; longestLine is the one scan the open pays for the decision.
+func BenchmarkLargeOneLine(b *testing.B) {
+	text := strings.Repeat("a", 20<<20)
+	b.Run("longestLine", func(b *testing.B) {
+		buf := editor.NewBuffer(text)
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			longestLine(buf)
+		}
+	})
+	b.Run("frame", func(b *testing.B) {
+		st := &editor.State{Buffer: editor.NewBuffer(text)}
+		t := frameTester(st)
+		t.Frame()
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			t.Frame()
+		}
+	})
+}
