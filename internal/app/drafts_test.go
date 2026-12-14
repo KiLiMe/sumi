@@ -388,3 +388,60 @@ func TestDraftsOfAFileStayOneCopy(t *testing.T) {
 		t.Errorf("the copy is named %q, want the id of the file", got)
 	}
 }
+
+func TestDraftIndexRetry(t *testing.T) {
+	for _, action := range []string{"recover", "save", "close", "disable"} {
+		t.Run(action, func(t *testing.T) {
+			noRealSettings(t)
+			a := &App{settings: store.Default()}
+			a.NewFile()
+			tb := a.current()
+			tb.buf.Set("mine")
+			p := draftFile(t, draftIndexName)
+			if err := os.Mkdir(p, 0700); err != nil {
+				t.Fatal(err)
+			}
+			a.trackDrafts()
+			tb.draftIdleAt = time.Now().Add(-draftIdle)
+			a.trackDrafts()
+			id := tb.draftID
+			if id == "" || !a.draftsPending() {
+				t.Fatal("missing pending copy")
+			}
+			switch action {
+			case "save":
+				if !a.save(tb, filepath.Join(t.TempDir(), "file")) {
+					t.Fatal("save failed")
+				}
+			case "close":
+				a.dialog = func(mygo.MessageOptions) (mygo.MessageResult, error) { return mygo.MessageResult{Button: 0}, nil }
+				a.CloseTab(0)
+			case "disable":
+				a.settings.KeepUnsaved = false
+				a.keepUnsavedChanged()
+			}
+			if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			a.trackDrafts()
+			if _, err := os.Stat(p); !os.IsNotExist(err) {
+				t.Fatal("retried immediately")
+			}
+			if !a.draftIndexRetry.IsZero() {
+				a.draftIndexRetry = time.Now().Add(-draftIdle)
+			}
+			a.trackDrafts()
+			b := &App{settings: store.Default()}
+			b.loadDrafts()
+			b.NewFile()
+			n := b.restoreDrafts()
+			if action == "recover" {
+				if n != 1 || b.current().buf.String() != "mine" || b.current().draftID != id || a.draftsPending() {
+					t.Fatal("copy not recovered")
+				}
+			} else if n != 0 || len(a.drafts.Entries) != 0 {
+				t.Fatal("discarded copy returned")
+			}
+		})
+	}
+}

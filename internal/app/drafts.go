@@ -39,6 +39,7 @@ const draftLimit = 4 << 20
 // clears the copies when the setting that keeps them is off: a window that does
 // not keep them leaves nothing behind for the next one to find.
 func (a *App) loadDrafts() {
+	a.draftIndexRetry = time.Time{}
 	a.drafts = draft.Index{}
 	if !a.settings.KeepUnsaved {
 		if err := sys.ClearDrafts(); err != nil {
@@ -209,6 +210,10 @@ func (a *App) trackDrafts() {
 			a.writeDraft(t)
 		}
 	}
+	// Retry the current index so a tab discarded while waiting stays gone.
+	if !a.draftIndexRetry.IsZero() && !now.Before(a.draftIndexRetry) {
+		a.commitDraftIndex()
+	}
 	// One timer for the window, and none while every text is saved: a window
 	// with nothing to copy wakes for nothing.
 	if a.win != nil && a.draftsPending() {
@@ -224,8 +229,11 @@ func (a *App) draftWanted(t *tab) bool {
 		t.buf.Len() <= draftLimit
 }
 
-// draftsPending tells whether a tab has changes a copy does not hold yet.
+// The timer must also wake for a body whose index entry failed to commit.
 func (a *App) draftsPending() bool {
+	if !a.draftIndexRetry.IsZero() {
+		return true
+	}
 	for _, t := range a.tabs {
 		if a.draftWanted(t) && t.draftCopy != t.buf.Version() {
 			return true
@@ -272,9 +280,7 @@ func (a *App) writeDraft(t *tab) {
 		return
 	}
 	a.drafts.Put(entry)
-	if err := a.writeDraftIndex(dir); err != nil {
-		log.Print(err.Error())
-	}
+	a.commitDraftIndex()
 	t.draftID = entry.ID
 	t.draftCopy = version
 	t.draftIdleAt, t.draftFirstAt = time.Time{}, time.Time{}
@@ -307,8 +313,20 @@ func (a *App) draftEntry(t *tab) draft.Entry {
 	return e
 }
 
-// writeDraftIndex writes the index of the copies into dir.
-func (a *App) writeDraftIndex(dir string) error {
+func (a *App) commitDraftIndex() {
+	if err := a.writeDraftIndex(); err != nil {
+		log.Print(err.Error())
+		a.draftIndexRetry = time.Now().Add(draftIdle)
+		return
+	}
+	a.draftIndexRetry = time.Time{}
+}
+
+func (a *App) writeDraftIndex() error {
+	dir, err := sys.DraftsDir()
+	if err != nil {
+		return err
+	}
 	data, err := draft.Marshal(a.drafts)
 	if err != nil {
 		return errors.New(fault.Line(fault.DraftWrite, err.Error()))
@@ -336,9 +354,7 @@ func (a *App) forgetDraft(t *tab) {
 	if err := sys.Remove(filepath.Join(dir, id)); err != nil {
 		log.Print(fault.Line(fault.DraftWrite, err.Error()))
 	}
-	if err := a.writeDraftIndex(dir); err != nil {
-		log.Print(err.Error())
-	}
+	a.commitDraftIndex()
 }
 
 // clearDrafts drops every copy: the window is closing with the unsaved text
@@ -348,6 +364,7 @@ func (a *App) clearDrafts() {
 		t.draftID, t.draftCopy = "", 0
 		t.draftIdleAt, t.draftFirstAt = time.Time{}, time.Time{}
 	}
+	a.draftIndexRetry = time.Time{}
 	a.drafts = draft.Index{}
 	if err := sys.ClearDrafts(); err != nil {
 		log.Print(err.Error())

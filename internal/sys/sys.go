@@ -138,6 +138,18 @@ func WriteText(path, text string, enc codec.Encoding) error {
 	if err != nil {
 		return failed(fault.SaveFile, path, err)
 	}
+	// Rename would replace the link itself. Only editor saves follow links.
+	info, err := os.Lstat(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return failed(fault.SaveFile, path, err)
+	}
+	if err == nil && info.Mode()&os.ModeSymlink != 0 {
+		target, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return failed(fault.SaveFile, path, err)
+		}
+		path = target
+	}
 	return writeAtomic(path, data, fault.SaveFile)
 }
 
@@ -182,7 +194,11 @@ func CopyFile(from, to string) error {
 		return failed(fault.BackupFile, to, err)
 	}
 	defer in.Close()
-	return writeAtomicWith(to, fault.BackupFile, func(w io.Writer) error {
+	info, err := in.Stat()
+	if err != nil {
+		return failed(fault.BackupFile, to, err)
+	}
+	return writeAtomicWith(to, fault.BackupFile, info.Mode().Perm(), func(w io.Writer) error {
 		_, err := io.Copy(w, in)
 		return err
 	})
@@ -191,7 +207,7 @@ func CopyFile(from, to string) error {
 // writeAtomic writes data to path through a temporary file beside it, so a
 // crash mid-write leaves the old file rather than half of a new one.
 func writeAtomic(path string, data []byte, code fault.Code) error {
-	return writeAtomicWith(path, code, func(w io.Writer) error {
+	return writeAtomicWith(path, code, os.ModePerm, func(w io.Writer) error {
 		_, err := w.Write(data)
 		return err
 	})
@@ -200,14 +216,17 @@ func writeAtomic(path string, data []byte, code fault.Code) error {
 // writeAtomicWith writes what write gives it to path through a temporary file
 // beside it: a crash mid-write leaves the old file rather than half of a new
 // one.
-func writeAtomicWith(path string, code fault.Code, write func(io.Writer) error) error {
+func writeAtomicWith(path string, code fault.Code, limit os.FileMode, write func(io.Writer) error) error {
 	fail := func(err error) error { return failed(code, path, err) }
 	mode := os.FileMode(0o644)
 	if info, err := os.Stat(path); err == nil {
 		// Keep the mode the file had: the editor writes the text, not the
 		// permissions the user set on it.
 		mode = info.Mode().Perm()
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fail(err)
 	}
+	mode &= limit
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
 		return fail(err)

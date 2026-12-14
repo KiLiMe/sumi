@@ -52,8 +52,9 @@ type App struct {
 	sideWidthDirty bool
 	// drafts is the index of the recovery copies of unsaved text, and
 	// draftsTimer the one timer that looks at that text again between frames.
-	drafts      draft.Index
-	draftsTimer *time.Timer
+	drafts          draft.Index
+	draftsTimer     *time.Timer
+	draftIndexRetry time.Time
 	// autoSaveTimer is the timer of the periodic save, nil while it is off.
 	autoSaveTimer *time.Timer
 	// palette is the command palette over the window: closed, its items are
