@@ -4,6 +4,8 @@ import (
 	"log"
 	"time"
 
+	"sumi/internal/sys"
+
 	"github.com/egoist/mygo"
 )
 
@@ -42,7 +44,7 @@ func (a *App) autoSave() {
 		// A file another program changed, and one that is no longer there, are
 		// both left alone: the first would lose that program's text, and the
 		// second would write back a file the user may have deleted.
-		if a.fileMoved(t) || a.fileGone(t) {
+		if st, err := sys.Stat(t.path); err != nil || st != t.stamp {
 			log.Print("autosave: " + t.path + " was changed or removed by another program, so it is not saved")
 			continue
 		}

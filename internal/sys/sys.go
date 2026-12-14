@@ -95,6 +95,9 @@ func Remove(path string) error {
 	return nil
 }
 
+// Inspect keeps directory handling and size checks on the same stat result.
+func Inspect(path string) (fs.FileInfo, error) { return os.Stat(path) }
+
 // ReadHead reads the first n bytes of a file: what tells a text file from a
 // binary one before the rest of it is read. A file shorter than n gives what
 // it has rather than an error, and a file that cannot be read is an error,
@@ -296,19 +299,27 @@ func ListDir(path string) ([]DirEntry, error) {
 	if err != nil {
 		return nil, failed(fault.ReadDir, path, err)
 	}
-	out := make([]DirEntry, 0, len(items))
-	for _, it := range items {
-		out = append(out, DirEntry{Name: it.Name(), IsDir: itIsDir(path, it)})
+	type keyed struct {
+		DirEntry
+		key string
 	}
-	slices.SortFunc(out, func(a, b DirEntry) int {
+	entries := make([]keyed, 0, len(items))
+	for _, it := range items {
+		entries = append(entries, keyed{DirEntry{Name: it.Name(), IsDir: itIsDir(path, it)}, strings.ToLower(it.Name())})
+	}
+	slices.SortFunc(entries, func(a, b keyed) int {
 		if a.IsDir != b.IsDir {
 			if a.IsDir {
 				return -1
 			}
 			return 1
 		}
-		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		return strings.Compare(a.key, b.key)
 	})
+	out := make([]DirEntry, len(entries))
+	for i, e := range entries {
+		out[i] = e.DirEntry
+	}
 	return out, nil
 }
 

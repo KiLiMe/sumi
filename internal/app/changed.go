@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/egoist/mygo"
 
+	"sumi/internal/codec"
 	"sumi/internal/i18n"
 	"sumi/internal/sys"
 )
@@ -105,16 +106,24 @@ func (a *App) reload(t *tab) bool {
 	if t.path == "" {
 		return false
 	}
-	doc, err := sys.ReadText(t.path)
+	if t.reloading || !a.isOpen(t) {
+		return false
+	}
+	st, err := sys.Stat(t.path)
 	if err != nil {
 		a.say(i18n.F("openFailed", map[string]any{"path": t.path}))
 		return false
 	}
-	if !a.isOpen(t) {
-		// The tab went while the file was read: nothing to put it in.
+	data, large, ok := a.prepareRead(t.path, st.Size)
+	if !ok || !a.isOpen(t) {
 		return false
 	}
-	a.put(t, doc)
+	if large {
+		t.reloading = true
+		a.queueRead(pendingRead{tab: t, path: t.path, version: t.buf.Version(), reload: true, disk: st, original: t.stamp, enc: t.enc, ending: t.ending})
+		return false
+	}
+	a.put(t, codec.Decode(data))
 	a.refresh()
 	return true
 }
@@ -132,17 +141,6 @@ func (a *App) confirmOverwrite(t *tab) bool {
 		return true
 	}
 	return a.ask(mygo.MessageWarning, "overwriteTitle", "overwriteAsk", "overwrite", true, map[string]any{"name": t.title})
-}
-
-// fileGone says whether the file of the tab is no longer on the disk. A timer
-// that writes files must not write one back into existence behind the user's
-// back, however much the text in the window is theirs.
-func (a *App) fileGone(t *tab) bool {
-	if t.path == "" {
-		return false
-	}
-	_, err := sys.Stat(t.path)
-	return err != nil
 }
 
 // fileMoved says whether another program wrote the file of t since this window

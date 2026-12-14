@@ -230,7 +230,7 @@
 ### 1. 恢复副本 `keepUnsaved`（bool，默认**开**）
 
 - **位置**：`ConfigDir()/drafts/`（便携模式跟着 `data/config/` 走，ADR-020 的口径），一个 `index.json` 加每个副本一个文件。
-- **副本内容 = 按下 Ctrl+S 会写出的字节**：同一编码（`codec.Encode`）、同一行尾（`withEnding`）、原子写（`sys.WriteWhole`）。于是 `cat`/`grep` 能直接看，恢复只要一次 `sys.ReadText`，不必二次转码。
+- **副本内容 = 按下 Ctrl+S 会写出的字节**：同一编码（`codec.Encode`）、同一行尾（`withEnding`）、原子写（`sys.WriteWhole`）。恢复时按索引区分 GB18030 与 UTF-8，带标记的编码沿用 BOM 检测。同一轮到期的副本共用一次索引提交，失败后定时重试当前索引。
 - **条目**：`{id, path, encoding, ending, language, langChosen, size, modTime, savedAt}`。`language` 只记手动选过的（与 ADR-023 同一口径）；`size`/`modTime` 是副本生成时文件的 `sys.Stamp`。
 - **何时写**：文本变了之后 1 秒（停手才抄），连续打字时每 5 秒至少一次。用 `time.AfterFunc` + `mygo.RunOnMain`（与 ADR-011 的后台计数同一套），不引入 ticker。只抄有改动、有正文的标签；**跳过只读标签，以及正文超过 `loadLimit`（4 MB）的标签**——每秒抄一遍 20 MB，是拿内存与 CPU 换一场本来就不常见的崩溃。
 - **何时删**：保存成功、关标签（含“不保存直接关”）、`Ctrl+R` 重读、文本重新与盘上一致、`keepUnsaved` 关掉（清空整个目录）。

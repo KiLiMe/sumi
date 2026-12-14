@@ -107,7 +107,7 @@ func (a *App) attachDraft(e draft.Entry) bool {
 		log.Print(err.Error())
 		return false
 	}
-	doc, err := sys.ReadText(filepath.Join(dir, e.ID))
+	data, err := sys.ReadBytes(filepath.Join(dir, e.ID))
 	if err != nil {
 		log.Print(err.Error())
 		return false
@@ -116,7 +116,7 @@ func (a *App) attachDraft(e draft.Entry) bool {
 	if t == nil {
 		return false
 	}
-	a.putDraft(t, e, doc.Text)
+	a.putDraft(t, e, codec.DecodeSaved(data, codec.Encoding(e.Encoding)))
 	return true
 }
 
@@ -189,6 +189,7 @@ func (a *App) trackDrafts() {
 		return
 	}
 	now := time.Now()
+	indexChanged := false
 	for _, t := range a.tabs {
 		if !a.draftWanted(t) {
 			a.forgetDraft(t)
@@ -207,11 +208,13 @@ func (a *App) trackDrafts() {
 			continue
 		}
 		if now.Sub(t.draftIdleAt) >= draftIdle || now.Sub(t.draftFirstAt) >= draftMax {
-			a.writeDraft(t)
+			if a.writeDraftBody(t) {
+				indexChanged = true
+			}
 		}
 	}
 	// Retry the current index so a tab discarded while waiting stays gone.
-	if !a.draftIndexRetry.IsZero() && !now.Before(a.draftIndexRetry) {
+	if indexChanged || (!a.draftIndexRetry.IsZero() && !now.Before(a.draftIndexRetry)) {
 		a.commitDraftIndex()
 	}
 	// One timer for the window, and none while every text is saved: a window
@@ -257,33 +260,33 @@ func (a *App) armDraftTimer() {
 	})
 }
 
-// writeDraft writes the copy of the text of t, and keeps it in the index: the
+// writeDraftBody writes the copy of the text of t, and keeps it in the index: the
 // bytes a save would write, so that the copy is a text like any other. It is
 // written on the thread that draws, once the text has stopped changing: a text
 // of a few hundred kilobytes is a few milliseconds, and a text of megabytes is
 // not copied at all (draftLimit).
-func (a *App) writeDraft(t *tab) {
+func (a *App) writeDraftBody(t *tab) bool {
 	dir, err := sys.DraftsDir()
 	if err != nil {
 		log.Print(err.Error())
-		return
+		return false
 	}
 	entry := a.draftEntry(t)
 	data, err := codec.Encode(withEnding(t.buf.String(), t.ending), t.enc)
 	if err != nil {
 		log.Print(fault.Line(fault.DraftWrite, t.path+": "+err.Error()))
-		return
+		return false
 	}
 	version := t.buf.Version()
 	if err := sys.WriteWhole(filepath.Join(dir, entry.ID), data, fault.DraftWrite); err != nil {
 		log.Print(err.Error())
-		return
+		return false
 	}
 	a.drafts.Put(entry)
-	a.commitDraftIndex()
 	t.draftID = entry.ID
 	t.draftCopy = version
 	t.draftIdleAt, t.draftFirstAt = time.Time{}, time.Time{}
+	return true
 }
 
 // draftEntry is the index entry of the copy of the text of t.

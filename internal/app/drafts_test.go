@@ -445,3 +445,10 @@ func TestDraftIndexRetry(t *testing.T) {
 		})
 	}
 }
+
+// Force a single copy without waiting for the idle timer.
+func (a *App) writeDraft(t *tab) {
+	if a.writeDraftBody(t) {
+		a.commitDraftIndex()
+	}
+}

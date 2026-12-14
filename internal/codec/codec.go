@@ -163,3 +163,17 @@ func encoderFor(enc Encoding) transform.Transformer {
 	}
 	return nil
 }
+
+// DecodeSaved uses the recorded encoding when the same bytes could be read
+// two ways. Older copies without a known encoding still use detection.
+func DecodeSaved(data []byte, enc Encoding) string {
+	switch enc {
+	case UTF8:
+		return string(data)
+	case GB18030:
+		if text, err := decode(data, enc); err == nil {
+			return text
+		}
+	}
+	return Decode(data).Text
+}

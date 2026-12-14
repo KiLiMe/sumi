@@ -16,6 +16,7 @@
 - [`internal/palette/`](internal/palette/) 命令面板的匹配与排序（纯函数）。
 - [`internal/symbols/`](internal/symbols/) 一个文本里的符号：Go 的声明、Markdown 的标题（纯函数）。
 - [`internal/session/`](internal/session/) 会话文件 `.sumisession` 的解析与序列化（纯函数）。
+- [`internal/draft/`](internal/draft/) 恢复副本的索引与标识。
 - [`internal/store/`](internal/store/) `settings.json` 的解析、序列化、范围校验（纯函数）。
 - [`internal/codec/`](internal/codec/) 字节与文本互转：认编码、按编码写回（纯函数）。
 - [`internal/sys/`](internal/sys/) 全部 OS 副作用：配置目录（含 `data/` 便携版）、原子写、读文件、列文件夹。

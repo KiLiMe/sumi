@@ -2,7 +2,7 @@ package app
 
 import (
 	"log"
-	"os"
+
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -22,6 +22,7 @@ import (
 // tab is one file the window shows: where it is, what it is called, the
 // text, and the editor's state over it.
 type tab struct {
+	reloading bool
 	lastVisit uint64
 	path      string
 	title     string
@@ -126,7 +127,7 @@ func (a *App) OpenFile() {
 // is refused, a binary one is asked about, and one big enough to take a
 // moment is read off the thread that draws.
 func (a *App) open(path string) {
-	info, statErr := os.Stat(path)
+	info, statErr := sys.Inspect(path)
 	if statErr == nil && info.IsDir() {
 		a.say(i18n.F("droppedFolder", map[string]any{"path": path}))
 		return
@@ -138,24 +139,12 @@ func (a *App) open(path string) {
 			return
 		}
 	}
-	if statErr == nil && info.Size() > maxOpenBytes {
-		a.say(i18n.F("fileTooLarge", map[string]any{"limit": megabytes(maxOpenBytes)}))
-		return
-	}
-	large := statErr == nil && info.Size() > loadLimit
-	var data []byte
-	var err error
-	if large {
-		// Queued tabs should hold neither the whole file nor an open descriptor.
-		data, err = sys.ReadHead(path, codec.SniffBytes)
-	} else {
-		data, err = sys.ReadBytes(path)
-	}
-	if err != nil {
+	if statErr != nil {
 		a.say(i18n.F("openFailed", map[string]any{"path": path}))
 		return
 	}
-	if !a.binaryWanted(path, data) {
+	data, large, ok := a.prepareRead(path, info.Size())
+	if !ok {
 		return
 	}
 	if large {
@@ -538,4 +527,28 @@ func distinguishTabs(tabs []uiw.Tab) {
 		}
 		tabs[i].Title = t.Title + " — " + suffix
 	}
+}
+
+func (a *App) prepareRead(path string, size int64) (data []byte, large, ok bool) {
+	if size > maxOpenBytes {
+		a.say(i18n.F("fileTooLarge", map[string]any{"limit": megabytes(maxOpenBytes)}))
+		return nil, false, false
+	}
+	large = size > loadLimit
+
+	var err error
+	if large {
+		// Queued tabs should hold neither the whole file nor an open descriptor.
+		data, err = sys.ReadHead(path, codec.SniffBytes)
+	} else {
+		data, err = sys.ReadBytes(path)
+	}
+	if err != nil {
+		a.say(i18n.F("openFailed", map[string]any{"path": path}))
+		return nil, false, false
+	}
+	if !a.binaryWanted(path, data) {
+		return nil, false, false
+	}
+	return data, large, true
 }

@@ -77,3 +77,7 @@ func TestFillDropsAFileWhoseTabWasClosed(t *testing.T) {
 		t.Errorf("the closed tab holds %q, want it untouched", got)
 	}
 }
+
+func (a *App) fill(t *tab, version uint64, doc codec.Decoded, err error) {
+	a.finishRead(pendingRead{tab: t, version: version}, doc, err)
+}
