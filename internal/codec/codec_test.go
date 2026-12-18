@@ -102,3 +102,21 @@ func TestLooksBinary(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentBinaryGuard(t *testing.T) {
+	for _, data := range [][]byte{[]byte("\x7fELF"), []byte("\xef\xbb\xbfhi\x00"), []byte("\xff\xfeh\x00\x00\x00"), append(bytes.Repeat([]byte("a"), SniffBytes+1), 0)} {
+		if _, err := DecodeDocument(data, ""); err != ErrBinary {
+			t.Fatalf("binary accepted: %v", err)
+		}
+	}
+	for _, enc := range []Encoding{UTF16LE, UTF16BE, UTF16LERaw, UTF16BERaw} {
+		data, err := Encode("A中文", enc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := DecodeDocument(data, enc.Preferred())
+		if err != nil || doc.Text != "A中文" {
+			t.Fatal(enc, doc, err)
+		}
+	}
+}

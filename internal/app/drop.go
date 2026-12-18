@@ -3,7 +3,6 @@ package app
 import (
 	"github.com/vivaui/viva/gfx"
 
-	"sumi/internal/i18n"
 	"sumi/internal/sys"
 )
 
@@ -42,11 +41,7 @@ func (a *App) continueDrop() {
 			a.showSide(path)
 			continue
 		}
-		if err == nil && !info.Mode().IsRegular() {
-			a.sayError(i18n.F("openFailed", map[string]any{"path": path}))
-			continue
-		}
-		a.openInspected(path, info, err, "")
+		a.openInspected(path, info, err, openOptions{})
 	}
 	if len(a.dropPaths) == 0 {
 		a.dropPaths = nil

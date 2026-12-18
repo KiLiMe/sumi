@@ -9,8 +9,9 @@ import (
 
 type EncodingDialog struct {
 	choiceTree
-	Reopen    bool
-	canReopen bool
+	Reopen     bool
+	canReopen  bool
+	reopenOnly bool
 }
 
 func NewEncodingDialog(current codec.Encoding, uses map[string]int, canReopen bool) *EncodingDialog {
@@ -28,9 +29,11 @@ func NewEncodingDialog(current codec.Encoding, uses map[string]int, canReopen bo
 	return d
 }
 
+func (d *EncodingDialog) ReopenOnly() { d.Reopen = true; d.reopenOnly = true }
+
 func (d *EncodingDialog) Draw(acts Actions) {
 	d.draw(acts, func() {
 		ui.Row().FillWidth().Children(func() { ui.Radio(&d.Reopen, true, i18n.T("encodingReopen")).Disabled(!d.canReopen) })
-		ui.Row().FillWidth().Children(func() { ui.Radio(&d.Reopen, false, i18n.T("encodingConvert")) })
+		ui.Row().FillWidth().Children(func() { ui.Radio(&d.Reopen, false, i18n.T("encodingConvert")).Disabled(d.reopenOnly) })
 	})
 }

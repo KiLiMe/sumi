@@ -100,6 +100,16 @@ func (a *App) nextRead() (pendingRead, bool) {
 	return pendingRead{}, false
 }
 
+// Session preferences are hints. Explicit reloads must never fall back to
+// a different encoding or replace the buffer after a failed decode.
+func decodeFile(data []byte, as codec.Encoding, reload bool) (codec.Decoded, error) {
+	doc, err := codec.DecodeDocument(data, as)
+	if err != nil && err != codec.ErrBinary && as != "" && !reload {
+		return codec.DecodeDocument(data, "")
+	}
+	return doc, err
+}
+
 // readFile reads the file of head off the thread that draws, and hands the
 // text back to the window thread.
 func (a *App) readFile(head pendingRead) {
@@ -107,10 +117,7 @@ func (a *App) readFile(head pendingRead) {
 		data, err := sys.ReadBytes(head.path)
 		var doc codec.Decoded
 		if err == nil {
-			doc, err = codec.DecodeAs(data, head.as)
-			if err != nil && !head.reload {
-				doc, err = codec.Decode(data), nil
-			}
+			doc, err = decodeFile(data, head.as, head.reload)
 		}
 		a.post(func() { a.finishRead(head, doc, err) })
 	}()
@@ -135,6 +142,10 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 		if t.path != r.path || t.doc.TrackEdits() != version || t.stamp != r.original || t.enc != r.enc || t.ending != r.ending {
 			return
 		}
+		if err == codec.ErrBinary {
+			a.binaryError(r.path)
+			return
+		}
 		if err == codec.ErrLossy {
 			a.encodingError(r.as)
 			return
@@ -154,6 +165,13 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 	if err != nil {
 		if a.isOpen(t) && t.doc.TrackEdits() == version {
 			a.removeTab(t)
+			if len(a.tabs) == 0 {
+				a.NewFile()
+			}
+		}
+		if err == codec.ErrBinary {
+			a.binaryError(r.path)
+			return
 		}
 		a.say(i18n.F("openFailed", map[string]any{"path": t.path}))
 		return
@@ -181,6 +199,7 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 // the encoding and the ending, and the stamp it had when it was read.
 func (a *App) put(t *tab, doc codec.Decoded) {
 	a.forgetDraft(t)
+	t.preview = false
 	textValue, ending := normalizeText(doc.Text)
 	a.setDoc(t, newEditor(textValue))
 	t.enc = doc.Encoding

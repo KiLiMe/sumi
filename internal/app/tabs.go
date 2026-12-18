@@ -36,6 +36,7 @@ type tab struct {
 	view      *codeeditor.Editor
 	surface   *uiw.EditorSurface
 	readOnly  bool
+	preview   bool
 	// drag is the primary-button selection gesture in the editor.
 	drag           editorDrag
 	reloading      bool
@@ -151,12 +152,17 @@ func (a *App) OpenFile() {
 // the thread that draws.
 func (a *App) open(path string) {
 	info, statErr := sys.Inspect(path)
-	a.openInspected(path, info, statErr, "")
+	a.openInspected(path, info, statErr, openOptions{})
+}
+
+type openOptions struct {
+	preferred codec.Encoding
+	restoring bool
 }
 
 // Session restoration already inspected the path and needs the tab index
 // immediately. A deferred read already has a placeholder tab.
-func (a *App) openInspected(path string, info fs.FileInfo, statErr error, preferred codec.Encoding) int {
+func (a *App) openInspected(path string, info fs.FileInfo, statErr error, options openOptions) int {
 	if statErr == nil && info.IsDir() {
 		a.say(i18n.F("droppedFolder", map[string]any{"path": path}))
 		return -1
@@ -168,7 +174,7 @@ func (a *App) openInspected(path string, info fs.FileInfo, statErr error, prefer
 			return i
 		}
 	}
-	if statErr != nil {
+	if statErr != nil || !info.Mode().IsRegular() {
 		a.say(i18n.F("openFailed", map[string]any{"path": path}))
 		return -1
 	}
@@ -177,28 +183,21 @@ func (a *App) openInspected(path string, info fs.FileInfo, statErr error, prefer
 		return -1
 	}
 	if large {
-		a.openLater(path, preferred)
-		return a.active
-	}
-	if preferred != "" {
-		if doc, err := codec.DecodeAs(data, preferred); err == nil {
-			a.place(path, doc)
+		// Only the sample is resident here. Check it before creating a loading tab.
+		if !codec.BinaryInput(data, options.preferred) {
+			a.openLater(path, options.preferred)
 			return a.active
 		}
+	} else if doc, err := decodeFile(data, options.preferred, false); err == nil {
+		a.message = ""
+		a.place(path, doc)
+		a.redraw()
+		return a.active
 	}
-	if codec.LooksBinary(data[:min(len(data), codec.SniffBytes)]) {
-		a.ask("binaryFileTitle", "binaryFileAsk", "openAnyway", false,
-			map[string]any{"name": filepath.Base(path)}, func() {
-				a.message = ""
-				a.place(path, codec.Decode(data))
-				a.redraw()
-			})
-		return -1
+	if !options.restoring {
+		a.offerBinaryPreview(path, data)
 	}
-	a.message = ""
-	a.place(path, codec.Decode(data))
-	a.redraw()
-	return a.active
+	return -1
 }
 
 // place puts a tab of doc in front, in place of the empty untitled tab when
@@ -345,7 +344,7 @@ func suggestedName(t *tab) string {
 // a new name, so there is no stamp to conflict with, and the write is done
 // before returning.
 func (a *App) saveAs(t *tab) bool {
-	if t == nil || t.loading {
+	if t == nil || t.loading || t.preview {
 		return false
 	}
 	path, err := saveFileDialog(vapp.SaveFileOptions{
@@ -401,6 +400,9 @@ func (a *App) saveAsync(t *tab, path string, done func(bool)) {
 // writeTab writes the text of t to path, and says what went wrong when it
 // could not.
 func (a *App) writeTab(t *tab, path string) bool {
+	if t.preview {
+		return false
+	}
 	value := withEnding(t.doc.String(), t.ending)
 	config := a.settingsFile != "" && samePath(path, a.settingsFile)
 	var next store.Settings
@@ -751,6 +753,10 @@ func (a *App) reloadAs(t *tab, as codec.Encoding, explicit bool) bool {
 	if !ok || !a.isOpen(t) {
 		return false
 	}
+	if codec.BinaryInput(data, as) {
+		a.binaryError(t.path)
+		return false
+	}
 	version := t.doc.TrackEdits()
 	if large {
 		t.reloading = true
@@ -760,7 +766,11 @@ func (a *App) reloadAs(t *tab, as codec.Encoding, explicit bool) bool {
 		})
 		return false
 	}
-	doc, err := codec.DecodeAs(data, as)
+	doc, err := codec.DecodeDocument(data, as)
+	if err == codec.ErrBinary {
+		a.binaryError(t.path)
+		return false
+	}
 	if err != nil {
 		a.encodingError(as)
 		return false

@@ -433,11 +433,15 @@ func (a *App) enabled(id string) bool {
 		return editable && t.doc.CanRedo()
 	case "replace":
 		return ready
-	case "cut", "paste", "moveLineUp", "moveLineDown", "duplicateLine", "toggleComment", "lineEndingCrLf", "lineEndingLf", "encoding":
+	case "cut", "paste", "moveLineUp", "moveLineDown", "duplicateLine", "toggleComment", "lineEndingCrLf", "lineEndingLf":
 		return editable
-	case "saveFile", "saveFileAs", "copy", "selectAll", "zoomIn", "zoomOut", "zoomReset", "language", "find", "findNext", "findPrevious", "goToLine",
+	case "saveFile", "saveFileAs":
+		return ready && !t.preview
+	case "copy", "selectAll", "zoomIn", "zoomOut", "zoomReset", "language", "find", "findNext", "findPrevious", "goToLine",
 		"replaceNext", "saveFindText", "findNextSelection", "findPreviousSelection":
 		return ready
+	case "encoding":
+		return editable || ready && t.preview
 	case "reloadFile":
 		return ready && t.path != ""
 	case "copyName", "copyPath", "revealFile":

@@ -73,15 +73,35 @@ func Decode(data []byte) Decoded {
 // header needs.
 const SniffBytes = 8 << 10
 
-// LooksBinary tells whether head, the first bytes of a file, are not text.
-// A binary format marks itself with a zero byte, and text has none. UTF-16
-// can contain them too. Without a mark the user must confirm opening
-// the file before selecting its byte order manually.
+// UTF-16 can contain zero bytes between characters. A UTF-8 BOM, on
+// the other hand, is not evidence that embedded NULs are safe to render.
 func LooksBinary(head []byte) bool {
-	if _, _, marked := splitMark(head); marked {
+	if enc, _, ok := splitMark(head); ok && (enc == UTF16LE || enc == UTF16BE) {
 		return false
 	}
 	return bytes.IndexByte(head, 0) >= 0
+}
+
+var ErrBinary = errors.New("binary data in text document")
+
+// A saved unmarked UTF-16 choice can explain zero bytes, but never an ELF
+// header. Check again after decoding for NULs beyond the initial sample.
+func BinaryInput(data []byte, enc Encoding) bool {
+	if bytes.HasPrefix(data, []byte("\x7fELF")) {
+		return true
+	}
+	return enc != UTF16LERaw && enc != UTF16BERaw && LooksBinary(data)
+}
+
+func DecodeDocument(data []byte, enc Encoding) (Decoded, error) {
+	if BinaryInput(data, enc) {
+		return Decoded{}, ErrBinary
+	}
+	doc, err := DecodeAs(data, enc)
+	if err == nil && strings.IndexByte(doc.Text, 0) >= 0 {
+		return Decoded{}, ErrBinary
+	}
+	return doc, err
 }
 
 // Encode writes text in enc, byte order mark included where the encoding

@@ -24,7 +24,7 @@ const sessionExt = "sumisession"
 func (a *App) sessionFiles() (files []session.File, active int) {
 	files = make([]session.File, 0, len(a.tabs))
 	for i, t := range a.tabs {
-		if t.path == "" {
+		if t.path == "" || t.preview {
 			continue
 		}
 		if i == a.active {
@@ -129,7 +129,7 @@ func (a *App) openSession(path string) {
 }
 
 // loadSession reads one session file and opens its tabs, and gives how many
-// it opened and how many the machine no longer has.
+// it opened and how many were missing or unsuitable for text editing.
 func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 	say := a.say
 	if quiet {
@@ -160,13 +160,15 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 			gone++
 			continue
 		}
-		if at := a.openInspected(file, info, nil, codec.Encoding(f.Encoding).Preferred()); at >= 0 {
+		if at := a.openInspected(file, info, nil, openOptions{preferred: codec.Encoding(f.Encoding).Preferred(), restoring: true}); at >= 0 {
 			a.restoreTab(a.tabs[at], f)
 			if i == s.Active {
 				selected = at
 			}
+			opened++
+		} else {
+			gone++
 		}
-		opened++
 	}
 	if selected >= 0 {
 		a.activate(selected)

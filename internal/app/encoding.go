@@ -10,7 +10,7 @@ import (
 
 func (a *App) openEncoding() {
 	t := a.current()
-	if t == nil || t.loading || t.readOnly || t.reloading {
+	if t == nil || t.loading || (t.readOnly && !t.preview) || t.reloading {
 		return
 	}
 	if a.encodingDialog != nil {
@@ -19,6 +19,9 @@ func (a *App) openEncoding() {
 	}
 	a.encodingTarget = t
 	a.encodingDialog = uiw.NewEncodingDialog(t.enc, a.settings.EncodingUses, t.path != "")
+	if t.preview {
+		a.encodingDialog.ReopenOnly()
+	}
 	config := vapp.Config{Title: toolTitle("encodingTitle"), Width: 340, Height: 440, MinWidth: 310, MinHeight: 300}
 	if !a.openTool(&a.encodingWindow, a.settings.EncodingWindow, config, a.encodingPage, a.closeEncoding) {
 		a.encodingDialog = nil

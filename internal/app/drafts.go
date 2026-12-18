@@ -6,6 +6,7 @@ import (
 	"log"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"sumi/internal/codec"
@@ -118,15 +119,19 @@ func (a *App) attachDraft(dir string, e draft.Entry) *tab {
 		log.Print(err.Error())
 		return nil
 	}
-	t := a.draftTab(e)
-	if t == nil {
-		return nil
-	}
 	enc := codec.Encoding(e.Encoding)
 	if e.UTF8Body {
 		enc = codec.UTF8
 	}
 	value, _ := normalizeText(codec.DecodeSaved(data, enc))
+	// Keep unsafe legacy copies in the recovery index without rendering them.
+	if strings.IndexByte(value, 0) >= 0 {
+		return nil
+	}
+	t := a.draftTab(e)
+	if t == nil {
+		return nil
+	}
 	a.putDraft(t, e, value)
 	return t
 }
@@ -138,7 +143,8 @@ func (a *App) draftTab(e draft.Entry) *tab {
 		if at := a.tabIndex(e.Path); at >= 0 {
 			return a.tabs[at]
 		}
-		a.open(e.Path)
+		info, err := sys.Inspect(e.Path)
+		a.openInspected(e.Path, info, err, openOptions{restoring: true})
 		if at := a.tabIndex(e.Path); at >= 0 {
 			return a.tabs[at]
 		}

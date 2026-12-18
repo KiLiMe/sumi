@@ -226,7 +226,10 @@ func (a *App) start() {
 	if args := a.takeLaunch(); len(args) > 0 && a.openLaunch(args) {
 		opened = true
 	}
-	if !opened && !a.restoreLastSession() {
+	if !opened {
+		a.restoreLastSession()
+	}
+	if len(a.tabs) == 0 {
 		a.NewFile()
 	}
 	// The text the last window did not save comes back after the tabs it
@@ -268,6 +271,10 @@ func (a *App) state() uiw.State {
 		if i == a.active && t.find.Open {
 			a.syncFind(t)
 		}
+		enc := t.enc.Label()
+		if t.preview {
+			enc = i18n.T("binaryPreview")
+		}
 		tabs[i] = uiw.Tab{
 			Key:            t.key,
 			Title:          t.title,
@@ -285,7 +292,7 @@ func (a *App) state() uiw.State {
 			TabSize:        a.settings.TabSize,
 			Language:       t.lang,
 			Unlit:          t.unlit && t.lang != "",
-			Encoding:       t.enc.Label(),
+			Encoding:       enc,
 			Ending:         t.ending,
 			Zoom:           t.zoomOf(),
 			Loading:        t.loading,
