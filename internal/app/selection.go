@@ -1,10 +1,17 @@
 package app
 
 import (
-	"unicode"
+	"strings"
 
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/text"
+)
+
+// The unit a drag gesture selects by, matching the click that started it.
+const (
+	dragUnitRune = iota
+	dragUnitWord
+	dragUnitLine
 )
 
 // editorDrag is the state of a primary-button selection gesture in the
@@ -31,49 +38,53 @@ func (a *App) editorPointer(t *tab) func(gfx.PointerEvent) gfx.EventResult {
 			if ev.Button != gfx.PointerButtonPrimary {
 				return gfx.EventResult{}
 			}
-			offset, ok := t.view.Code.OffsetAt(gfx.Point{X: ev.X, Y: ev.Y})
+			index, ok := t.indexAt(ev.X, ev.Y)
 			if !ok {
 				return gfx.EventResult{}
 			}
-			t.beginDrag(t.doc.RuneIndex(offset), ev.ClickCount, ev.Modifiers)
-			return gfx.EventResult{Handled: true, Repaint: true}
+			t.beginDrag(index, ev.ClickCount, ev.Modifiers)
 		case gfx.PointerMove:
 			if !t.drag.active {
 				return gfx.EventResult{}
 			}
-			offset, ok := t.view.Code.OffsetAt(gfx.Point{X: ev.X, Y: ev.Y})
-			if !ok {
-				return gfx.EventResult{Handled: true}
+			if index, ok := t.indexAt(ev.X, ev.Y); ok {
+				t.extendDrag(index)
 			}
-			t.extendDrag(t.doc.RuneIndex(offset))
-			return gfx.EventResult{Handled: true, Repaint: true}
 		case gfx.PointerUp:
 			if !t.drag.active {
 				return gfx.EventResult{}
 			}
-			if offset, ok := t.view.Code.OffsetAt(gfx.Point{X: ev.X, Y: ev.Y}); ok {
-				t.extendDrag(t.doc.RuneIndex(offset))
+			if index, ok := t.indexAt(ev.X, ev.Y); ok {
+				t.extendDrag(index)
 			}
 			t.drag = editorDrag{}
-			return gfx.EventResult{Handled: true, Repaint: true}
 		case gfx.PointerExit:
 			if !t.drag.active {
 				return gfx.EventResult{}
 			}
 			t.drag = editorDrag{}
-			return gfx.EventResult{Handled: true, Repaint: true}
 		default:
 			return gfx.EventResult{}
 		}
+		return gfx.EventResult{Handled: true, Repaint: true}
 	}
+}
+
+// indexAt is the rune index of the text under a window point.
+func (t *tab) indexAt(x, y float32) (int, bool) {
+	offset, ok := t.view.Code.OffsetAt(gfx.Point{X: x, Y: y})
+	if !ok {
+		return 0, false
+	}
+	return t.doc.RuneIndex(offset), true
 }
 
 // beginDrag starts a selection gesture at rune index. A double click takes the
 // word under the index and a triple click its line, as the platform text
 // service does; Shift extends from the fixed end of the current selection.
 func (t *tab) beginDrag(index, clicks int, modifiers gfx.Modifiers) {
-	value := t.doc.String()
 	t.drag = editorDrag{active: true, anchor: index}
+	value := t.doc.String()
 	if clicks <= 1 && modifiers&gfx.ModifierShift != 0 {
 		selection := t.doc.Selection()
 		anchor := selection.Start
@@ -87,24 +98,30 @@ func (t *tab) beginDrag(index, clicks int, modifiers gfx.Modifiers) {
 	switch {
 	case clicks >= 3:
 		line := text.LineRange(value, index)
-		t.drag.unit, t.drag.unitRange, t.drag.anchor = 3, line, line.Start
+		t.drag.unit, t.drag.unitRange, t.drag.anchor = dragUnitLine, line, line.Start
 		t.doc.SetSelection(line)
 	case clicks == 2:
 		word := text.WordRange(value, index)
-		if rangeIsSpace(value, word) {
+		if t.blankRange(value, word) {
 			t.doc.SetSelection(text.Range{Start: index, End: index})
 			return
 		}
-		t.drag.unit, t.drag.unitRange, t.drag.anchor = 2, word, word.Start
+		t.drag.unit, t.drag.unitRange, t.drag.anchor = dragUnitWord, word, word.Start
 		t.doc.SetSelection(word)
 	default:
 		t.doc.SetSelection(text.Range{Start: index, End: index})
 	}
 }
 
+// blankRange reports whether a rune range of value holds only whitespace.
+func (t *tab) blankRange(value string, r text.Range) bool {
+	start, end := t.doc.ByteOffset(r.Start), t.doc.ByteOffset(r.End)
+	return strings.TrimSpace(value[start:end]) == ""
+}
+
 // extendDrag moves the live end of the gesture to index.
 func (t *tab) extendDrag(index int) {
-	if t.drag.unit == 0 {
+	if t.drag.unit == dragUnitRune {
 		t.doc.SetSelection(text.Range{Start: t.drag.anchor, End: index})
 		return
 	}
@@ -115,7 +132,7 @@ func (t *tab) extendDrag(index int) {
 // as the pointer drags past it.
 func dragUnitSelection(value string, index, unit int, anchor text.Range) text.Range {
 	target := text.WordRange(value, index)
-	if unit == 3 {
+	if unit == dragUnitLine {
 		target = text.LineRange(value, index)
 	}
 	switch {
@@ -126,19 +143,4 @@ func dragUnitSelection(value string, index, unit int, anchor text.Range) text.Ra
 	default:
 		return text.Range{Start: target.Start, End: anchor.End}
 	}
-}
-
-// rangeIsSpace reports whether a rune range of value holds only whitespace.
-func rangeIsSpace(value string, r text.Range) bool {
-	index := 0
-	for _, c := range value {
-		if index >= r.End {
-			break
-		}
-		if index >= r.Start && !unicode.IsSpace(c) {
-			return false
-		}
-		index++
-	}
-	return true
 }

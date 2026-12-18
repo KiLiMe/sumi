@@ -65,11 +65,11 @@ type tab struct {
 	missing  bool
 	// stats is the count of the text made off the thread that draws, for a
 	// text too big for the bar to walk; statsVer is the edit version it
-	// counts, and counting/countVer schedule the next count.
-	stats    *uiw.TextStats
-	statsVer uint64
-	counting bool
-	countVer uint64
+	// counts, and countPending/countVer schedule the next count.
+	stats        *uiw.TextStats
+	statsVer     uint64
+	countPending bool
+	countVer     uint64
 
 	// savedText is the text the file holds while it is small enough to keep
 	// a copy of, and trackText says a large text tracks edits in the journal

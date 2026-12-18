@@ -8,8 +8,8 @@ package = "."
 icon = "resources/icon.png"
 
 [build]
-# The GTK 3 shell draws this app natively on Wayland; the XCB path draws
-# through Vulkan/X11 otherwise.
+# The default XCB path draws through Vulkan/X11; -tags vivagtk selects the
+# GTK 3 shell, a native Wayland client.
 tags = []
 out = "build"
 

@@ -32,18 +32,18 @@ func (a *App) maybeCount(t *tab) {
 	}
 	textValue := t.doc.String()
 	if len(textValue) <= uiw.CountLimit {
-		t.stats, t.statsVer, t.counting = nil, 0, false
+		t.stats, t.statsVer, t.countPending = nil, 0, false
 		return
 	}
 	ver := t.doc.TrackEdits()
 	if t.stats != nil && ver == t.statsVer {
-		t.counting = false
+		t.countPending = false
 		return
 	}
-	if t.counting && ver == t.countVer {
+	if t.countPending && ver == t.countVer {
 		return
 	}
-	t.counting, t.countVer = true, ver
+	t.countPending, t.countVer = true, ver
 	time.AfterFunc(countDelayFor(len(textValue)), func() {
 		a.post(func() { a.count(t, ver, textValue) })
 	})
@@ -56,8 +56,8 @@ func (a *App) count(t *tab, ver uint64, textValue string) {
 		return
 	}
 	if t.doc.TrackEdits() != ver {
-		if t.counting && t.countVer == ver {
-			t.counting = false
+		if t.countPending && t.countVer == ver {
+			t.countPending = false
 		}
 		a.maybeCount(t)
 		return
@@ -65,8 +65,8 @@ func (a *App) count(t *tab, ver uint64, textValue string) {
 	go func() {
 		stats := uiw.CountText(textValue)
 		a.post(func() {
-			if t.counting && t.countVer == ver {
-				t.counting = false
+			if t.countPending && t.countVer == ver {
+				t.countPending = false
 			}
 			if !a.isOpen(t) || t.doc.TrackEdits() != ver {
 				return
