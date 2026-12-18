@@ -184,15 +184,14 @@ func caretStatsOf(tab Tab, text string, caret int) caretStats {
 		out.selected = tab.Stats.CharsBetween(text, start, end)
 		out.words = tab.Stats.Words
 		out.wordsSel = tab.Stats.WordsIn(text, start, end)
-	} else {
-		out.chars = utf8.RuneCountInString(text[:end]) + 1
-		out.selected = utf8.RuneCountInString(text[start:end])
-		out.words = countWords(text)
-		if start != end {
-			out.wordsSel = countWords(text[start:end])
-		}
+		out.lines = tab.Stats.LinesIn(start, end)
+		return out
 	}
+	out.chars = utf8.RuneCountInString(text[:end]) + 1
+	out.selected = utf8.RuneCountInString(text[start:end])
+	out.words = countWords(text)
 	if start != end {
+		out.wordsSel = countWords(text[start:end])
 		out.lines = strings.Count(text[start:end], "\n") + 1
 	}
 	return out

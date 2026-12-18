@@ -171,5 +171,45 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	if !snapshot.HorizontalScrollbarID.IsZero() {
 		snapshot.HorizontalScrollbarID = parts.At(1)
 	}
+	textStart, runStart := len(d.Canvas.Texts()), len(d.Canvas.AllTextRuns())
 	editor.Code.Paint(d.Canvas, *d.Theme, d.Rect, snapshot)
+	// Viva's Linux text rasterizer lays a grid run out one glyph at a time
+	// unless the run asks to be shaped as a whole. Each printable ASCII run
+	// fits its cells, so shaping it once is equivalent and avoids a Pango
+	// layout for every character while scrolling large text.
+	shapeASCIIRuns(d.Canvas, textStart, runStart)
+}
+
+// shapeASCIIRuns marks the printable ASCII runs of the texts painted since
+// textStart as fitted runs, leaving runs that hold other characters alone.
+func shapeASCIIRuns(canvas *gfx.Canvas, textStart, runStart int) {
+	texts, runs := canvas.Texts(), canvas.AllTextRuns()
+	if textStart > len(texts) || runStart > len(runs) {
+		return
+	}
+	for _, t := range texts[textStart:] {
+		offset := 0
+		first := int(t.RunFirst)
+		for i := first; i < first+int(t.RunCount) && i < len(runs); i++ {
+			run := &runs[i]
+			size := int(run.Bytes)
+			if i < runStart || size <= 0 || offset+size > len(t.Value) {
+				break
+			}
+			if size > 1 && int(run.Cells) == size && printableASCII(t.Value[offset:offset+size]) {
+				run.Ligatures = true
+			}
+			offset += size
+		}
+	}
+}
+
+// printableASCII reports whether s holds only printable ASCII.
+func printableASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] >= 0x7f {
+			return false
+		}
+	}
+	return len(s) > 0
 }

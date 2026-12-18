@@ -33,6 +33,8 @@ type tab struct {
 	view      *codeeditor.Editor
 	surface   *uiw.EditorSurface
 	readOnly  bool
+	// drag is the primary-button selection gesture in the editor.
+	drag      editorDrag
 	reloading bool
 
 	// enc is the encoding the file is read and written in.
@@ -62,10 +64,12 @@ type tab struct {
 	notified sys.Stamp
 	missing  bool
 	// stats is the count of the text made off the thread that draws, for a
-	// text too big for the bar to walk.
+	// text too big for the bar to walk; statsVer is the edit version it
+	// counts, and counting/countVer schedule the next count.
 	stats    *uiw.TextStats
 	statsVer uint64
-	counting uint64
+	counting bool
+	countVer uint64
 
 	// savedText is the text the file holds while it is small enough to keep
 	// a copy of, and trackText says a large text tracks edits in the journal
@@ -270,12 +274,13 @@ func (a *App) editorKey(t *tab) func(gfx.KeyEvent) gfx.EventResult {
 func (a *App) makeEditorView(t *tab) *codeeditor.Editor {
 	v := codeeditor.New(t.doc)
 	v.Text = func(window.TextInputContext) *window.TextInput {
-		if t.readOnly {
+		if t.readOnly || t.drag.active {
 			return nil
 		}
 		return &window.TextInput{Editor: t.doc, HideNativeOverlays: true}
 	}
 	v.Key = a.editorKey(t)
+	v.Pointer = a.editorPointer(t)
 	return v
 }
 
