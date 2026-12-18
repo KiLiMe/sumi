@@ -33,6 +33,10 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 		snap.MonoFace = gfx.MonoSystem
 	}
 	snap.ReadOnly = tab.ReadOnly
+	// EditorSurface replaces these placeholders with the control's own part
+	// identities; zero leaves CodeEditor's scrollbars disabled.
+	snap.ScrollbarID = gfx.Item(1)
+	snap.HorizontalScrollbarID = gfx.Item(2)
 	snap.ShowCaret = true
 	snap.CurrentLine = true
 	snap.MatchBrackets = true
