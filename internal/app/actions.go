@@ -69,6 +69,11 @@ func (a *App) Do(id string) {
 // actions is what the window does by id: the menus, the shortcuts and the
 // command palette all run through this table.
 var actions = map[string]func(*App){
+	"dismissMessage": func(a *App) {
+		a.message = ""
+		a.redraw()
+	},
+
 	// File
 	"newFile":      (*App).NewFile,
 	"openFile":     (*App).OpenFile,

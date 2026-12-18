@@ -1,6 +1,8 @@
 package app
 
 import (
+	"slices"
+
 	"sumi/internal/i18n"
 	"sumi/internal/sys"
 )
@@ -9,8 +11,28 @@ import (
 // front: a file another program wrote is offered for reading again, and one
 // that went away is said to be gone.
 func (a *App) CheckDisk() {
-	for _, t := range a.tabs {
+	a.diskChecks = nil
+	for i, t := range a.tabs {
+		if a.dialog.active {
+			a.diskChecks = slices.Clone(a.tabs[i:])
+			return
+		}
 		a.checkTab(t)
+	}
+}
+
+// Only mark a version as notified when its prompt can be shown. The user
+// may have closed or saved a later tab while answering an earlier question.
+func (a *App) continueDiskChecks() {
+	for !a.dialog.active && len(a.diskChecks) > 0 {
+		t := a.diskChecks[0]
+		a.diskChecks = a.diskChecks[1:]
+		if a.isOpen(t) {
+			a.checkTab(t)
+		}
+	}
+	if len(a.diskChecks) == 0 {
+		a.diskChecks = nil
 	}
 }
 

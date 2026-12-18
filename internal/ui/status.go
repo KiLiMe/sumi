@@ -36,7 +36,7 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 		caret = tab.Doc.ByteOffset(tab.Doc.Caret())
 		line, col, lines = position(text, caret)
 	}
-	detailed := ui.SizeClass() >= ui.Expanded
+	detailed := ui.SizeClass() >= ui.Expanded && s.Message == ""
 	medium := ui.SizeClass() >= ui.Medium
 	language := languageLabel(tab.Language)
 	if tab.Unlit {
@@ -45,9 +45,9 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 	row := ui.Row().FillWidth().Height(26).Items(ui.Center).Background(t.Card)
 	ui.Row().FillWidth().Height(1).Background(t.Border)
 	row.Children(func() {
-		cell(i18n.F("statusLine", map[string]any{"line": line, "lines": lines}), t.MutedForeground)
+		cell(i18n.F("statusLine", map[string]any{"line": line, "lines": lines}), t.MutedForeground).Shrink(0)
 		rule(t)
-		cell(i18n.F("statusColumn", map[string]any{"col": col}), t.MutedForeground)
+		cell(i18n.F("statusColumn", map[string]any{"col": col}), t.MutedForeground).Shrink(0)
 		rule(t)
 		if detailed && tab.Doc != nil {
 			stats := caretStatsOf(tab, text, caret)
@@ -64,10 +64,12 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 			cell(i18n.F("statusSelectedLines", map[string]any{"count": number(stats.lines, stats.known)}), t.MutedForeground)
 		}
 		if s.Message != "" {
-			if detailed {
-				rule(t)
+			ui.Text(s.Message).FontSize(11).Color(t.Foreground).Grow(1).Ellipsis().EllipsisTooltip(true).PadX(10)
+			label := i18n.T("dismissMessage")
+			closeBtn := ui.Button(label).Ghost().IconOnly().Tooltip(label).Width(24).Height(22).Pad(0).Shrink(0).Children(func() { ui.Text("×").FontSize(15).Color(t.Foreground) })
+			if closeBtn.Clicked() {
+				acts.Do("dismissMessage")
 			}
-			ui.Text(s.Message).FontSize(11).Color(t.Foreground).Grow(1).Ellipsis().PadX(10)
 		} else {
 			ui.Row().Grow(1)
 		}
@@ -75,7 +77,10 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 			cell(i18n.T("statusReadOnly"), t.MutedForeground)
 			rule(t)
 		}
-		if tab.Wrap && medium {
+		if !medium && s.Message != "" {
+			return
+		}
+		if tab.Wrap && medium && s.Message == "" {
 			cell(i18n.T("statusWrap"), t.MutedForeground)
 			rule(t)
 		}
@@ -126,7 +131,7 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 				}
 			}
 		})
-		if medium {
+		if medium && s.Message == "" {
 			rule(t)
 			cell(i18n.F("statusBytes", map[string]any{"count": number(len(text), !tab.Loading)}), t.MutedForeground)
 		}

@@ -85,11 +85,8 @@ type App struct {
 	draftsTimer     *time.Timer
 	draftIndexRetry time.Time
 
-	// dialog is the question over the window, and dialogCancel is what a
-	// dismissal by Escape or the scrim does.
-	dialog       dialogState
-	allowClose   func()
-	allowClosing bool
+	dialog     dialogState
+	diskChecks []*tab
 
 	// focusToken changes when the editor should take the keyboard.
 	focusToken int
@@ -98,8 +95,6 @@ type App struct {
 	// the modal made on its own is noticed and the keyboard goes back.
 	hadFind bool
 
-	// closing says a close request is waiting for its answer.
-	closing bool
 	// hadSettings remembers the settings page was in front last frame, so
 	// closing it gives the keyboard back to the editor.
 	hadSettings bool
@@ -409,6 +404,7 @@ func (a *App) Close() {
 
 // finishClose writes the session and keeps what the window leaves behind.
 func (a *App) finishClose() {
+	a.diskChecks = nil
 	a.saveLastSession()
 	a.clearDrafts()
 	if a.sideWidthDirty {

@@ -34,8 +34,7 @@ func (a *App) showDialog(title, message string, buttons []dialogButton) {
 // open pointer false: Escape or a press on the scrim is a cancel.
 func (a *App) reconcileDialog() {
 	if a.dialog.active && !a.dialog.open {
-		a.dialog = dialogState{}
-		a.restoreEditorFocus()
+		a.finishDialog(nil)
 	}
 }
 
@@ -44,11 +43,15 @@ func (a *App) answerDialog(index int) {
 	if !a.dialog.active || index < 0 || index >= len(a.dialog.buttons) {
 		return
 	}
-	run := a.dialog.buttons[index].run
+	a.finishDialog(a.dialog.buttons[index].run)
+}
+
+func (a *App) finishDialog(run func()) {
 	a.dialog = dialogState{}
 	if run != nil {
 		run()
 	}
+	a.continueDiskChecks()
 	a.restoreEditorFocus()
 	a.redraw()
 }

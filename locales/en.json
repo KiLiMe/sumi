@@ -20,6 +20,7 @@
   "copyPath": "Copy File Path",
   "copySettingsPath": "Copy settings path",
   "cut": "Cut",
+  "dismissMessage": "Dismiss message",
   "discard": "Don’t Save",
   "draftsRestored": "Restored {count} changes that were not saved",
   "droppedFolder": "{path} is a folder, and the editor opens files.",

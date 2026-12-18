@@ -169,34 +169,40 @@ func findDialog(tab Tab, s State, acts Actions) {
 	if f.Replacing {
 		titleKey = "searchReplaceTitle"
 	}
-	ui.Modal(&f.Open, i18n.T(titleKey), ui.ModalSpec{Width: 680}, func() {
+	height := float32(430)
+	if f.Replacing {
+		height = 510
+	}
+	ui.Modal(&f.Open, i18n.T(titleKey), ui.ModalSpec{Width: 680, Height: height}, func() {
 		ui.Key("findDialog")
-		row := ui.Row().FillWidth().Gap(18).Children(func() {
-			ui.Column().Grow(1).Gap(10).Children(func() {
-				findField(f, s, acts, false)
-				if f.Replacing {
-					findField(f, s, acts, true)
-				}
-				findOptions(f)
-				findStatusRow(f, tab, acts)
+		body := ui.Scroll().Grow(1).FillWidth().AlwaysScrollbars().Children(func() {
+			ui.Row().FillWidth().Shrink(0).Gap(18).Children(func() {
+				ui.Column().Grow(1).Gap(10).Children(func() {
+					findField(f, s, acts, false)
+					if f.Replacing {
+						findField(f, s, acts, true)
+					}
+					findOptions(f)
+					findStatusRow(f, tab, acts)
+				})
+				findButtons(f, tab, acts)
 			})
-			findButtons(f, tab, acts)
 		})
 		// A modal blocks page-wide shortcuts, so the chords the dialog answers
-		// hang off its own body: the focused field or button is inside this row.
-		if row.Shortcut(ui.Primary, "f") {
+		// hang off its own body: the focused field or button is inside this scroll area.
+		if body.Shortcut(ui.Primary, "f") {
 			acts.Do("find")
 		}
-		if row.Shortcut(ui.Primary, "h") {
+		if body.Shortcut(ui.Primary, "h") {
 			acts.Do("replace")
 		}
-		if row.Shortcut(0, "f3") {
+		if body.Shortcut(0, "f3") {
 			acts.Do("findNext")
 		}
-		if row.Shortcut(ui.Shift, "f3") {
+		if body.Shortcut(ui.Shift, "f3") {
 			acts.Do("findPrevious")
 		}
-		if row.Shortcut(0, "f4") {
+		if body.Shortcut(0, "f4") {
 			acts.Do("replaceNext")
 		}
 	}, nil)
@@ -331,25 +337,34 @@ func findFieldKey(acts Actions, replacement bool) func(gfx.KeyEvent) gfx.EventRe
 	}
 }
 
-// findOptions declares the dialog's check boxes in the two columns Notepad4
-// puts them in.
+// Keep matching and behavior options together when the groups stack.
 func findOptions(f *FindState) {
+	matching := func() {
+		ui.Checkbox(&f.Session.Options.CaseSensitive, i18n.T("searchMatchCase"))
+		ui.Checkbox(&f.Session.Options.WholeWord, i18n.T("searchWholeWord"))
+		ui.Checkbox(&f.Session.Options.WordStart, i18n.T("searchWordStart"))
+		ui.Checkbox(&f.Session.Options.Regexp, i18n.T("searchRegexp"))
+		ui.Checkbox(&f.Session.Options.DotAll, i18n.T("searchRegexDotAll"))
+		ui.Checkbox(&f.Session.Options.TransformBackslashes, i18n.T("searchTransformBackslashes"))
+	}
+	behavior := func() {
+		ui.Checkbox(&f.Session.Options.Wildcard, i18n.T("searchWildcard"))
+		ui.Checkbox(&f.NoWrap, i18n.T("searchNoWrap"))
+		ui.Checkbox(&f.CloseAfter, i18n.T("searchCloseAfter"))
+		ui.Checkbox(&f.Monospace, i18n.T("searchMonospace"))
+		ui.Checkbox(&f.Session.Scoped, i18n.T("searchSelectionScope")).Disabled(!f.HasSelection)
+	}
+	// Long translated labels need the full field width on small windows.
+	if ui.PageBounds().Width < 712 {
+		ui.Column().FillWidth().Gap(2).Children(func() {
+			matching()
+			behavior()
+		})
+		return
+	}
 	ui.Row().FillWidth().Gap(20).Children(func() {
-		ui.Column().Grow(1).Gap(2).Children(func() {
-			ui.Checkbox(&f.Session.Options.CaseSensitive, i18n.T("searchMatchCase"))
-			ui.Checkbox(&f.Session.Options.WholeWord, i18n.T("searchWholeWord"))
-			ui.Checkbox(&f.Session.Options.WordStart, i18n.T("searchWordStart"))
-			ui.Checkbox(&f.Session.Options.Regexp, i18n.T("searchRegexp"))
-			ui.Checkbox(&f.Session.Options.DotAll, i18n.T("searchRegexDotAll"))
-			ui.Checkbox(&f.Session.Options.TransformBackslashes, i18n.T("searchTransformBackslashes"))
-		})
-		ui.Column().Grow(1).Gap(2).Children(func() {
-			ui.Checkbox(&f.Session.Options.Wildcard, i18n.T("searchWildcard"))
-			ui.Checkbox(&f.NoWrap, i18n.T("searchNoWrap"))
-			ui.Checkbox(&f.CloseAfter, i18n.T("searchCloseAfter"))
-			ui.Checkbox(&f.Monospace, i18n.T("searchMonospace"))
-			ui.Checkbox(&f.Session.Scoped, i18n.T("searchSelectionScope")).Disabled(!f.HasSelection)
-		})
+		ui.Column().Grow(1).Gap(2).Children(matching)
+		ui.Column().Grow(1).Gap(2).Children(behavior)
 	})
 }
 

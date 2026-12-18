@@ -206,6 +206,9 @@ type Model struct {
 	focusPending   bool
 	palette        codePalette
 	statusOpen     [statusChoiceCount]bool
+	tabFront       string
+	tabViewport    float32
+	tabIndex       int
 }
 
 // Draw declares the whole window for one frame.
@@ -230,6 +233,8 @@ func (m *Model) Draw(s State, acts Actions) {
 		toolbar(s, acts)
 		if len(s.Tabs) > 1 {
 			tabStrip(m, s, acts)
+		} else {
+			m.tabFront = ""
 		}
 		body := func() {
 			tab, ok := activeTab(s)

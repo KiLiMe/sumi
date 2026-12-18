@@ -72,52 +72,32 @@ func (a *App) restoreLastSession() bool {
 // requestClose asks about unsaved tabs before the window closes, once for
 // all of them, and calls allow when the window may close.
 func (a *App) requestClose(allow func()) {
-	if a.closing {
+	// The dialog owns the permission to close. Dismissing it drops the
+	// callback, even when Escape bypasses the Cancel button.
+	if a.dialog.active {
 		return
 	}
-	a.allowClose = allow
+	finish := func() {
+		a.finishClose()
+		if allow != nil {
+			allow()
+		} else if a.win != nil {
+			a.win.Close()
+		}
+	}
 	changed := 0
 	for _, t := range a.tabs {
 		if t.modified() {
 			changed++
 		}
 	}
-	if changed == 0 {
-		a.finishClose()
-		a.allowNow()
+	if changed > 0 {
+		a.showDialog(i18n.T("quit"), i18n.F("quitAsk", map[string]any{"count": changed}), []dialogButton{
+			{label: i18n.T("discard"), danger: true, run: finish},
+			{label: i18n.T("cancel")},
+			{label: i18n.T("saveAllFiles"), primary: true, run: func() { a.saveAll(finish) }},
+		})
 		return
 	}
-	a.closing = true
-	a.showDialog(i18n.T("quit"), i18n.F("quitAsk", map[string]any{"count": changed}), []dialogButton{
-		{label: i18n.T("discard"), danger: true, run: func() {
-			a.finishClose()
-			a.allowNow()
-		}},
-		{label: i18n.T("cancel"), run: func() {
-			a.closing = false
-			a.allowClose = nil
-		}},
-		{label: i18n.T("saveAllFiles"), primary: true, run: func() {
-			a.closing = false
-			a.saveAll(func() {
-				a.closing = true
-				a.finishClose()
-				a.allowNow()
-			})
-		}},
-	})
-}
-
-// allowNow lets the window close.
-func (a *App) allowNow() {
-	a.closing = false
-	allow := a.allowClose
-	a.allowClose = nil
-	if allow != nil {
-		allow()
-		return
-	}
-	if a.win != nil {
-		a.win.Close()
-	}
+	finish()
 }
