@@ -3,20 +3,14 @@ package app
 import (
 	"time"
 
-	"github.com/egoist/mygo"
-
 	uiw "sumi/internal/ui"
 )
 
 // countDelay is how long a text has to hold still before it is counted:
-// counting a large file walks all of it, and a keystroke a moment later
-// would make the walk empty work.
+// counting a large file walks all of it.
 const countDelay = 250 * time.Millisecond
 
-// countDelayFor is how long a text of size bytes has to hold still. A walk of
-// a large text costs more, and comes back more often while the user types, so
-// it waits longer: a quarter of a second up to 4 MB, then half a second per
-// 4 MB, and no more than three seconds.
+// countDelayFor is how long a text of size bytes has to hold still.
 func countDelayFor(size int) time.Duration {
 	if size <= 0 {
 		return countDelay
@@ -37,50 +31,42 @@ func (a *App) countStats() {
 }
 
 // maybeCount starts a count of the tab's text when it is too big for the
-// bar, once the text has held still for a moment, and drops the count of a
-// text that became small enough to count as it draws.
+// bar, once the text has held still for a moment.
 func (a *App) maybeCount(t *tab) {
-	if t.loading {
-		// The text is still coming in: counting the empty tab would say a
-		// file of no characters has arrived.
+	if t.loading || t.doc == nil {
 		return
 	}
-	if t.buf.Len() <= uiw.CountLimit {
+	textValue := t.doc.String()
+	if len(textValue) <= uiw.CountLimit {
 		t.stats, t.statsVer, t.counting = nil, 0, 0
 		return
 	}
-	ver := t.buf.Version()
+	ver := t.doc.TrackEdits()
 	if ver == t.statsVer || ver == t.counting {
 		return
 	}
 	t.counting = ver
-	time.AfterFunc(countDelayFor(t.buf.Len()), func() {
-		mygo.RunOnMain(func() { a.count(t, ver) })
+	time.AfterFunc(countDelayFor(len(textValue)), func() {
+		a.post(func() { a.count(t, ver, textValue) })
 	})
 }
 
 // count walks the text of the tab off the thread that draws, and keeps the
 // numbers when the text is still the one that was walked.
-func (a *App) count(t *tab, ver uint64) {
+func (a *App) count(t *tab, ver uint64, textValue string) {
 	if !a.isOpen(t) {
 		return
 	}
-	// The snapshot is the text of this version, read from any goroutine: a
-	// large text is copied for the count off the thread that draws, rather
-	// than in a frame.
-	snap := t.buf.Snapshot()
-	if snap.Version() != ver {
-		// The text moved on while the count waited: the moment it holds
-		// still again, count that.
+	if t.doc.TrackEdits() != ver {
 		t.counting = 0
 		a.maybeCount(t)
 		return
 	}
 	go func() {
-		stats := uiw.CountText(snap.String())
-		mygo.RunOnMain(func() {
+		stats := uiw.CountText(textValue)
+		a.post(func() {
 			t.counting = 0
-			if !a.isOpen(t) || t.buf.Version() != ver {
+			if !a.isOpen(t) || t.doc.TrackEdits() != ver {
 				return
 			}
 			t.stats, t.statsVer = stats, ver

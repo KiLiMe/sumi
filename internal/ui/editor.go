@@ -1,0 +1,171 @@
+package ui
+
+import (
+	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/text/find"
+	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/codeeditor"
+	"github.com/vivaui/viva/window"
+
+	"sumi/internal/i18n"
+)
+
+// editorView declares the editor of the tab in front: its text, selection,
+// caret, options and syntax colors come from the tab the app keeps.
+func editorView(m *Model, s State, tab Tab, acts Actions) {
+	if tab.View == nil || tab.Doc == nil {
+		return
+	}
+	tab.View.Document = tab.Doc
+	snap := &tab.View.Snapshot
+	snap.Wrap = tab.Wrap
+	snap.LineNumbers = tab.LineNumbers
+	snap.ShowWhitespace = tab.ShowWhitespace
+	snap.FontSize = tab.FontSize
+	snap.TabWidth = tab.TabSize
+	snap.Language = tab.Language
+	if tab.Unlit {
+		snap.Language = ""
+	}
+	if tab.FontFamily != "" {
+		snap.MonoFace = gfx.MonoFamily(tab.FontFamily)
+	} else {
+		snap.MonoFace = gfx.MonoSystem
+	}
+	snap.ReadOnly = tab.ReadOnly
+	snap.ShowCaret = true
+	snap.CurrentLine = true
+	snap.MatchBrackets = true
+	snap.Highlight = m.highlight
+	snap.Marks = nil
+	snap.CurrentMark = find.Match{}
+	if tab.Find != nil && tab.Find.Open {
+		snap.Marks = tab.Find.Session.Matches()
+		sel := tab.Doc.Selection()
+		start, end := tab.Doc.ByteOffset(sel.Start), tab.Doc.ByteOffset(sel.End)
+		if index := find.Index(snap.Marks, start, end); index >= 0 {
+			snap.CurrentMark = snap.Marks[index]
+		}
+	}
+
+	view := tab.Surface.Box().Fill().Grow(1)
+	if s.FocusToken != m.lastFocusToken || !m.hasFocusToken || m.focusPending {
+		view = view.RequestFocus()
+		m.lastFocusToken = s.FocusToken
+		m.hasFocusToken = true
+		m.focusPending = false
+	}
+	ui.ContextMenu(view, func(menu *ui.MenuItems) {
+		item := func(id string) {
+			it := menu.Item(i18n.T(id))
+			if !enabled(s, id) {
+				it = it.Disabled(true)
+			}
+			if it.Clicked() {
+				acts.Do(id)
+			}
+		}
+		item("undo")
+		item("redo")
+		menu.Separator()
+		item("cut")
+		item("copy")
+		item("paste")
+		menu.Separator()
+		item("selectAll")
+		menu.Separator()
+		item("find")
+		item("replace")
+		item("goToLine")
+	})
+}
+
+// EditorSurface declares a code editor as one control whose text hit carries
+// the editor's own geometry. codeeditor.View wraps the same identity in an
+// outer control hit without Placement or HideNativeOverlays; the framework's
+// text-service lookup takes the first hit of that identity, which leaves the
+// platform's one-line editor over the multi-line view and lets its pointer
+// drag overwrite the editor's selection. Leaving the wrapper out of the
+// text-field role lets the editor's own hit be the one the text service sees.
+type EditorSurface struct {
+	view     *codeeditor.Editor
+	handlers ui.Handlers
+	drawFn   func(*ui.DrawContext)
+	wired    bool
+}
+
+// NewEditorSurface wraps view with handlers that forward to the editor.
+func NewEditorSurface(view *codeeditor.Editor) *EditorSurface {
+	return &EditorSurface{view: view}
+}
+
+func (s *EditorSurface) prepare() {
+	if s.wired {
+		return
+	}
+	s.wired = true
+	s.handlers.Key = func(ev gfx.KeyEvent) gfx.EventResult {
+		if s.view.Key == nil {
+			return gfx.EventResult{}
+		}
+		return s.view.Key(ev)
+	}
+	s.handlers.Pointer = func(ev gfx.PointerEvent) gfx.EventResult {
+		if result := s.view.Code.Pointer(ev); result.Handled {
+			return result
+		}
+		if s.view.Pointer == nil {
+			return gfx.EventResult{}
+		}
+		return s.view.Pointer(ev)
+	}
+	s.handlers.Scroll = func(ev gfx.ScrollEvent) gfx.EventResult {
+		if result := s.view.Code.Scroll(ev); result.Handled {
+			return result
+		}
+		if s.view.Scroll == nil {
+			return gfx.EventResult{}
+		}
+		return s.view.Scroll(ev)
+	}
+	s.handlers.Text = func(ctx window.TextInputContext) *window.TextInput {
+		if s.view.Text == nil {
+			return nil
+		}
+		return s.view.Text(ctx)
+	}
+	s.drawFn = s.draw
+}
+
+// Box declares the control, sized by the caller.
+func (s *EditorSurface) Box() ui.Box {
+	s.prepare()
+	return ui.Control("Editor", &s.handlers).Draw(s.drawFn)
+}
+
+func (s *EditorSurface) draw(d *ui.DrawContext) {
+	editor := s.view
+	snapshot := editor.Snapshot
+	if editor.Document != nil {
+		snapshot.Value = editor.Document.String()
+		snapshot.Caret = editor.Document.ByteOffset(editor.Document.Caret())
+		selection := editor.Document.Selection()
+		snapshot.SelectionStart = editor.Document.ByteOffset(selection.Start)
+		snapshot.SelectionEnd = editor.Document.ByteOffset(selection.End)
+		snapshot.CompositionStart, snapshot.CompositionEnd = 0, 0
+		if composition, ok := editor.Document.Composition(); ok {
+			snapshot.CompositionStart = editor.Document.ByteOffset(composition.Start)
+			snapshot.CompositionEnd = editor.Document.ByteOffset(composition.End)
+		}
+	}
+	snapshot.ID = d.Node.ID
+	snapshot.Label = d.Label
+	parts := s.handlers.Parts()
+	if !snapshot.ScrollbarID.IsZero() {
+		snapshot.ScrollbarID = parts.At(0)
+	}
+	if !snapshot.HorizontalScrollbarID.IsZero() {
+		snapshot.HorizontalScrollbarID = parts.At(1)
+	}
+	editor.Code.Paint(d.Canvas, *d.Theme, d.Rect, snapshot)
+}

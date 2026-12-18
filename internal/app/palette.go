@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/ui/editor"
+	"github.com/vivaui/viva/text"
 
 	"sumi/internal/action"
 	"sumi/internal/i18n"
@@ -13,28 +13,32 @@ import (
 	uiw "sumi/internal/ui"
 )
 
-// paletteState is what the command palette holds while it is open: the items
-// it was built from, the query typed into it, and which of the kept items
-// Enter would run.
+// paletteState is the command palette over the window: whether it is open,
+// what was typed into it, and the items the query kept.
 type paletteState struct {
-	open     bool
-	query    string
-	selected int
-	// all is everything the palette can run: the commands of the menu in the
-	// order it lists them, then the symbols of the tab in front as the text
-	// reads. The query cuts it down, and it is built as the palette opens so
-	// that the symbols are of the text as it is now.
-	all []palette.Item
+	open      bool
+	wasOpen   bool
+	query     string
+	lastQuery string
+	lastSet   bool
+	selected  int
+	all       []palette.Item
+	kept      []palette.Item
 }
 
-// TogglePalette opens the command palette, or closes it where it is open:
-// the same action does both, as the settings page's does.
+// TogglePalette opens the command palette, or closes it where it is open.
 func (a *App) TogglePalette() {
 	if a.palette.open {
 		a.ClosePalette()
 		return
 	}
-	a.palette = paletteState{open: true, all: a.paletteItems()}
+	a.palette.open = true
+	a.palette.all = a.paletteItems()
+	a.palette.query = ""
+	a.palette.lastQuery = ""
+	a.palette.lastSet = true
+	a.palette.selected = 0
+	a.filterPalette("")
 	a.refresh()
 }
 
@@ -43,8 +47,29 @@ func (a *App) ClosePalette() {
 	if !a.palette.open {
 		return
 	}
-	a.palette = paletteState{}
-	a.refresh()
+	a.palette.open = false
+	a.palette.kept = nil
+	a.palette.all = nil
+	a.palette.lastSet = false
+	a.restoreEditorFocus()
+	a.redraw()
+}
+
+// reconcilePalette looks at what was typed and filters the palette again.
+func (a *App) reconcilePalette() {
+	p := &a.palette
+	if !p.open {
+		return
+	}
+	if !p.lastSet || p.query != p.lastQuery {
+		p.lastQuery = p.query
+		p.lastSet = true
+		a.filterPalette(p.query)
+		p.selected = 0
+	}
+	if n := len(p.kept); p.selected >= n {
+		p.selected = max(n-1, 0)
+	}
 }
 
 // paletteItems is everything the palette offers: the actions of the catalog,
@@ -52,16 +77,17 @@ func (a *App) ClosePalette() {
 func (a *App) paletteItems() []palette.Item {
 	items := make([]palette.Item, 0, len(action.All)+16)
 	for _, act := range action.All {
+		if !a.enabled(act.ID) {
+			continue
+		}
 		items = append(items, palette.Item{ID: act.ID, Title: i18n.T(act.ID), Detail: act.Shortcut()})
 	}
 	t := a.current()
 	if t == nil {
 		return items
 	}
-	// The commands are few and always in the list; the symbols fill what is
-	// left of it, so a long text cannot push a command out.
 	room := palette.Limit - len(action.All)
-	for _, s := range symbols.Of(a.languageName(), t.buf.String()) {
+	for _, s := range symbols.Of(t.lang, t.doc.String()) {
 		if room <= 0 {
 			break
 		}
@@ -91,32 +117,33 @@ func symbolKindLabel(k symbols.Kind) string {
 	return ""
 }
 
-// kept is what the query keeps, in the order the palette shows it.
-func (a *App) kept() []palette.Item {
-	return palette.Match(a.palette.all, a.palette.query)
+// filterPalette rebuilds the item list the query keeps.
+func (a *App) filterPalette(query string) {
+	a.palette.kept = palette.Match(a.palette.all, query)
 }
 
-// MovePalette moves the highlighted item by step, and drops the highlight at
-// the other end of the list when it runs past it.
+// MovePalette moves the highlight by step, wrapping at the ends.
 func (a *App) MovePalette(step int) {
-	n := len(a.kept())
-	a.palette.selected = palette.Move(a.palette.selected, n, step)
+	a.palette.selected = palette.Move(a.palette.selected, len(a.palette.kept), step)
 	a.redraw()
 }
 
-// PickPalette runs the item at index of what the query keeps, and closes the
-// palette: what it ran shows in the window under it.
+// PickPalette runs the item at index of what the query keeps.
 func (a *App) PickPalette(index int) {
-	items := a.kept()
-	if index < 0 || index >= len(items) {
+	if index < 0 || index >= len(a.palette.kept) {
 		return
 	}
-	item := items[index]
-	if !a.documentEnabled(item.ID) {
+	item := a.palette.kept[index]
+	if !strings.HasPrefix(item.ID, "symbol:") && !a.documentEnabled(item.ID) {
 		return
 	}
-	a.ClosePalette()
+	a.palette.open = false
+	a.palette.kept = nil
+	a.palette.all = nil
+	a.palette.lastSet = false
+	a.palette.wasOpen = false
 	a.runPaletteItem(item)
+	a.restoreEditorFocus()
 	a.redraw()
 }
 
@@ -128,32 +155,33 @@ func (a *App) runPaletteItem(item palette.Item) {
 		if err != nil || t == nil || n < 0 {
 			return
 		}
-		t.st.GoTo(editor.Pos{Line: n})
+		value := t.doc.String()
+		lines := strings.Count(value, "\n") + 1
+		if n >= lines {
+			n = lines - 1
+		}
+		offset := text.OffsetAt(value, text.Position{Line: n})
+		t.doc.MoveTo(t.doc.RuneIndex(offset), false)
+		t.view.Code.Reveal(offset)
+		a.takeFocus()
 		return
 	}
 	a.Do(item.ID)
 }
 
-// palettePage is the palette as the view draws it, nil while it is closed.
-func (a *App) palettePage() *uiw.CommandPalette {
-	if !a.palette.open {
-		return nil
+// palettePage is the palette as the view draws it.
+func (a *App) palettePage() (items []uiw.PaletteItem, selected int, empty, hint string) {
+	kept := a.palette.kept
+	if len(kept) == 0 {
+		return nil, 0, i18n.T("paletteEmpty"), i18n.T("paletteHint")
 	}
-	items := a.kept()
-	// The query may have cut the list since the highlight moved: the mark
-	// stays inside what is shown.
-	selected := min(max(a.palette.selected, 0), max(len(items)-1, 0))
-	rows := make([]uiw.PaletteItem, len(items))
-	for i, it := range items {
-		rows[i] = uiw.PaletteItem{Disabled: !a.documentEnabled(it.ID), ID: it.ID, Title: it.Title, Detail: it.Detail}
+	items = make([]uiw.PaletteItem, len(kept))
+	for i, it := range kept {
+		items[i] = uiw.PaletteItem{
+			Title:    it.Title,
+			Detail:   it.Detail,
+			Disabled: !strings.HasPrefix(it.ID, "symbol:") && !a.documentEnabled(it.ID),
+		}
 	}
-	return &uiw.CommandPalette{
-		Title:       i18n.T("paletteTitle"),
-		Query:       &a.palette.query,
-		Placeholder: i18n.T("palettePlaceholder"),
-		Items:       rows,
-		Selected:    selected,
-		Empty:       i18n.T("paletteEmpty"),
-		Hint:        i18n.T("paletteHint"),
-	}
+	return items, min(max(a.palette.selected, 0), len(items)-1), "", i18n.T("paletteHint")
 }

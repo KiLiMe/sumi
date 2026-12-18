@@ -1,66 +1,81 @@
 package ui
 
 import (
-	"math"
-	"slices"
 	"strconv"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/vivaui/viva/ui"
 
 	"sumi/internal/i18n"
+	"sumi/internal/store"
 )
 
-// SettingKind says how a line of the settings page is chosen.
-type SettingKind uint8
-
-const (
-	// SettingNumber steps through the values of a number, with the − and +
-	// buttons on its line.
-	SettingNumber SettingKind = iota
-	// SettingChoice restricts the field to known options.
-	SettingChoice
-	// SettingSwitch turns something on or off, by a press on what it is.
-	SettingSwitch
-)
-
-// Setting is one line of the settings page: what it names, what is set now,
-// and how to change it.
-type Setting struct {
-	// Name is the field of the settings the line changes, as settings.json
-	// spells it: "fontSize", "theme".
-	Name string
-	// Label names the line to the user.
-	Label string
-	// Value is what is set now, as the line shows it.
-	Value          string
-	Kind           SettingKind
-	Group          string
-	Options        []string
-	Searchable, On bool
-	Number         NumberSetting
+// settingsPage is the settings as a modal over the window: a line per field
+// of settings.json, named in the language of the window, and the file they
+// are kept in.
+func settingsPage(s State, acts Actions) {
+	t := *ui.PageTheme()
+	ui.Modal(s.SettingsOpen, i18n.T("settingsTitle"), ui.ModalSpec{Width: 620, Height: 600}, func() {
+		ui.Column().FillWidth().Gap(4).Children(func() {
+			lastGroup := ""
+			for _, row := range s.SettingsRows {
+				if row.Group != "" && row.Group != lastGroup {
+					lastGroup = row.Group
+					ui.Text(row.Group).FontSize(12).Bold().Color(t.Primary).PadTop(8).PadBottom(2)
+				}
+				settingLine(s, row, acts)
+			}
+			if s.SettingsFile != "" {
+				ui.Text(i18n.T("settingFileLabel") + " " + s.SettingsFile).
+					FontSize(11).Color(t.MutedForeground).Ellipsis().PadTop(8)
+			}
+		})
+	}, func() {
+		if s.SettingsFile != "" {
+			if ui.Button(i18n.T("openSettingsFolder")).Outline().Clicked() {
+				acts.Do("openSettingsFolder")
+			}
+			if ui.Button(i18n.T("copySettingsPath")).Outline().Clicked() {
+				acts.Do("copySettingsPath")
+			}
+		}
+		if ui.Button(i18n.T("settingsDone")).Clicked() {
+			*s.SettingsOpen = false
+		}
+	})
 }
 
-type NumberSetting struct {
-	Value, Min, Max, Step float64
+// settingLine draws one field of the settings page and binds it directly to
+// the setting it changes: the app applies what moved on the next frame.
+func settingLine(s State, row SettingRow, acts Actions) {
+	t := *ui.PageTheme()
+	ui.Row().FillWidth().Height(38).Items(ui.Center).Gap(8).Children(func() {
+		ui.Text(row.Label).FontSize(13).Color(t.Foreground).Grow(1).Ellipsis()
+		switch row.Kind {
+		case SettingSwitch:
+			ui.Switch(boolField(s.Settings, row.Name), row.Label)
+		case SettingChoice:
+			options := row.Options
+			labels := row.OptionLabels
+			ui.Select(stringField(s.Settings, row.Name), options, func(v string) string {
+				for i, o := range options {
+					if o == v && i < len(labels) {
+						return labels[i]
+					}
+				}
+				return v
+			}).Width(210).Label(row.Label)
+		case SettingNumber:
+			if ui.Button("−").Outline().Small().Label(i18n.T("settingDecrease")).Clicked() {
+				acts.Do("setting:" + row.Name + ":-1")
+			}
+			ui.Text(row.Value).FontSize(12).Width(68).TextCenter().Color(t.Foreground)
+			if ui.Button("+").Outline().Small().Label(i18n.T("settingIncrease")).Clicked() {
+				acts.Do("setting:" + row.Name + ":1")
+			}
+		}
+	})
 }
 
-// SettingsPage is the settings page: a separate window, a line per
-// setting, and the folder settings.json lives in.
-type SettingsPage struct {
-	// Rows are the settings, in the order they are shown.
-	Rows []Setting
-	// Done is the label of the button that closes the page.
-	Done string
-	// FileLabel names the folder under the rows, "" for no such line.
-	FileLabel string
-	// File is the folder settings.json lives in, "" when the system does
-	// not say.
-	File string
-}
-
-// settingMessage is what a line of the page sends back to the app: the field
-// it changes, and the direction a press took it in — the switches take none,
-// since a press on one turns it over whichever way it came.
 func settingMessage(name string, dir int) string {
 	if dir == 0 {
 		return "setting:" + name
@@ -68,72 +83,59 @@ func settingMessage(name string, dir int) string {
 	return "setting:" + name + ":" + strconv.Itoa(dir)
 }
 
-func SettingsView(c *ui.Context, p *SettingsPage, theme string, acts Actions, closeWindow func()) {
-	t := fluentTheme(theme, c.Theme().Dark)
-	c.SetTheme(t)
-	dismiss := c.Shortcut(0, ui.KeyEscape)
-	ui.Column(c).Fill().Padding(18, 16).Gap(8).Background(t.Surface).Children(func() {
-		ui.Scroll(c).Grow(1).Shrink(1).FillWidth().Children(func() {
-			for _, row := range p.Rows {
-				if row.Group != "" {
-					ui.Text(c, row.Group).Bold().FontSize(12).TextColor(t.Accent).Padding(0, 10, 0, 4)
-				}
-				settingLine(c, t, row, acts)
-			}
-		})
-		if p.File != "" {
-			ui.Text(c, p.FileLabel+" "+p.File).FontSize(11).SingleLine().TruncateMiddle().Tooltip(p.File).TextColor(t.TextMuted)
-		}
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
-			if p.File != "" {
-				for _, id := range []string{"openSettingsFolder", "copySettingsPath"} {
-					if ui.Button(c, i18n.T(id)).Clicked() {
-						acts.Do(id)
-					}
-				}
-			}
-			ui.Box(c).Grow(1)
-			if ui.Button(c, p.Done).Clicked() {
-				dismiss = true
-			}
-		})
-	})
-	if dismiss {
-		closeWindow()
+func boolField(s *store.Settings, name string) *bool {
+	if s == nil {
+		return new(bool)
 	}
+	switch name {
+	case "wrap":
+		return &s.Wrap
+	case "lineNumbers":
+		return &s.LineNumbers
+	case "showWhitespace":
+		return &s.ShowWhitespace
+	case "resumeSession":
+		return &s.ResumeSession
+	case "keepUnsaved":
+		return &s.KeepUnsaved
+	case "backupOnSave":
+		return &s.BackupOnSave
+	}
+	return new(bool)
 }
 
-func settingLine(c *ui.Context, t *ui.Theme, row Setting, acts Actions) {
-	ui.Row(c).FillWidth().Height(38).AlignItems(ui.Center).Gap(6).Padding(0, 0, 10, 0).Children(func() {
-		label := ui.Text(c, row.Label).FontSize(13).SingleLine().Ellipsis("…").Tooltip(row.Label).TextColor(t.Text).Grow(1)
-		switch row.Kind {
-		case SettingSwitch:
-			toggle := func() { acts.Do(settingMessage(row.Name, 0)) }
-			label.OnClick(toggle)
-			on := row.On
-			ui.Switch(c, &on).Label(row.Label)
-			if on != row.On {
-				toggle()
+func stringField(s *store.Settings, name string) *string {
+	if s == nil {
+		return new(string)
+	}
+	switch name {
+	case "fontFamily":
+		return &s.FontFamily
+	case "theme":
+		return &s.Theme
+	case "language":
+		return &s.Language
+	}
+	return new(string)
+}
+
+// dialogModal is the question over the window, answered by one of its
+// buttons or dismissed as a cancel.
+func dialogModal(s State, acts Actions) {
+	d := s.Dialog
+	ui.Modal(s.DialogOpen, d.Title, ui.ModalSpec{Description: d.Message, Width: 480, NoClose: true}, nil, func() {
+		for i, b := range d.Buttons {
+			var btn ui.Box
+			switch {
+			case b.Danger:
+				btn = ui.Button(b.Label).Danger()
+			case b.Primary:
+				btn = ui.Button(b.Label)
+			default:
+				btn = ui.Button(b.Label).Outline()
 			}
-		case SettingChoice:
-			choice := row.Value
-			selectOption := ui.Select
-			if row.Searchable {
-				selectOption = ui.Combobox
-			}
-			selectOption(c, &choice, row.Options).Width(194).Label(row.Label)
-			from, to := slices.Index(row.Options, row.Value), slices.Index(row.Options, choice)
-			if from >= 0 && to >= 0 && from != to {
-				acts.Do(settingMessage(row.Name, to-from))
-			}
-		case SettingNumber:
-			n := row.Number
-			value := n.Value
-			ui.NumberInput(c, &value, n.Min, n.Max, n.Step).Width(128).Label(row.Label)
-			if value != n.Value {
-				if delta := int(math.Round((value - n.Value) / n.Step)); delta != 0 {
-					acts.Do(settingMessage(row.Name, delta))
-				}
+			if btn.Clicked() {
+				acts.Do("dialog:" + strconv.Itoa(i))
 			}
 		}
 	})

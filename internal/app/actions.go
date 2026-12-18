@@ -1,0 +1,462 @@
+package app
+
+import (
+	"math"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/vivaui/viva/text"
+
+	"sumi/internal/codec"
+	"sumi/internal/fault"
+	"sumi/internal/languages"
+	"sumi/internal/store"
+)
+
+// Do runs the action of id.
+func (a *App) Do(id string) {
+	if strings.HasPrefix(id, "dialog:") {
+		if n, err := strconv.Atoi(strings.TrimPrefix(id, "dialog:")); err == nil {
+			a.answerDialog(n)
+		}
+		return
+	}
+	prefix, arg, ok := strings.Cut(id, ":")
+	if !a.enabled(prefix) {
+		return
+	}
+	if !ok {
+		if run, ok := actions[id]; ok {
+			run(a)
+			a.restoreEditorFocus()
+		}
+		return
+	}
+	switch prefix {
+	case "encoding":
+		a.SetEncoding(codec.Encoding(arg))
+	case "language":
+		a.SetLanguage(arg)
+	case "sideRow":
+		a.SideRow(arg)
+	case "setting":
+		a.changeSetting(arg)
+	case "zoom", "paletteMove", "palettePick":
+		n, err := strconv.Atoi(arg)
+		if err != nil {
+			return
+		}
+		switch prefix {
+		case "zoom":
+			a.SetZoom(n)
+		case "paletteMove":
+			a.MovePalette(n)
+		case "palettePick":
+			a.PickPalette(n)
+		}
+	}
+}
+
+var actions map[string]func(*App)
+
+// Menu construction refers back to actions, so a literal would create an
+// initialization cycle.
+func init() {
+	actions = map[string]func(*App){
+		// File
+		"newFile":      (*App).NewFile,
+		"openFile":     (*App).OpenFile,
+		"openFolder":   (*App).OpenFolder,
+		"openSession":  (*App).OpenSession,
+		"saveSession":  (*App).SaveSession,
+		"saveFile":     (*App).SaveFile,
+		"saveFileAs":   (*App).SaveFileAs,
+		"saveAllFiles": (*App).SaveAllFiles,
+		"reloadFile":   (*App).ReloadFile,
+		"quit":         (*App).Close,
+
+		// Edit
+		"undo": func(a *App) { a.edit(func(t *tab) { t.doc.Undo() }) },
+		"redo": func(a *App) { a.edit(func(t *tab) { t.doc.Redo() }) },
+		"cut": func(a *App) {
+			a.edit(func(t *tab) { a.cutText(t) })
+		},
+		"copy": (*App).copyText,
+		"paste": func(a *App) {
+			a.edit(func(t *tab) { a.pasteText(t) })
+		},
+		"selectAll":   (*App).selectAll,
+		"preferences": (*App).OpenSettings,
+
+		// Search
+		"find":          (*App).Find,
+		"replace":       (*App).Replace,
+		"findNext":      (*App).FindNext,
+		"findPrevious":  (*App).FindPrevious,
+		"goToLine":      (*App).GoToLine,
+		"goToLineApply": (*App).GoToLineApply,
+		"goToLineClose": (*App).GoToLineClose,
+
+		// Tabs
+		"closeTab":       func(a *App) { a.CloseTab(a.active) },
+		"reopenTab":      (*App).reopenTab,
+		"recentTab":      (*App).recentTab,
+		"closeOtherTabs": (*App).CloseOtherTabs,
+		"closeTabsLeft":  (*App).CloseTabsLeft,
+		"closeTabsRight": (*App).CloseTabsRight,
+		"closeAllTabs":   (*App).CloseAllTabs,
+		"nextTab":        (*App).NextTab,
+		"previousTab":    (*App).PreviousTab,
+		"firstTab":       (*App).FirstTab,
+		"lastTab":        (*App).LastTab,
+		"copyName": func(a *App) {
+			if t := a.current(); t != nil && t.path != "" {
+				_ = clipboardWrite(filepath.Base(t.path))
+			}
+		},
+		"copyPath": func(a *App) {
+			if t := a.current(); t != nil && t.path != "" {
+				_ = clipboardWrite(t.path)
+			}
+		},
+		"revealFile": func(a *App) {
+			if t := a.current(); t != nil && t.path != "" {
+				if err := openPathInShell(filepath.Dir(t.path)); err != nil {
+					a.say(err.Error())
+				}
+			}
+		},
+		"openSettingsFolder": func(a *App) {
+			if dir := filepath.Dir(a.settingsFile); a.settingsFile != "" {
+				if err := openPathInShell(dir); err != nil {
+					a.say(err.Error())
+				}
+			}
+		},
+		"copySettingsPath": func(a *App) {
+			if a.settingsFile != "" {
+				_ = clipboardWrite(a.settingsFile)
+			}
+		},
+
+		// View
+		"toggleWrap":        (*App).ToggleWrap,
+		"toggleLineNumbers": (*App).ToggleLineNumbers,
+		"toggleWhitespace":  (*App).ToggleWhitespace,
+		"toggleSide":        (*App).ToggleSide,
+		"refreshSide":       (*App).RefreshSide,
+		"toggleFullScreen":  (*App).ToggleFullScreen,
+		"commandPalette":    (*App).TogglePalette,
+		"zoomIn":            (*App).ZoomIn,
+		"zoomOut":           (*App).ZoomOut,
+		"zoomReset":         (*App).ResetZoom,
+		"paletteClose":      (*App).ClosePalette,
+
+		// Format
+		"moveLineUp":     func(a *App) { a.edit(func(t *tab) { t.doc.MoveLines(true) }) },
+		"moveLineDown":   func(a *App) { a.edit(func(t *tab) { t.doc.MoveLines(false) }) },
+		"duplicateLine":  func(a *App) { a.edit(func(t *tab) { t.doc.DuplicateLines(false) }) },
+		"toggleComment":  func(a *App) { a.edit(func(t *tab) { a.toggleComment(t) }) },
+		"lineEndingCrLf": func(a *App) { a.SetLineEnding("\r\n") },
+		"lineEndingLf":   func(a *App) { a.SetLineEnding("\n") },
+
+		// Help
+		"projectHome": (*App).openProjectHome,
+		"aboutApp":    (*App).showAbout,
+	}
+}
+
+// restoreEditorFocus gives the keyboard back to the editor after an action a
+// menu or toolbar button ran, unless the action put a question or the settings
+// page in front.
+func (a *App) restoreEditorFocus() {
+	if a.settingsOpen || a.dialog.active || a.palette.open {
+		return
+	}
+	t := a.current()
+	if t == nil || t.loading {
+		return
+	}
+	if t.find.Open {
+		t.find.FocusQuery = true
+		a.redraw()
+		return
+	}
+	if t.find.GotoOpen {
+		t.find.FocusGoto = true
+		a.redraw()
+		return
+	}
+	a.takeFocus()
+}
+
+// edit runs an editor command on the tab in front when it can be edited.
+func (a *App) edit(fn func(t *tab)) {
+	t := a.current()
+	if t == nil || t.loading || t.readOnly {
+		return
+	}
+	fn(t)
+	a.redraw()
+}
+
+func (a *App) toggleComment(t *tab) {
+	if options, ok := t.doc.Code(); ok {
+		t.doc.ToggleLineComment(options)
+	}
+}
+
+func selectedText(doc *text.Editor, sel text.Range) string {
+	s := doc.String()
+	start, end := doc.ByteOffset(sel.Start), doc.ByteOffset(sel.End)
+	if start > end {
+		start, end = end, start
+	}
+	if start < 0 {
+		start = 0
+	}
+	if end > len(s) {
+		end = len(s)
+	}
+	return s[start:end]
+}
+
+func (a *App) cutText(t *tab) {
+	sel := t.doc.Selection()
+	value := selectedText(t.doc, sel)
+	if value == "" {
+		return
+	}
+	_ = clipboardWrite(value)
+	t.doc.ReplaceRange(sel, "")
+}
+
+func (a *App) copyText() {
+	t := a.current()
+	if t == nil || t.loading {
+		return
+	}
+	if value := selectedText(t.doc, t.doc.Selection()); value != "" {
+		_ = clipboardWrite(value)
+	}
+}
+
+func (a *App) pasteText(t *tab) {
+	value, err := clipboardRead()
+	if err != nil || value == "" {
+		return
+	}
+	t.doc.Paste(value)
+}
+
+func (a *App) selectAll() {
+	t := a.current()
+	if t == nil || t.loading {
+		return
+	}
+	t.doc.SetSelection(text.Range{Start: 0, End: t.doc.RuneCount()})
+	a.redraw()
+}
+
+// ToggleWrap, ToggleLineNumbers and ToggleWhitespace turn a switch of the
+// settings over, for every tab, and keep the choice.
+func (a *App) ToggleWrap()        { a.changeSetting("wrap") }
+func (a *App) ToggleLineNumbers() { a.changeSetting("lineNumbers") }
+func (a *App) ToggleWhitespace()  { a.changeSetting("showWhitespace") }
+
+// ToggleFullScreen takes the window to full screen, or back.
+func (a *App) ToggleFullScreen() {
+	if a.win == nil {
+		return
+	}
+	_ = a.win.SetFullscreen(!a.win.Fullscreen())
+	a.refresh()
+}
+
+// openProjectHome opens the project's page in the browser.
+func (a *App) openProjectHome() {
+	if err := openExternalURL(projectHomeURL); err != nil {
+		a.say(fault.Line(fault.OpenURL, err.Error()))
+	}
+}
+
+// encodings are what the menus and the status bar offer.
+var encodings = []codec.Encoding{
+	codec.UTF8,
+	codec.UTF8BOM,
+	codec.UTF16LE,
+	codec.UTF16BE,
+	codec.GB18030,
+}
+
+var encodingNames = func() []string {
+	out := make([]string, len(encodings))
+	for i, enc := range encodings {
+		out[i] = string(enc)
+	}
+	return out
+}()
+
+func encodingNamed(name string) (codec.Encoding, bool) {
+	for _, enc := range encodings {
+		if string(enc) == name {
+			return enc, true
+		}
+	}
+	return "", false
+}
+
+func (a *App) currentEncoding() codec.Encoding {
+	if t := a.current(); t != nil {
+		return t.enc
+	}
+	return codec.UTF8
+}
+
+// SetEncoding writes the file with another encoding from now on. The text
+// does not change, the bytes on disk do, so the tab counts as changed.
+func (a *App) SetEncoding(enc codec.Encoding) {
+	t := a.current()
+	if t == nil || t.loading || t.readOnly || t.enc == enc {
+		return
+	}
+	t.enc = enc
+	t.encDirty = true
+	a.refresh()
+}
+
+// SetLineEnding writes the tab in front with ending, CR+LF or LF.
+func (a *App) SetLineEnding(ending string) {
+	t := a.current()
+	if t == nil || t.loading || t.readOnly || t.ending == ending {
+		return
+	}
+	t.ending = ending
+	a.refresh()
+}
+
+// languageName is the scheme of the tab in front, as the menus know it.
+func (a *App) languageName() string {
+	if t := a.current(); t != nil {
+		return t.lang
+	}
+	return ""
+}
+
+// SetLanguage reads the tab in front with the scheme name, "" for plain
+// text. The choice is the tab's own.
+func (a *App) SetLanguage(name string) {
+	t := a.current()
+	if t == nil {
+		return
+	}
+	a.setTabLanguage(t, languages.Named(name))
+	t.langChosen = true
+	a.refresh()
+}
+
+// projectHomeURL is the repository the Help menu opens.
+const projectHomeURL = "https://github.com/KiLiMe/sumi"
+
+const zoomStep = 10
+
+func (a *App) ZoomIn()    { a.SetZoom(a.current().zoomOf() + zoomStep) }
+func (a *App) ZoomOut()   { a.SetZoom(a.current().zoomOf() - zoomStep) }
+func (a *App) ResetZoom() { a.SetZoom(100) }
+
+func (a *App) SetZoom(percent int) {
+	t := a.current()
+	if t == nil {
+		return
+	}
+	percent = clampZoom(percent, a.settings.FontSize)
+	if percent == t.zoomOf() {
+		return
+	}
+	t.zoom = percent
+	a.refresh()
+}
+
+// clampZoom keeps the size a percent of base names within what the window
+// can show, and gives back the percent that says that size.
+func clampZoom(percent int, base float32) int {
+	lo := int(math.Floor(float64(store.MinFontSize) / float64(base) * 100))
+	hi := int(math.Ceil(float64(store.MaxFontSize) / float64(base) * 100))
+	return min(max(percent, lo), hi)
+}
+
+// zoomOf is the zoom of the tab as the status bar says it.
+func (t *tab) zoomOf() int {
+	if t.zoom <= 0 {
+		return 100
+	}
+	return t.zoom
+}
+
+// fontSize is the size the text of the tab is drawn at.
+func (t *tab) fontSize(s store.Settings) float32 {
+	size := s.FontSize * float32(t.zoomOf()) / 100
+	return min(max(size, store.MinFontSize), store.MaxFontSize)
+}
+
+// activate brings the tab at index to the front.
+func (a *App) activate(index int) {
+	if len(a.tabs) == 0 {
+		a.active = -1
+		return
+	}
+	a.active = index
+	a.visit++
+	a.tabs[index].lastVisit = a.visit
+}
+
+// recentTab brings the tab used before the one in front back.
+func (a *App) recentTab() {
+	best := -1
+	for i, t := range a.tabs {
+		if i != a.active && (best < 0 || t.lastVisit > a.tabs[best].lastVisit) {
+			best = i
+		}
+	}
+	a.SelectTab(best)
+}
+
+// enabled says whether an action makes sense in the window as it is.
+func (a *App) enabled(id string) bool {
+	return a.documentEnabled(id)
+}
+
+func (a *App) documentEnabled(id string) bool {
+	t := a.current()
+	ready := t != nil && !t.loading
+	editable := ready && !t.readOnly
+	switch id {
+	case "undo":
+		return editable && t.doc.CanUndo()
+	case "redo":
+		return editable && t.doc.CanRedo()
+	case "replace":
+		return ready
+	case "cut", "paste", "moveLineUp", "moveLineDown", "duplicateLine", "toggleComment", "lineEndingCrLf", "lineEndingLf", "encoding":
+		return editable
+	case "saveFile", "saveFileAs", "copy", "selectAll", "zoomIn", "zoomOut", "zoomReset", "language", "find", "findNext", "findPrevious", "goToLine":
+		return ready
+	case "reloadFile":
+		return ready && t.path != ""
+	case "copyName", "copyPath", "revealFile":
+		return t != nil && t.path != ""
+	case "saveAllFiles", "closeAllTabs", "closeTab":
+		return t != nil
+	case "reopenTab":
+		return len(a.closedPaths) > 0
+	case "closeOtherTabs", "recentTab", "nextTab", "previousTab":
+		return len(a.tabs) > 1
+	case "closeTabsLeft", "firstTab":
+		return t != nil && a.active > 0
+	case "closeTabsRight", "lastTab":
+		return t != nil && a.active < len(a.tabs)-1
+
+	}
+	return true
+}

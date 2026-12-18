@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/egoist/mygo"
+	"github.com/vivaui/viva/text"
 
 	"sumi/internal/codec"
 	"sumi/internal/draft"
@@ -22,22 +22,17 @@ import (
 // each copy belongs to.
 const draftIndexName = "index.json"
 
-// draftIdle is how long the text holds still before a copy is written: typing
-// is not copied a keystroke at a time.
+// draftIdle is how long the text holds still before a copy is written.
 const draftIdle = time.Second
 
-// draftMax is the longest a change waits while the user keeps typing: a crash
-// in the middle of a paragraph keeps the paragraph.
+// draftMax is the longest a change waits while the user keeps typing.
 const draftMax = 5 * time.Second
 
-// draftLimit is the size past which a text is not copied: writing a copy of a
-// large text every few seconds spends what that text already costs, on a crash
-// that may never come (ADR-024).
+// draftLimit is the size past which a text is not copied.
 const draftLimit = 4 << 20
 
 // loadDrafts reads the index of the recovery copies the last window left, or
-// clears the copies when the setting that keeps them is off: a window that does
-// not keep them leaves nothing behind for the next one to find.
+// clears the copies when the setting that keeps them is off.
 func (a *App) loadDrafts() {
 	a.draftIndexRetry = time.Time{}
 	a.drafts = draft.Index{}
@@ -53,8 +48,6 @@ func (a *App) loadDrafts() {
 		return
 	}
 	path := filepath.Join(dir, draftIndexName)
-	// A window that never crashed has no index, which is not a fault and is
-	// not said.
 	if st, err := sys.Stat(path); err != nil || !st.Known() {
 		return
 	}
@@ -72,15 +65,12 @@ func (a *App) loadDrafts() {
 }
 
 // restoreDrafts puts the unsaved text of the last window back on screen: the
-// copy of a file the session opened goes into that tab, and a copy no tab took
-// opens one of its own. It reports how many changes came back, and the window
-// says so: more tabs than the window closed with have some explaining to do.
+// copy of a file the session opened goes into that tab, and a copy no tab
+// took opens one of its own.
 func (a *App) restoreDrafts() int {
 	if len(a.drafts.Entries) == 0 {
 		return 0
 	}
-	// The copies come back in the order they were made, so that the tabs sit
-	// where they did.
 	entries := slices.Clone(a.drafts.Entries)
 	slices.SortFunc(entries, func(x, y draft.Entry) int {
 		if c := cmp.Compare(x.SavedAt, y.SavedAt); c != 0 {
@@ -136,8 +126,6 @@ func (a *App) draftTab(e draft.Entry) *tab {
 		a.place(e.Path, codec.Decoded{})
 		return a.current()
 	}
-	// A tab that was never saved: the empty one a window just started with can
-	// take the first of them, the rest need one each.
 	if t := a.current(); t != nil && len(a.tabs) == 1 && t.path == "" && !t.modified() {
 		return t
 	}
@@ -145,19 +133,23 @@ func (a *App) draftTab(e draft.Entry) *tab {
 	return a.current()
 }
 
-// putDraft puts the text of a copy in the tab, as text that was not saved: Set
-// rather than Reset, so that the tab says it has changes and the window asks
-// about them as it asks about any others.
-func (a *App) putDraft(t *tab, e draft.Entry, text string) {
+// putDraft puts the text of a copy in the tab, as text that was not saved.
+func (a *App) putDraft(t *tab, e draft.Entry, value string) {
+	gone := !t.stamp.Known()
 	// The file this text belongs to may be gone: then there is nothing on disk
 	// for the ending or the encoding to differ from.
-	gone := !t.stamp.Known()
-	t.buf.Set(text)
-	// The scheme of the file and what a long line makes of it, then the scheme
-	// the user picked over them.
-	a.longLine(t, text)
+	d := text.NewEditor(value)
+	d.TrackEdits()
+	d.SetSelection(text.Range{})
+	t.doc = d
+	if t.view == nil {
+		t.view = a.makeEditorView(t)
+	} else {
+		t.view.Document = d
+	}
+	a.longLine(t, value)
 	if e.Language != "" {
-		t.setLanguage(languages.Named(e.Language))
+		a.setTabLanguage(t, languages.Named(e.Language))
 		t.langChosen = true
 	}
 	if enc, ok := encodingNamed(e.Encoding); ok {
@@ -168,22 +160,22 @@ func (a *App) putDraft(t *tab, e draft.Entry, text string) {
 	}
 	if gone {
 		t.savedEnding = t.ending
+		t.savedText = ""
+		t.trackText = false
 	}
 	if st := (sys.Stamp{Size: e.Size, Written: e.Written}); st.Known() {
-		// The file looked like this when the copy was made: a file that moved
-		// since is one the window asks about before writing over it (ADR-010).
 		t.stamp = st
 	}
 	t.draftID = e.ID
-	t.draftCopy = t.buf.Version()
-	t.draftSeen = t.buf.Version()
+	version := t.doc.TrackEdits()
+	t.draftCopy = version
+	t.draftSeen = version
+	t.draftIdleAt, t.draftFirstAt = time.Time{}, time.Time{}
 }
 
 // trackDrafts keeps a copy of the text that is not saved: a text that changed
 // is copied once it holds still (draftIdle), and one that keeps changing is
-// copied every draftMax, so that a crash mid-paragraph keeps the paragraph. It
-// runs each frame, as the count of a large text does, and arms one timer for
-// the frames that will not come.
+// copied every draftMax.
 func (a *App) trackDrafts() {
 	if !a.settings.KeepUnsaved {
 		return
@@ -195,7 +187,7 @@ func (a *App) trackDrafts() {
 			a.forgetDraft(t)
 			continue
 		}
-		version := t.buf.Version()
+		version := t.doc.TrackEdits()
 		if version != t.draftSeen {
 			t.draftSeen = version
 			t.draftIdleAt = now
@@ -213,58 +205,55 @@ func (a *App) trackDrafts() {
 			}
 		}
 	}
-	// Retry the current index so a tab discarded while waiting stays gone.
 	if indexChanged || (!a.draftIndexRetry.IsZero() && !now.Before(a.draftIndexRetry)) {
 		a.commitDraftIndex()
 	}
-	// One timer for the window, and none while every text is saved: a window
-	// with nothing to copy wakes for nothing.
 	if a.win != nil && a.draftsPending() {
 		a.armDraftTimer()
 	}
 }
 
-// draftWanted tells whether the text of a tab is one to keep: it has changes
-// that are not on disk, it is a text the user can edit, and it is not so large
-// that copying it is the thing that hurts.
+// draftWanted tells whether the text of a tab is one to keep.
 func (a *App) draftWanted(t *tab) bool {
-	return a.settings.KeepUnsaved && t.buf.Modified() && !t.loading && !t.st.ReadOnly &&
-		t.buf.Len() <= draftLimit
+	if !a.settings.KeepUnsaved || t.loading || t.readOnly || t.doc == nil {
+		return false
+	}
+	if !t.modified() {
+		return false
+	}
+	return len(t.doc.String()) <= draftLimit
 }
 
-// The timer must also wake for a body whose index entry failed to commit.
+// draftsPending reports whether a copy is owed or an index write is owed.
 func (a *App) draftsPending() bool {
 	if !a.draftIndexRetry.IsZero() {
 		return true
 	}
 	for _, t := range a.tabs {
-		if a.draftWanted(t) && t.draftCopy != t.buf.Version() {
+		if a.draftWanted(t) && t.draftCopy != t.doc.TrackEdits() {
 			return true
 		}
 	}
 	return false
 }
 
-// armDraftTimer looks at the unsaved text again in a moment, for the window
-// that will not draw another frame before that: one timer for the window rather
-// than a goroutine that ticks.
+// armDraftTimer looks at the unsaved text again in a moment.
 func (a *App) armDraftTimer() {
 	if a.draftsTimer != nil {
 		return
 	}
 	a.draftsTimer = time.AfterFunc(draftIdle, func() {
-		mygo.RunOnMain(func() {
+		a.post(func() {
 			a.draftsTimer = nil
 			a.trackDrafts()
+			if a.win != nil {
+				a.refresh()
+			}
 		})
 	})
 }
 
-// writeDraftBody writes the copy of the text of t, and keeps it in the index: the
-// bytes a save would write, so that the copy is a text like any other. It is
-// written on the thread that draws, once the text has stopped changing: a text
-// of a few hundred kilobytes is a few milliseconds, and a text of megabytes is
-// not copied at all (draftLimit).
+// writeDraftBody writes the copy of the text of t, and keeps it in the index.
 func (a *App) writeDraftBody(t *tab) bool {
 	dir, err := sys.DraftsDir()
 	if err != nil {
@@ -272,12 +261,12 @@ func (a *App) writeDraftBody(t *tab) bool {
 		return false
 	}
 	entry := a.draftEntry(t)
-	data, err := codec.Encode(withEnding(t.buf.String(), t.ending), t.enc)
+	data, err := codec.Encode(withEnding(t.doc.String(), t.ending), t.enc)
 	if err != nil {
 		log.Print(fault.Line(fault.DraftWrite, t.path+": "+err.Error()))
 		return false
 	}
-	version := t.buf.Version()
+	version := t.doc.TrackEdits()
 	if err := sys.WriteWhole(filepath.Join(dir, entry.ID), data, fault.DraftWrite); err != nil {
 		log.Print(err.Error())
 		return false
@@ -308,8 +297,6 @@ func (a *App) draftEntry(t *tab) draft.Entry {
 		Written:  t.stamp.Written,
 		SavedAt:  time.Now().UnixNano(),
 	}
-	// The scheme is the file's own unless the user picked it, and a picked one
-	// is the only thing a re-read cannot give back.
 	if t.langChosen {
 		e.Language = t.lang
 	}
@@ -337,8 +324,7 @@ func (a *App) writeDraftIndex() error {
 	return sys.WriteWhole(filepath.Join(dir, draftIndexName), data, fault.DraftWrite)
 }
 
-// forgetDraft drops the copy of a tab whose text is not unsaved any more: it
-// was saved, read again from the disk, closed, or it grew too big to copy.
+// forgetDraft drops the copy of a tab whose text is not unsaved any more.
 func (a *App) forgetDraft(t *tab) {
 	if t.draftID == "" {
 		return
@@ -374,8 +360,7 @@ func (a *App) clearDrafts() {
 	}
 }
 
-// keepUnsavedChanged is what turning the setting over does: on, the text on
-// screen is copied from now on; off, every copy goes.
+// keepUnsavedChanged is what turning the setting over does.
 func (a *App) keepUnsavedChanged() {
 	if !a.settings.KeepUnsaved {
 		a.clearDrafts()

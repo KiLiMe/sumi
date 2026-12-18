@@ -47,7 +47,8 @@ func DataDir() string {
 func Portable() bool { return DataDir() != "" }
 
 // PortableConfigDir is the settings and session directory of a portable copy:
-// data/config. It is "" for an installed copy, which keeps mygo's default.
+// data/config. It is "" for an installed copy, which uses the system's
+// configuration directory.
 func PortableConfigDir() string {
 	d := DataDir()
 	if d == "" {

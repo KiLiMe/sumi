@@ -1,0 +1,87 @@
+# The Viva application manifest: viva build and viva package read it.
+[app]
+name = "sumi"
+id = "com.sumi.desktop"
+version = "0.1.0"
+executable = "sumi"
+package = "."
+icon = "resources/icon.png"
+
+[build]
+# The GTK 3 shell draws this app natively on Wayland; the XCB path draws
+# through Vulkan/X11 otherwise.
+tags = ["vivagtk"]
+out = "build"
+
+[linux]
+comment = "A lightweight native text editor with tabs, syntax highlighting, and a file tree"
+
+[[app.file_types]]
+name = "Text Document"
+extensions = ["txt", "ini", "conf", "cfg"]
+mime = "text/plain"
+
+[[app.file_types]]
+name = "Log File"
+extensions = ["log"]
+mime = "text/x-log"
+
+[[app.file_types]]
+name = "Markdown Document"
+extensions = ["md", "markdown"]
+mime = "text/markdown"
+
+[[app.file_types]]
+name = "JSON Document"
+extensions = ["json"]
+mime = "application/json"
+
+[[app.file_types]]
+name = "YAML Document"
+extensions = ["yaml", "yml"]
+mime = "application/yaml"
+
+[[app.file_types]]
+name = "CSV Document"
+extensions = ["csv"]
+mime = "text/csv"
+
+[[app.file_types]]
+name = "TOML Document"
+extensions = ["toml"]
+mime = "application/toml"
+
+[[app.file_types]]
+name = "Go Source"
+extensions = ["go"]
+mime = "text/x-go"
+
+[[app.file_types]]
+name = "Python Source"
+extensions = ["py"]
+mime = "text/x-python"
+
+[[app.file_types]]
+name = "Shell Script"
+extensions = ["sh"]
+mime = "text/x-shellscript"
+
+[[app.file_types]]
+name = "C Source"
+extensions = ["c"]
+mime = "text/x-csrc"
+
+[[app.file_types]]
+name = "C Header"
+extensions = ["h"]
+mime = "text/x-chdr"
+
+[[app.file_types]]
+name = "C++ Source"
+extensions = ["cc", "cpp"]
+mime = "text/x-c++src"
+
+[[app.file_types]]
+name = "C++ Header"
+extensions = ["hh", "hpp"]
+mime = "text/x-c++hdr"

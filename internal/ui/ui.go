@@ -1,59 +1,83 @@
-// Package ui draws the window: the tabs, the editor of the tab in front,
-// and the status bar under them. It is pure drawing — what a click means
-// goes back to internal/app through Actions — so the tests run the whole
-// window without one.
+// Package ui draws the window: the menu bar, the toolbar, the tabs, the
+// editor in front and the status bar under it. It is pure drawing — what a
+// click means goes back to internal/app through Actions — so the window is a
+// function of the state the app hands over on every frame.
 package ui
 
 import (
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
+	"strings"
 
+	"github.com/vivaui/viva/components"
+	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/text"
+	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/codeeditor"
+
+	"sumi/internal/action"
 	"sumi/internal/i18n"
+	"sumi/internal/languages"
+	"sumi/internal/store"
 )
 
 // Tab is one file the window shows.
 type Tab struct {
+	// Key names the tab across frames, so its place keeps its identity as
+	// other tabs open and close around it.
+	Key string
 	// Title names the tab: the file's name, or Untitled.
 	Title string
 	// Path is the file the tab edits, "" until it is saved.
 	Path string
 	// Modified tells whether the text differs from the file.
 	Modified bool
-	// Editor is the editor's state, kept across frames.
-	Editor *editor.State
-	// Encoding is how the file spells its characters, as the bar names it.
-	Encoding string
-	// Ending is the line ending saving writes, CR+LF or LF, as the bar
-	// names it: the app decides it, the bar only shows it.
-	Ending string
+	// Doc and View are the editor's text and its painting state, kept across
+	// frames by the app.
+	Doc     *text.Editor
+	View    *codeeditor.Editor
+	Surface *EditorSurface
+	// ReadOnly marks a text too large to edit: the editor paints it plainly.
+	ReadOnly bool
+	// Editor options, from the settings and the tab's own state.
+	Wrap           bool
+	LineNumbers    bool
+	ShowWhitespace bool
+	FontFamily     string
+	FontSize       float32
+	TabSize        int
 	// Language is the scheme the tab is read with, as the bar names it, ""
-	// for plain text. The app names it even when the editor is given none,
-	// as a text with a line too long to color still is a Go file.
+	// for plain text.
 	Language string
 	// Unlit marks such a text: the scheme is not coloring it, and the bar
 	// says so rather than leaving the name to be read as a scheme at work.
 	Unlit bool
-	// Zoom is how large the text of this tab is drawn, in percent of the size
-	// of the settings: 100 is that size itself.
+	// Encoding is how the file spells its characters, as the bar names it.
+	Encoding string
+	// Ending is the line ending saving writes, CR+LF or LF.
+	Ending string
+	// Zoom is how large the text of this tab is drawn, in percent of the
+	// settings: 100 is that size itself.
 	Zoom int
-	// Loading tells whether the text is still being read: the counts wait
-	// for it rather than claiming an empty file.
+	// Loading tells whether the text is still being read.
 	Loading bool
 	// Stats is the count of a text too big for the bar to walk, made in the
 	// background; nil until it arrives, and for texts small enough to count
 	// as the bar draws.
 	Stats *TextStats
+	// Find is the tab's find, replace and go-to-line bars, nil when it has
+	// none.
+	Find *FindState
 }
 
-// Side is the file tree beside the editor: the folder it shows and the rows
-// it shows of it. The app owns what is open; the view only draws it.
+// SplitterState is the divider's state, named here so the app can keep one
+// without importing the framework's ui package itself.
+type SplitterState = ui.SplitterState
+
+// Side is the file tree beside the editor: the folder it shows, the rows it
+// shows of it, and the divider that gives it its width.
 type Side struct {
-	// Title names the folder at the top, "" when there is none yet.
 	Title string
-	// Rows are the rows in view, folders before what they hold.
-	Rows []TreeRow
-	// Width is the pane's width, which the divider keeps as it is dragged.
-	Width *float32
+	Rows  []TreeRow
+	Split *ui.SplitterState
 }
 
 // TreeRow is one row of the file tree.
@@ -67,6 +91,47 @@ type TreeRow struct {
 	Active bool
 }
 
+// SettingKind says how a line of the settings page is chosen.
+type SettingKind uint8
+
+const (
+	SettingNumber SettingKind = iota
+	SettingChoice
+	SettingSwitch
+)
+
+// SettingRow is one line of the settings page as the app built it: what it
+// binds to in settings.json, how it is named, and what it offers.
+type SettingRow struct {
+	// Name is the field as settings.json spells it.
+	Name string
+	// Label names the line to the user.
+	Label string
+	// Group is the heading above the line, "" for none.
+	Group string
+	Kind  SettingKind
+	// Value is what is set now, as the line shows it.
+	Value string
+	// Options are the values a choice takes, and OptionLabels what each is
+	// called: both align by index.
+	Options      []string
+	OptionLabels []string
+}
+
+// Dialog is a question over the window, answered by one of its buttons.
+type Dialog struct {
+	Title   string
+	Message string
+	Buttons []DialogButton
+}
+
+// DialogButton is one answer of a Dialog.
+type DialogButton struct {
+	Label   string
+	Primary bool
+	Danger  bool
+}
+
 // State is what the window shows, as the app has it: the view reads it
 // afresh every frame.
 type State struct {
@@ -75,76 +140,265 @@ type State struct {
 	Active  int
 	// Message is the line the app has to say, "" for none.
 	Message string
-	// Encodings are the encodings the bar offers to write the file with:
-	// the list is the app's, so the bar does not carry a second one.
+	// Encodings are the encodings the bar offers.
 	Encodings []string
-	// Theme is "light", "dark", or "" for the system's appearance.
+	// Theme is "light", "dark", or "" for the system's appearance, and Dark
+	// says whether the system's appearance is dark.
 	Theme string
+	Dark  bool
+	// Checked reports whether a menu item carries a check mark.
+	Checked func(string) bool
+	// ActiveLanguage and ActiveEncoding are the choices of the tab in front,
+	// as the menus and the status bar mark them.
+	ActiveLanguage string
+	ActiveEncoding string
+	// Settings points at the settings the page edits, and SettingsOpen at
+	// whether the page is shown: both are the app's and survive frames.
+	Settings     *store.Settings
+	SettingsOpen *bool
+	SettingsRows []SettingRow
+	SettingsFile string
 	// Side is the file tree beside the editor, nil when the window has none.
 	Side *Side
-	// Palette is the command palette over the window, nil when it is closed.
-	Palette *CommandPalette
+	// Dialog is the question in front, nil when there is none, and DialogOpen
+	// is whether it is still open.
+	Dialog     *Dialog
+	DialogOpen *bool
+	// PaletteOpen is whether the command palette is in front; PaletteQuery is
+	// the text in its query field, bound by the drawing side.
+	PaletteOpen     *bool
+	PaletteQuery    *string
+	PaletteItems    []PaletteItem
+	PaletteSelected int
+	PaletteEmpty    string
+	PaletteHint     string
+	// FocusToken changes when the editor should take the keyboard, as a tab
+	// comes to the front.
+	FocusToken int
+	// Version is the application's version, as the About dialog names it.
+	Version string
 }
 
-// Actions is what the tabs do; internal/app implements it, and the menu
-// calls the same dispatcher, so an id means one thing wherever it is
-// pressed.
+// Actions is what the window does; internal/app implements it, and the menu
+// calls the same dispatcher, so an id means one thing wherever it is pressed.
 type Actions interface {
 	// Do runs the action of id, as the menu does.
 	Do(id string)
 	CloseTab(index int)
 	SelectTab(index int)
-	// MoveTab moves the tab at from to the place of the tab at to, as a drag
-	// of one tab onto another does.
+	// MoveTab moves the tab at from to the place of the tab at to.
 	MoveTab(from, to int)
 }
 
-// View draws the window. state is read on every frame rather than taken
-// once: the tabs, the caret and the message change as the user works.
-func View(state func() State, acts Actions) func(c *ui.Context) {
-	// The strip brings the tab in front into view as it changes, and only
-	// then: doing it every frame would pull the row back from a scroll of
-	// the user's own.
-	lastActive := -1
-	var tabScroll ui.ScrollState
-	bar := &barMenus{}
-	return func(c *ui.Context) {
-		s := state()
-		t := fluentTheme(s.Theme, c.Theme().Dark)
-		c.SetTheme(t)
-		ui.Column(c).Fill().Background(t.Background).Children(func() {
-			toolbar(c, acts, s.Enabled)
-			if len(s.Tabs) > 1 {
-				tabStrip(c, s, acts, &tabScroll, s.Active != lastActive)
-				lastActive = s.Active
-			} else {
-				lastActive = -1
+// Model is the view state kept across frames: which menu is open and whether
+// the editor should take the keyboard.
+type Model struct {
+	menuOpen       [8]bool
+	menuRects      [8]gfx.Rect
+	menuWasOpen    bool
+	lastFocusToken int
+	hasFocusToken  bool
+	focusPending   bool
+	palette        codePalette
+	statusOpen     [4]bool
+}
+
+// Draw declares the whole window for one frame.
+func (m *Model) Draw(s State, acts Actions) {
+	m.palette = paletteFor(s.Dark)
+	t := *ui.PageTheme()
+	for i := range m.menuOpen {
+		_ = i
+	}
+	m.shortcuts(s, acts)
+	ui.Column().Fill().Background(t.Background).Children(func() {
+		menuBar(m, s, acts)
+		if anyMenuOpen(m) {
+			m.menuWasOpen = true
+		} else {
+			if m.menuWasOpen {
+				m.focusPending = true
 			}
-			shown := s.Active >= 0 && s.Active < len(s.Tabs)
-			// The text and the tree beside it; the bar under both, as wide as
-			// the window, so what it says reads as one line.
-			body := func() {
-				if !shown {
-					emptyHint(c, acts)
-					return
+			m.menuWasOpen = false
+		}
+		toolbar(s, acts)
+		if len(s.Tabs) > 1 {
+			tabStrip(m, s, acts)
+		}
+		body := func() {
+			tab, ok := activeTab(s)
+			if !ok {
+				emptyHint(acts)
+				return
+			}
+			if tab.Loading {
+				ui.Row().Grow(1).FillWidth().Center().Children(func() {
+					ui.Text(i18n.T("loadingFile")).Color(t.MutedForeground)
+				})
+				return
+			}
+			if tab.Find != nil {
+				if tab.Find.GotoOpen {
+					gotoBar(tab.Find, acts)
 				}
-				if s.Tabs[s.Active].Loading {
-					ui.Box(c).Grow(1).FillWidth().Center().Children(func() { ui.Text(c, i18n.T("loadingFile")).TextColor(t.TextMuted) })
-					return
+				if tab.Find.Open {
+					ui.Row().FillWidth().PadX(8).PadTop(6).Children(func() {
+						ui.Row().Grow(1)
+						findBar(tab.Find, tab, acts)
+					})
 				}
-				editor.View(c, s.Tabs[s.Active].Editor).Grow(1).FillWidth()
 			}
-			if s.Side != nil {
-				ui.Split(c, s.Side.Width, func() { fileTree(c, s, acts) }, body).Grow(1).FillWidth()
-			} else {
-				body()
-			}
-			if shown && !s.Tabs[s.Active].Loading {
-				statusBar(c, s, s.Tabs[s.Active], bar, acts)
-			}
-		})
-		if s.Palette != nil {
-			commandPalette(c, *s.Palette, acts)
+			editorView(m, s, tab, acts)
+		}
+		if s.Side != nil && s.Side.Split != nil {
+			ui.Row().FillWidth().Grow(1).Children(func() {
+				sidePaneView(m, s, acts)
+				ui.Splitter(s.Side.Split).Mins(120, 200).Label(i18n.T("toggleSide"))
+				ui.Column().Grow(1).FillHeight().Children(func() { body() })
+			})
+		} else {
+			body()
+		}
+		if tab, ok := activeTab(s); ok && !tab.Loading {
+			statusBar(m, s, tab, acts)
+		}
+		if s.Settings != nil && s.SettingsOpen != nil {
+			settingsPage(s, acts)
+		}
+		if s.Dialog != nil && s.DialogOpen != nil {
+			dialogModal(s, acts)
+		}
+		if s.PaletteOpen != nil && *s.PaletteOpen {
+			paletteModal(s, acts)
+		}
+	})
+}
+
+// anyMenuOpen reports whether one of the menu bar's menus is open.
+func anyMenuOpen(m *Model) bool {
+	for _, open := range m.menuOpen {
+		if open {
+			return true
 		}
 	}
+	return false
+}
+
+func activeTab(s State) (Tab, bool) {
+	if s.Active < 0 || s.Active >= len(s.Tabs) {
+		return Tab{}, false
+	}
+	return s.Tabs[s.Active], true
+}
+
+func enabled(s State, id string) bool {
+	return s.Enabled == nil || s.Enabled(id)
+}
+
+// shortcuts declares every chord of the action catalog next to where it
+// acts: the catalog is the one place that says which key a command answers.
+func (m *Model) shortcuts(s State, acts Actions) {
+	if s.Dialog != nil && s.DialogOpen != nil && *s.DialogOpen {
+		return
+	}
+	if s.Settings != nil && s.SettingsOpen != nil && *s.SettingsOpen {
+		return
+	}
+	for _, act := range action.All {
+		mods, key, ok := chord(act.Key)
+		if !ok {
+			continue
+		}
+		if ui.Shortcut(mods, key) && enabled(s, act.ID) {
+			acts.Do(act.ID)
+		}
+	}
+}
+
+// chord reads the catalog's key notation ("CmdOrCtrl+Shift+P") as the
+// modifiers and key Viva's Shortcut takes.
+func chord(text string) (gfx.Modifiers, string, bool) {
+	if text == "" {
+		return 0, "", false
+	}
+	parts := strings.Split(text, "+")
+	mods := gfx.Modifiers(0)
+	for _, p := range parts[:len(parts)-1] {
+		switch p {
+		case "CmdOrCtrl":
+			mods |= ui.Primary
+		case "Ctrl":
+			mods |= ui.Ctrl
+		case "Shift":
+			mods |= ui.Shift
+		case "Alt":
+			mods |= ui.Alt
+		}
+	}
+	key := parts[len(parts)-1]
+	switch key {
+	case "PageDown":
+		key = "page_down"
+	case "PageUp":
+		key = "page_up"
+	default:
+		if len(key) == 1 {
+			if key[0] >= 'A' && key[0] <= 'Z' {
+				key = strings.ToLower(key)
+			}
+		} else {
+			key = strings.ToLower(key)
+		}
+	}
+	return mods, key, true
+}
+
+// displayChord is the catalog's chord as the window words it, for a tooltip.
+func displayChord(text string) string {
+	if text == "" {
+		return ""
+	}
+	mods, key, ok := chord(text)
+	if !ok {
+		return text
+	}
+	var parts []string
+	if mods&ui.Primary != 0 {
+		parts = append(parts, "Ctrl")
+	}
+	if mods&ui.Ctrl != 0 {
+		parts = append(parts, "Ctrl")
+	}
+	if mods&ui.Shift != 0 {
+		parts = append(parts, "Shift")
+	}
+	if mods&ui.Alt != 0 {
+		parts = append(parts, "Alt")
+	}
+	if strings.HasPrefix(key, "f") && len(key) <= 3 {
+		key = strings.ToUpper(key)
+	} else if key == "page_down" {
+		key = "PageDown"
+	} else if key == "page_up" {
+		key = "PageUp"
+	} else if key == "tab" {
+		key = "Tab"
+	}
+	parts = append(parts, key)
+	return strings.Join(parts, "+")
+}
+
+// highlight colors one line for the code editor, as the view paints it.
+func (m *Model) highlight(language, line string, dst []components.CodeEditorRun) []components.CodeEditorRun {
+	spans := languages.Highlight(language, line)
+	for _, sp := range spans {
+		c := m.palette.color(sp.Kind)
+		if c == (gfx.Color{}) {
+			continue
+		}
+		dst = append(dst, components.CodeEditorRun{
+			Start: sp.Start, End: sp.End, Color: c, Italic: sp.Kind == languages.Comment,
+		})
+	}
+	return dst
 }

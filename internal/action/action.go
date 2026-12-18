@@ -26,7 +26,7 @@ var Groups = []Group{GroupFile, GroupEdit, GroupSearch, GroupView, GroupFormat, 
 type Action struct {
 	ID    string
 	Group Group
-	// Key is the default accelerator, in mygo's notation (CmdOrCtrl+S);
+	// Key is the default accelerator, in the catalog's notation (CmdOrCtrl+S);
 	// "" for an action that has none.
 	Key string
 	// Separator puts a line above the action in its menu, so a menu of
@@ -104,8 +104,8 @@ var All = []Action{
 	{ID: "toggleComment", Group: GroupFormat, Separator: true},
 	{ID: "lineEndingCrLf", Group: GroupFormat},
 	{ID: "lineEndingLf", Group: GroupFormat},
-	// mygo parses "Plus" but has no name for minus, so both keys are
-	// spelled as the characters they type.
+	// The two zoom keys are spelled as the characters they type, so the
+	// catalog and the window agree on them.
 	{ID: "zoomIn", Group: GroupView, Key: "CmdOrCtrl+="},
 	{ID: "zoomOut", Group: GroupView, Key: "CmdOrCtrl+-"},
 	{ID: "zoomReset", Group: GroupView, Key: "CmdOrCtrl+0"},
