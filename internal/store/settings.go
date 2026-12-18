@@ -6,7 +6,31 @@ package store
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
+	"unicode/utf8"
+)
+
+// SearchSettings is how the find and replace dialog reads a pattern, as
+// settings.json keeps it between runs. The fields are the dialog's check boxes.
+type SearchSettings struct {
+	CaseSensitive        bool `json:"caseSensitive"`
+	WholeWord            bool `json:"wholeWord"`
+	WordStart            bool `json:"wordStart"`
+	Regexp               bool `json:"regexp"`
+	DotAll               bool `json:"dotAll"`
+	TransformBackslashes bool `json:"transformBackslashes"`
+	Wildcard             bool `json:"wildcard"`
+	NoWrap               bool `json:"noWrap"`
+	CloseAfter           bool `json:"closeAfter"`
+	Monospace            bool `json:"monospace"`
+}
+
+// Limits of the search and replacement history, matching Notepad4's find
+// dialog: newest first, each entry shorter than the limit.
+const (
+	MaxSearchHistory      = 32
+	MaxSearchHistoryRunes = 2048
 )
 
 // Settings is what settings.json holds. Zero values are not the defaults:
@@ -49,6 +73,51 @@ type Settings struct {
 	// AutoSaveMinutes is how often a text with changes is written to its own
 	// file, in minutes. 0, the default, writes only when the user asks.
 	AutoSaveMinutes int `json:"autoSaveMinutes"`
+	// Search keeps the find/replace dialog's options between runs.
+	Search SearchSettings `json:"search"`
+	// SearchFindHistory and SearchReplaceHistory are recent queries and
+	// replacements, newest first.
+	SearchFindHistory    []string `json:"searchFindHistory,omitempty"`
+	SearchReplaceHistory []string `json:"searchReplaceHistory,omitempty"`
+}
+
+// Equal says whether two settings hold the same values; the histories make
+// Settings not comparable with ==.
+func Equal(a, b Settings) bool {
+	findA, replaceA := a.SearchFindHistory, a.SearchReplaceHistory
+	findB, replaceB := b.SearchFindHistory, b.SearchReplaceHistory
+	a.SearchFindHistory, a.SearchReplaceHistory = nil, nil
+	b.SearchFindHistory, b.SearchReplaceHistory = nil, nil
+	return reflect.DeepEqual(a, b) && equalStrings(findA, findB) && equalStrings(replaceA, replaceB)
+}
+
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// RememberSearch puts value at the front of history as the find dialog's
+// combo box does: newest first, no duplicate, within the limit.
+func RememberSearch(history []string, value string) []string {
+	if value == "" || utf8.RuneCountInString(value) > MaxSearchHistoryRunes {
+		return history
+	}
+	out := make([]string, 0, min(len(history)+1, MaxSearchHistory))
+	out = append(out, value)
+	for _, entry := range history {
+		if entry == value || entry == "" || len(out) >= MaxSearchHistory {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return out
 }
 
 // Default is the settings of a machine that never ran the editor.
@@ -132,7 +201,44 @@ func Validate(s Settings) (Settings, []string) {
 		notes = append(notes, fmt.Sprintf("theme %q → \"\"", s.Theme))
 		s.Theme = ""
 	}
+	s.Search = normalizeSearch(s.Search)
+	s.SearchFindHistory = cleanHistory(s.SearchFindHistory)
+	s.SearchReplaceHistory = cleanHistory(s.SearchReplaceHistory)
 	return s, notes
+}
+
+// normalizeSearch drops the options that cannot work together: a regular
+// expression wins over wildcards and backslash transformation.
+func normalizeSearch(s SearchSettings) SearchSettings {
+	if s.Regexp {
+		s.TransformBackslashes = false
+		s.Wildcard = false
+	}
+	return s
+}
+
+func cleanHistory(history []string) []string {
+	var out []string
+	for _, value := range history {
+		if value == "" || utf8.RuneCountInString(value) > MaxSearchHistoryRunes {
+			continue
+		}
+		found := false
+		for _, kept := range out {
+			if kept == value {
+				found = true
+				break
+			}
+		}
+		if found {
+			continue
+		}
+		if len(out) == MaxSearchHistory {
+			break
+		}
+		out = append(out, value)
+	}
+	return out
 }
 
 // Note joins what Validate changed into one line, "" when it changed

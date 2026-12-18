@@ -35,7 +35,7 @@ func fluentLight() gfx.Theme {
 	t.MutedForeground = gfx.RGB(97, 97, 97)
 	t.Border = gfx.RGB(209, 209, 209)
 	t.Hover = gfx.RGB(235, 235, 235)
-	t.Input = gfx.RGB(255, 255, 255)
+	t.Input = t.Border
 	t.Primary = gfx.RGB(15, 108, 189)
 	t.PrimaryForeground = gfx.RGB(255, 255, 255)
 	t.Secondary = gfx.RGB(240, 240, 240)
@@ -62,7 +62,7 @@ func fluentDark() gfx.Theme {
 	t.MutedForeground = gfx.RGB(199, 199, 199)
 	t.Border = gfx.RGB(82, 82, 82)
 	t.Hover = gfx.RGB(56, 56, 56)
-	t.Input = gfx.RGB(41, 41, 41)
+	t.Input = t.Border
 	t.Primary = gfx.RGB(71, 158, 245)
 	t.PrimaryForeground = gfx.RGB(10, 10, 10)
 	t.Secondary = gfx.RGB(56, 56, 56)

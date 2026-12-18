@@ -27,7 +27,7 @@ var toolbarIcons = map[string]gfx.Icon{
 // toolbar is the row of icon buttons under the menu bar.
 func toolbar(s State, acts Actions) {
 	t := *ui.PageTheme()
-	ui.Row().FillWidth().Height(40).PadX(8).Gap(2).Items(ui.Center).Background(t.Card).Children(func() {
+	ui.Row().FillWidth().Height(32).PadX(6).Gap(1).Items(ui.Center).Background(t.Card).Children(func() {
 		group := action.Group("")
 		for _, act := range action.All {
 			icon, ok := toolbarIcons[act.ID]
@@ -35,7 +35,7 @@ func toolbar(s State, acts Actions) {
 				continue
 			}
 			if group != "" && act.Group != group {
-				ui.Row().Width(1).Height(18).Background(t.Border).MarginX(6)
+				ui.Row().Width(1).Height(16).Background(t.Border).MarginX(4)
 			}
 			group = act.Group
 			toolButton(t, icon, i18n.T(act.ID), displayChord(act.Key), !enabled(s, act.ID), func() {
@@ -58,7 +58,7 @@ func toolButton(t gfx.Theme, icon gfx.Icon, label, keys string, disabled bool, o
 		if disabled {
 			color = t.MutedForeground
 		}
-		ui.Icon(icon).Size(16, 16).Color(color)
+		ui.Icon(icon).Size(18, 18).Color(color)
 	})
 	if btn.Clicked() {
 		on()

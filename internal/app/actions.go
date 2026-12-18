@@ -53,6 +53,16 @@ func (a *App) Do(id string) {
 		case "palettePick":
 			a.PickPalette(n)
 		}
+	case "findHistory":
+		which, raw, ok := strings.Cut(arg, ":")
+		if !ok {
+			return
+		}
+		if n, err := strconv.Atoi(raw); err == nil {
+			a.useFindHistory(which, n)
+		}
+	case "findClearHistory":
+		a.clearFindHistory(arg)
 	}
 }
 
@@ -81,13 +91,22 @@ var actions = map[string]func(*App){
 	"preferences": (*App).OpenSettings,
 
 	// Search
-	"find":          (*App).Find,
-	"replace":       (*App).Replace,
-	"findNext":      (*App).FindNext,
-	"findPrevious":  (*App).FindPrevious,
-	"goToLine":      (*App).GoToLine,
-	"goToLineApply": (*App).GoToLineApply,
-	"goToLineClose": (*App).GoToLineClose,
+	"find":                   (*App).Find,
+	"replace":                (*App).Replace,
+	"findNext":               (*App).FindNext,
+	"findPrevious":           (*App).FindPrevious,
+	"findClose":              (*App).FindClose,
+	"findAll":                (*App).FindAll,
+	"findReplace":            (*App).FindReplace,
+	"findReplaceAll":         (*App).FindReplaceAll,
+	"findReplaceInSelection": (*App).FindReplaceInSelection,
+	"replaceNext":            (*App).ReplaceNext,
+	"saveFindText":           (*App).SaveFindText,
+	"findNextSelection":      (*App).FindNextSelection,
+	"findPreviousSelection":  (*App).FindPreviousSelection,
+	"goToLine":               (*App).GoToLine,
+	"goToLineApply":          (*App).GoToLineApply,
+	"goToLineClose":          (*App).GoToLineClose,
 
 	// Tabs
 	"closeTab":       func(a *App) { a.CloseTab(a.active) },
@@ -118,9 +137,9 @@ var actions = map[string]func(*App){
 			}
 		}
 	},
-	"openSettingsFolder": func(a *App) {
-		if dir := filepath.Dir(a.settingsFile); a.settingsFile != "" {
-			if err := openPathInShell(dir); err != nil {
+	"openSettingsFile": func(a *App) {
+		if a.settingsFile != "" {
+			if err := openPathInShell(a.settingsFile); err != nil {
 				a.say(err.Error())
 			}
 		}
@@ -169,8 +188,6 @@ func (a *App) restoreEditorFocus() {
 		return
 	}
 	if t.find.Open {
-		t.find.FocusQuery = true
-		a.redraw()
 		return
 	}
 	if t.find.GotoOpen {
@@ -411,7 +428,8 @@ func (a *App) enabled(id string) bool {
 		return ready
 	case "cut", "paste", "moveLineUp", "moveLineDown", "duplicateLine", "toggleComment", "lineEndingCrLf", "lineEndingLf", "encoding":
 		return editable
-	case "saveFile", "saveFileAs", "copy", "selectAll", "zoomIn", "zoomOut", "zoomReset", "language", "find", "findNext", "findPrevious", "goToLine":
+	case "saveFile", "saveFileAs", "copy", "selectAll", "zoomIn", "zoomOut", "zoomReset", "language", "find", "findNext", "findPrevious", "goToLine",
+		"replaceNext", "saveFindText", "findNextSelection", "findPreviousSelection":
 		return ready
 	case "reloadFile":
 		return ready && t.path != ""

@@ -62,7 +62,7 @@ func TestMarshalParsesBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != want {
+	if !Equal(got, want) {
 		t.Errorf("parsed %+v, want %+v", got, want)
 	}
 	if !strings.HasSuffix(string(data), "\n") {
@@ -81,5 +81,58 @@ func TestValidateTrimsTheFontFamily(t *testing.T) {
 	}
 	if len(notes) != 0 {
 		t.Errorf("notes %q, want none", notes)
+	}
+}
+
+func TestSearchSettingsRoundTripAndLimits(t *testing.T) {
+	want := Settings{Search: SearchSettings{CaseSensitive: true, WholeWord: true, WordStart: true, DotAll: true, NoWrap: true, CloseAfter: true, Monospace: true},
+		SearchFindHistory: []string{"abc", "def"}, SearchReplaceHistory: []string{"x"}}
+	data, err := Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !Equal(got, want) {
+		t.Fatalf("parsed %+v, want %+v", got, want)
+	}
+	conflict := Settings{Search: SearchSettings{Regexp: true, Wildcard: true, TransformBackslashes: true}}
+	got, _ = Validate(conflict)
+	if !got.Search.Regexp || got.Search.Wildcard || got.Search.TransformBackslashes {
+		t.Errorf("conflicting options survived: %+v", got.Search)
+	}
+	history := make([]string, 0, MaxSearchHistory+5)
+	for i := range MaxSearchHistory + 5 {
+		history = append(history, string(rune('a'+i%26))+strings.Repeat("x", i))
+	}
+	history = append(history, history[0], "", strings.Repeat("y", MaxSearchHistoryRunes+1))
+	got, _ = Validate(Settings{SearchFindHistory: history})
+	if len(got.SearchFindHistory) != MaxSearchHistory {
+		t.Fatalf("history length %d, want %d", len(got.SearchFindHistory), MaxSearchHistory)
+	}
+	for _, entry := range got.SearchFindHistory {
+		if entry == "" || len(entry) > MaxSearchHistoryRunes {
+			t.Fatalf("bad history entry %q", entry)
+		}
+	}
+}
+
+func TestRememberSearch(t *testing.T) {
+	history := RememberSearch(nil, "one")
+	history = RememberSearch(history, "two")
+	history = RememberSearch(history, "one")
+	if len(history) != 2 || history[0] != "one" || history[1] != "two" {
+		t.Fatalf("history %v", history)
+	}
+	if got := RememberSearch(history, ""); len(got) != 2 || got[0] != "one" {
+		t.Fatalf("empty value changed history: %v", got)
+	}
+	for i := range MaxSearchHistory + 10 {
+		history = RememberSearch(history, "q"+strings.Repeat("x", i))
+	}
+	if len(history) != MaxSearchHistory {
+		t.Fatalf("history kept %d entries", len(history))
 	}
 }

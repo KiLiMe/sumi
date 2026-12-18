@@ -246,7 +246,7 @@ func (a *App) changeSetting(msg string) {
 // settings: the controls bind to the fields, so a change is seen here on the
 // next frame before the page is drawn.
 func (a *App) reconcileSettings() {
-	if a.settings == a.lastSettings {
+	if store.Equal(a.settings, a.lastSettings) {
 		return
 	}
 	before := a.lastSettings

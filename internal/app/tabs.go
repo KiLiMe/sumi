@@ -228,10 +228,9 @@ func (a *App) newTab(path, title string, doc codec.Decoded) *tab {
 		key: a.newKey(), path: path, title: title,
 		enc: doc.Encoding, ending: ending, savedEnding: ending,
 	}
-	t.find.Bar = &codeeditor.FindBar{}
-	t.find.Bar.Key = a.findBarKey(t)
-	t.find.Bar.Pointer = a.findBarPointer(t)
-	t.find.Bar.Text = a.findBarText(t)
+	t.find.QueryField.Bind(&t.find.Session.Query)
+	t.find.ReplacementField.Bind(&t.find.Session.Replacement)
+	t.find.Session.Clipboard = clipboardRead
 	a.setDoc(t, newEditor(textValue))
 	t.surface = uiw.NewEditorSurface(t.view)
 	a.longLine(t, textValue)

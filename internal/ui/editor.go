@@ -2,12 +2,12 @@ package ui
 
 import (
 	"github.com/vivaui/viva/gfx"
-	"github.com/vivaui/viva/text/find"
 	"github.com/vivaui/viva/ui"
 	"github.com/vivaui/viva/ui/codeeditor"
 	"github.com/vivaui/viva/window"
 
 	"sumi/internal/i18n"
+	"sumi/internal/search"
 )
 
 // editorView declares the editor of the tab in front: its text, selection,
@@ -42,12 +42,12 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	snap.MatchBrackets = true
 	snap.Highlight = m.highlight
 	snap.Marks = nil
-	snap.CurrentMark = find.Match{}
+	snap.CurrentMark = search.Match{}
 	if tab.Find != nil && tab.Find.Open {
 		snap.Marks = tab.Find.Session.Matches()
 		sel := tab.Doc.Selection()
 		start, end := tab.Doc.ByteOffset(sel.Start), tab.Doc.ByteOffset(sel.End)
-		if index := find.Index(snap.Marks, start, end); index >= 0 {
+		if index := search.Index(snap.Marks, start, end); index >= 0 {
 			snap.CurrentMark = snap.Marks[index]
 		}
 	}

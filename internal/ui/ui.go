@@ -176,6 +176,10 @@ type State struct {
 	// FocusToken changes when the editor should take the keyboard, as a tab
 	// comes to the front.
 	FocusToken int
+	// FindHistory and ReplaceHistory are the recent queries and replacements the
+	// find dialog offers, newest first.
+	FindHistory    []string
+	ReplaceHistory []string
 	// Version is the application's version, as the About dialog names it.
 	Version string
 }
@@ -239,16 +243,8 @@ func (m *Model) Draw(s State, acts Actions) {
 				})
 				return
 			}
-			if tab.Find != nil {
-				if tab.Find.GotoOpen {
-					gotoBar(tab.Find, acts)
-				}
-				if tab.Find.Open {
-					ui.Row().FillWidth().PadX(8).PadTop(6).Children(func() {
-						ui.Row().Grow(1)
-						findBar(tab.Find, tab)
-					})
-				}
+			if tab.Find != nil && tab.Find.GotoOpen {
+				gotoBar(tab.Find, acts)
 			}
 			editorView(m, s, tab, acts)
 		}
@@ -263,6 +259,9 @@ func (m *Model) Draw(s State, acts Actions) {
 		}
 		if tab, ok := activeTab(s); ok && !tab.Loading {
 			statusBar(m, s, tab, acts)
+		}
+		if tab, ok := activeTab(s); ok && tab.Find != nil && tab.Find.Open {
+			findDialog(tab, s, acts)
 		}
 		if s.SettingsOpen != nil {
 			settingsPage(s, acts)
@@ -306,7 +305,17 @@ func (m *Model) shortcuts(s State, acts Actions) {
 	if s.SettingsOpen != nil && *s.SettingsOpen {
 		return
 	}
+	findOpen := false
+	for _, tab := range s.Tabs {
+		if tab.Find != nil && tab.Find.Open {
+			findOpen = true
+			break
+		}
+	}
 	for _, act := range action.All {
+		if findOpen && !findDialogShortcut(act.ID) {
+			continue
+		}
 		mods, key, ok := chord(act.Key)
 		if !ok {
 			continue
@@ -315,6 +324,17 @@ func (m *Model) shortcuts(s State, acts Actions) {
 			acts.Do(act.ID)
 		}
 	}
+}
+
+// findDialogShortcut reports whether an action's chord still belongs to the
+// window while the find dialog is in front: the search chords the dialog
+// answers, and none of the editor or window commands behind it.
+func findDialogShortcut(id string) bool {
+	switch id {
+	case "find", "replace", "findNext", "findPrevious", "replaceNext", "saveFindText", "findNextSelection", "findPreviousSelection":
+		return true
+	}
+	return false
 }
 
 // chord reads the catalog's key notation ("CmdOrCtrl+Shift+P") as the

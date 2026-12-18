@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	menuBarHeight = float32(32)
+	menuBarHeight = float32(28)
 	menuBarPadX   = float32(6)
 	menuBarGap    = float32(2)
 	// A text button pads its label 14 pixels on each side; the extra room

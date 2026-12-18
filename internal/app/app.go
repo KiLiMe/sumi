@@ -4,8 +4,11 @@
 package app
 
 import (
+	"fmt"
+	"image/png"
 	"log"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"sync"
@@ -90,6 +93,10 @@ type App struct {
 	// focusToken changes when the editor should take the keyboard.
 	focusToken int
 
+	// hadFind says the find dialog was open in the previous frame, so a close
+	// the modal made on its own is noticed and the keyboard goes back.
+	hadFind bool
+
 	// closing says a close request is waiting for its answer.
 	closing bool
 	// hadSettings remembers the settings page was in front last frame, so
@@ -100,6 +107,39 @@ type App struct {
 	// the window thread is ready to open them.
 	launchMu   sync.Mutex
 	launchArgs []string
+}
+
+// loadWindowIcon reads the bundled icon, or the portable installation copy.
+func loadWindowIcon() (vapp.WindowIcon, error) {
+	candidates := []string{}
+	if exe, err := os.Executable(); err == nil {
+		candidates = append(candidates, filepath.Join(filepath.Dir(exe), "icon.png"), filepath.Join(filepath.Dir(exe), "..", "resources", "icon.png"))
+	}
+	for _, path := range candidates {
+		f, err := os.Open(path)
+		if err != nil {
+			continue
+		}
+		img, decodeErr := png.Decode(f)
+		_ = f.Close()
+		if decodeErr != nil {
+			return vapp.WindowIcon{}, decodeErr
+		}
+		b := img.Bounds()
+		if b.Dx() != b.Dy() {
+			return vapp.WindowIcon{}, fmt.Errorf("window icon must be square")
+		}
+		rgba := make([]byte, b.Dx()*b.Dy()*4)
+		for y := 0; y < b.Dy(); y++ {
+			for x := 0; x < b.Dx(); x++ {
+				r, g, bl, a := img.At(b.Min.X+x, b.Min.Y+y).RGBA()
+				i := (y*b.Dx() + x) * 4
+				rgba[i], rgba[i+1], rgba[i+2], rgba[i+3] = byte(r>>8), byte(g>>8), byte(bl>>8), byte(a>>8)
+			}
+		}
+		return vapp.WindowIcon{Size: b.Dx(), RGBA: rgba}, nil
+	}
+	return vapp.WindowIcon{}, fmt.Errorf("icon.png not found")
 }
 
 // Run starts the editor and blocks until its window closes.
@@ -129,8 +169,14 @@ func Run() {
 	err := vapp.RunApplication(func(application *vapp.Application) error {
 		a.app = application
 		a.setDelivery(application.Delivery())
+		icon, iconErr := loadWindowIcon()
+		if iconErr != nil {
+			log.Printf("load window icon: %v", iconErr)
+		}
 		win, err := desktop.OpenWindow(application, vapp.Config{
 			Title:       i18n.T("appName"),
+			Class:       "com.sumi.desktop",
+			Icon:        icon,
 			Width:       1100,
 			Height:      760,
 			MinWidth:    520,
@@ -192,6 +238,7 @@ func (a *App) start() {
 // page declares the window for one frame.
 func (a *App) page() {
 	a.reconcileDialog()
+	a.reconcileFind()
 	a.reconcileSettings()
 	if a.hadSettings && !a.settingsOpen {
 		a.restoreEditorFocus()
@@ -246,6 +293,9 @@ func (a *App) state() uiw.State {
 			Find:           &t.find,
 		}
 	}
+	if t := a.current(); t != nil && t.find.Open {
+		a.storeFindOptions(t)
+	}
 	if len(tabs) > 1 {
 		distinguishTabs(tabs)
 	}
@@ -286,6 +336,8 @@ func (a *App) state() uiw.State {
 		PaletteHint:     paletteHint,
 		Side:            a.sideState(),
 		FocusToken:      a.focusToken,
+		FindHistory:     a.settings.SearchFindHistory,
+		ReplaceHistory:  a.settings.SearchReplaceHistory,
 		Version:         version,
 	}
 }

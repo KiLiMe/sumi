@@ -2,20 +2,20 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
-	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/text"
-	"github.com/vivaui/viva/text/find"
 	"github.com/vivaui/viva/ui"
-	"github.com/vivaui/viva/ui/codeeditor"
 
 	"sumi/internal/i18n"
+	"sumi/internal/search"
 )
 
-// FindState is the find, replace and go-to-line bars of one tab, kept across
-// frames: the session that searches the tab's text, the fields' editors and
-// the wrapper control that draws the bar.
+// FindState is the find, replace and go-to-line state of one tab, kept across
+// frames: the search session that holds the two fields, the options and the
+// matches, and what the dialog shows.
 type FindState struct {
 	Open      bool
 	Replacing bool
@@ -23,19 +23,78 @@ type FindState struct {
 	// Goto is the text of the go-to-line field.
 	Goto        string
 	GotoInvalid bool
-	// Notice is the line the bar says after a replacement, "" for none.
+	// Notice is the line the dialog says after an action, "" for none.
 	Notice string
-	// Session holds the query, replacement, options and matches.
-	Session find.Session
-	// Bar draws the find and replace bar; the app wires its callbacks.
-	Bar *codeeditor.FindBar
-	// FocusQuery and FocusGoto ask the drawing side to put the keyboard in
-	// that field once it exists.
-	FocusQuery bool
-	FocusGoto  bool
+	// Session holds the query, replacement, options, scope and matches.
+	Session search.Session
+	// QueryField and ReplacementField are the dialog's fields, bound to the
+	// session's editors once, where the tab is made.
+	QueryField       ui.Field
+	ReplacementField ui.Field
+	// FindHistoryOpen and ReplaceHistoryOpen say whether the history menu of
+	// the query or replacement field is down.
+	FindHistoryOpen    bool
+	ReplaceHistoryOpen bool
+	// FocusQuery, FocusReplacement and FocusGoto ask the drawing side to put
+	// the keyboard in that field once it exists.
+	FocusQuery       bool
+	FocusReplacement bool
+	FocusGoto        bool
+	// NoWrap, CloseAfter and Monospace are the dialog's behavioural options.
+	NoWrap     bool
+	CloseAfter bool
+	Monospace  bool
+	// SelectionScope is the selection the editor held when the dialog opened,
+	// in bytes: what Selection only and In Selection work on. HasSelection
+	// says there was one.
+	SelectionScope search.Match
+	HasSelection   bool
+	// ReplaceInitialized says the replace dialog has been used, so F4 knows
+	// there is a replacement text to apply.
+	ReplaceInitialized bool
 
 	lastQuery   string
-	lastOptions find.Options
+	lastOptions search.Options
+}
+
+// LoadOptions sets the dialog's options from the remembered ones and settles
+// what the next change of options is compared against.
+func (f *FindState) LoadOptions(options search.Options, noWrap, closeAfter, monospace bool) {
+	f.Session.Options = options
+	f.NoWrap, f.CloseAfter, f.Monospace = noWrap, closeAfter, monospace
+	f.lastOptions = options
+}
+
+// normalizeOptions keeps the mutually exclusive check boxes consistent the
+// way the dialog does: turning a regular expression on clears wildcards and
+// backslash transformation, and turning either of those on clears the
+// expression. It compares against the options of the last frame so it knows
+// which box was just turned on.
+func (f *FindState) normalizeOptions() {
+	current, previous := f.Session.Options, f.lastOptions
+	switch {
+	case current.Regexp && !previous.Regexp:
+		current.TransformBackslashes = false
+		current.Wildcard = false
+	case current.TransformBackslashes && !previous.TransformBackslashes, current.Wildcard && !previous.Wildcard:
+		current.Regexp = false
+	}
+	if current != f.Session.Options {
+		f.Session.Options = current
+	}
+}
+
+// applyScope gives the session the selection captured when the dialog opened
+// while Selection only is on.
+func (f *FindState) applyScope() {
+	if f.Session.Scoped && f.HasSelection {
+		f.Session.Scope = f.SelectionScope
+	} else if f.Session.Scoped {
+		f.Session.Scoped = false
+	}
+	if !f.Session.Scoped {
+		f.Session.Scope = search.Match{}
+	}
 }
 
 // Sync searches again when the text changed, and moves to the first match when
@@ -45,14 +104,29 @@ func (f *FindState) Sync(ed *text.Editor) bool {
 	if ed == nil || !f.Open {
 		return false
 	}
+	f.normalizeOptions()
+	f.applyScope()
 	query, options := f.Session.Query.String(), f.Session.Options
 	changed := query != f.lastQuery || options != f.lastOptions
 	f.Session.Update(ed.String())
 	if !changed {
 		return false
 	}
+	f.Notice = ""
 	f.lastQuery, f.lastOptions = query, options
-	return f.Session.Seek(ed)
+	return f.Session.Seek(ed, !f.NoWrap)
+}
+
+// SetQuery puts value in the query field and reads it as plain text: what
+// Save Find Text and the find-selection commands do. It clears the expression
+// and backslash options, as Notepad4 clears the regular expression flags when
+// it copies a selection into the search field.
+func (f *FindState) SetQuery(value string) {
+	f.QueryField.SetText(value)
+	f.Session.Options.Regexp = false
+	f.Session.Options.Wildcard = false
+	f.Session.Options.TransformBackslashes = false
+	f.Notice = ""
 }
 
 // Requery searches the editor's text for the current query at once and moves
@@ -61,103 +135,303 @@ func (f *FindState) Requery(ed *text.Editor) bool {
 	if ed == nil {
 		return false
 	}
+	f.normalizeOptions()
+	f.applyScope()
 	f.Session.Update(ed.String())
 	f.lastQuery, f.lastOptions = f.Session.Query.String(), f.Session.Options
-	return f.Session.Seek(ed)
+	return f.Session.Seek(ed, !f.NoWrap)
 }
 
-// findBar declares the find and replace bar at the top right of the editor
-// when it is open.
-func findBar(f *FindState, tab Tab) {
-	if f == nil || f.Bar == nil || !f.Open {
+// CloseDialog takes the dialog down and forgets the transient state of this
+// opening: notices, open menus and the captured selection. The two fields and
+// the options stay, as Notepad4's dialog keeps them for F3 and the next open.
+func (f *FindState) CloseDialog() {
+	f.Open = false
+	f.Replacing = false
+	f.Notice = ""
+	f.FocusQuery, f.FocusReplacement = false, false
+	f.FindHistoryOpen, f.ReplaceHistoryOpen = false, false
+	f.Session.Scoped = false
+	f.Session.Scope = search.Match{}
+	f.SelectionScope = search.Match{}
+	f.HasSelection = false
+}
+
+// findDialog declares the find or replace dialog over the window while it is
+// open, laid out like Notepad4's: the fields and options on the left, the
+// action buttons in a column on the right, and the status along the bottom.
+func findDialog(tab Tab, s State, acts Actions) {
+	f := tab.Find
+	if f == nil || !f.Open {
 		return
 	}
-	snap := &f.Bar.Snapshot
-	parts := f.Bar.Parts()
-	focused := ui.Canvas().Focused()
-	snap.Replacing = f.Replacing
-	snap.Find = barInput(&f.Session.Query, i18n.T("searchText"), focused == parts.At(codeeditor.PartFind), false)
-	snap.Replacement = barInput(&f.Session.Replacement, i18n.T("searchReplacementText"), focused == parts.At(codeeditor.PartReplacement), !f.Replacing || tab.ReadOnly)
-	snap.MatchCase = f.Session.Options.CaseSensitive
-	snap.WholeWord = f.Session.Options.WholeWord
-	snap.Regexp = f.Session.Options.Regexp
-	snap.Labels = components.FindBarLabels{
-		Previous:      i18n.T("findPrevious"),
-		Next:          i18n.T("findNext"),
-		Close:         i18n.T("searchClose"),
-		MatchCase:     i18n.T("searchMatchCase"),
-		WholeWord:     i18n.T("searchWholeWord"),
-		Regexp:        i18n.T("searchRegexp"),
-		ToggleReplace: i18n.T("searchSwitchToFind"),
-		ReplaceOne:    i18n.T("searchReplaceOnce"),
-		ReplaceAll:    i18n.T("searchReplaceAll"),
-	}
-	snap.ReplaceOneText = i18n.T("searchReplaceOnce")
-	snap.ReplaceAllText = i18n.T("searchReplaceAll")
-	shown := codeeditor.Shown
-	snap.Find.ID = shown
-	snap.PreviousID = shown
-	snap.NextID = shown
-	snap.CloseID = shown
-	snap.MatchCaseID = shown
-	snap.WholeWordID = shown
-	snap.RegexpID = shown
-	snap.ToggleReplaceID = shown
-	snap.Replacement.ID = gfx.ID{}
-	snap.ReplaceOneID = gfx.ID{}
-	snap.ReplaceAllID = gfx.ID{}
+	titleKey := "searchFindTitle"
 	if f.Replacing {
-		snap.Replacement.ID = shown
-		if !tab.ReadOnly {
-			snap.ReplaceOneID = shown
-			snap.ReplaceAllID = shown
+		titleKey = "searchReplaceTitle"
+	}
+	ui.Modal(&f.Open, i18n.T(titleKey), ui.ModalSpec{Width: 680}, func() {
+		ui.Key("findDialog")
+		row := ui.Row().FillWidth().Gap(18).Children(func() {
+			ui.Column().Grow(1).Gap(10).Children(func() {
+				findField(f, s, acts, false)
+				if f.Replacing {
+					findField(f, s, acts, true)
+				}
+				findOptions(f)
+				findStatusRow(f, tab, acts)
+			})
+			findButtons(f, tab, acts)
+		})
+		// A modal blocks page-wide shortcuts, so the chords the dialog answers
+		// hang off its own body: the focused field or button is inside this row.
+		if row.Shortcut(ui.Primary, "f") {
+			acts.Do("find")
 		}
+		if row.Shortcut(ui.Primary, "h") {
+			acts.Do("replace")
+		}
+		if row.Shortcut(0, "f3") {
+			acts.Do("findNext")
+		}
+		if row.Shortcut(ui.Shift, "f3") {
+			acts.Do("findPrevious")
+		}
+		if row.Shortcut(0, "f4") {
+			acts.Do("replaceNext")
+		}
+	}, nil)
+}
+
+// findField declares one of the two fields: its name, its history menu and
+// the button that empties the history.
+func findField(f *FindState, s State, acts Actions, replacement bool) {
+	labelKey := "searchText"
+	history := s.FindHistory
+	historyOpen := &f.FindHistoryOpen
+	kind := "q"
+	if replacement {
+		labelKey = "searchReplacementText"
+		history = s.ReplaceHistory
+		historyOpen = &f.ReplaceHistoryOpen
+		kind = "r"
+	}
+	label := i18n.T(labelKey)
+	ui.Key(labelKey)
+	ui.Column().FillWidth().Gap(4).Children(func() {
+		ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
+			ui.Text(label).FontSize(12).Grow(1)
+			empty := len(history) == 0
+			if ui.Button(i18n.T("searchClearHistory")).Outline().Small().Height(22).PadX(6).Disabled(empty).Clicked() {
+				acts.Do("findClearHistory:" + kind)
+			}
+		})
+		ui.Row().FillWidth().Gap(6).Items(ui.Center).Children(func() {
+			var field ui.Box
+			if replacement {
+				field = ui.TextField(&f.ReplacementField, label, "").FillWidth()
+			} else {
+				field = ui.TextField(&f.QueryField, label, "").FillWidth().Invalid(f.Session.Err() != nil)
+			}
+			field = field.OnKey(findFieldKey(acts, replacement))
+			if f.Monospace {
+				field = field.Mono()
+			}
+			if !replacement && f.FocusQuery {
+				field = field.RequestFocus()
+				f.FocusQuery = false
+			}
+			if replacement && f.FocusReplacement {
+				field = field.RequestFocus()
+				f.FocusReplacement = false
+			}
+			historyLabel := i18n.T("searchQueryHistory")
+			if replacement {
+				historyLabel = i18n.T("searchReplacementHistory")
+			}
+			button := ui.Button(historyLabel).Outline().IconOnly().Width(32).Height(32).Children(func() {
+				ui.Icon(chevronDown).Size(14, 14)
+			})
+			if button.Clicked() {
+				*historyOpen = !*historyOpen
+			}
+			ui.Menu(button, historyOpen, func(menu *ui.MenuItems) {
+				if len(history) == 0 {
+					menu.Item(i18n.T("searchEmptyHistory")).Disabled(true)
+					return
+				}
+				for i, entry := range history {
+					if menu.Item(historyPreview(entry)).Clicked() {
+						acts.Do("findHistory:" + kind + ":" + strconv.Itoa(i))
+					}
+				}
+			})
+		})
+	})
+}
+
+// chevronDown is the small arrow of the history menu button.
+var chevronDown = gfx.Icon{
+	ViewBox: 24, Stroke: 2, Cap: gfx.CapRound, Join: gfx.JoinRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(6, 9), gfx.LineTo(12, 15), gfx.LineTo(18, 9),
+	},
+}
+
+// historyPreview shortens a remembered query for the history menu, showing
+// control characters as escapes the way Notepad4's combo box does.
+func historyPreview(value string) string {
+	value = strings.NewReplacer("\n", `\n`, "\r", `\r`, "\t", `\t`).Replace(value)
+	runes := []rune(value)
+	if len(runes) > 48 {
+		return string(runes[:48]) + "…"
+	}
+	return value
+}
+
+// findFieldKey handles the named keys the dialog's fields own: Enter runs the
+// default action of the field, Escape closes, and F3/F4 step. Ctrl+F and
+// Ctrl+H are printable chords and hang off the dialog body's shortcuts.
+func findFieldKey(acts Actions, replacement bool) func(gfx.KeyEvent) gfx.EventResult {
+	return func(ev gfx.KeyEvent) gfx.EventResult {
+		if ev.Release {
+			return gfx.EventResult{}
+		}
+		shift := ev.Modifiers&gfx.ModifierShift != 0
+		primary := ev.Modifiers&(gfx.ModifierControl|gfx.ModifierMeta) != 0
+		alt := ev.Modifiers&gfx.ModifierAlt != 0
+		handled := gfx.EventResult{Handled: true, Repaint: true}
+		switch {
+		case ev.Key == gfx.KeyEscape:
+			acts.Do("findClose")
+			return handled
+		case ev.Key == gfx.KeyF3 && !primary && !alt:
+			if shift {
+				acts.Do("findPrevious")
+			} else {
+				acts.Do("findNext")
+			}
+			return handled
+		case ev.Key == gfx.KeyF4 && !primary && !alt:
+			acts.Do("replaceNext")
+			return handled
+		case ev.Key == gfx.KeyEnter && !alt:
+			switch {
+			case replacement && primary:
+				acts.Do("findReplaceAll")
+			case replacement:
+				acts.Do("findReplace")
+			case shift:
+				acts.Do("findPrevious")
+			default:
+				acts.Do("findNext")
+			}
+			return handled
+		}
+		return gfx.EventResult{}
+	}
+}
+
+// findOptions declares the dialog's check boxes in the two columns Notepad4
+// puts them in.
+func findOptions(f *FindState) {
+	ui.Row().FillWidth().Gap(20).Children(func() {
+		ui.Column().Grow(1).Gap(2).Children(func() {
+			ui.Checkbox(&f.Session.Options.CaseSensitive, i18n.T("searchMatchCase"))
+			ui.Checkbox(&f.Session.Options.WholeWord, i18n.T("searchWholeWord"))
+			ui.Checkbox(&f.Session.Options.WordStart, i18n.T("searchWordStart"))
+			ui.Checkbox(&f.Session.Options.Regexp, i18n.T("searchRegexp"))
+			ui.Checkbox(&f.Session.Options.DotAll, i18n.T("searchRegexDotAll"))
+			ui.Checkbox(&f.Session.Options.TransformBackslashes, i18n.T("searchTransformBackslashes"))
+		})
+		ui.Column().Grow(1).Gap(2).Children(func() {
+			ui.Checkbox(&f.Session.Options.Wildcard, i18n.T("searchWildcard"))
+			ui.Checkbox(&f.NoWrap, i18n.T("searchNoWrap"))
+			ui.Checkbox(&f.CloseAfter, i18n.T("searchCloseAfter"))
+			ui.Checkbox(&f.Monospace, i18n.T("searchMonospace"))
+			ui.Checkbox(&f.Session.Scoped, i18n.T("searchSelectionScope")).Disabled(!f.HasSelection)
+		})
+	})
+}
+
+// findStatusRow shows the count, the error or the last notice, and the button
+// that switches between the find and replace dialogs.
+func findStatusRow(f *FindState, tab Tab, acts Actions) {
+	t := *ui.PageTheme()
+	ui.Row().FillWidth().Items(ui.Center).Gap(10).Children(func() {
+		status, danger := findStatus(f, tab)
+		color := t.MutedForeground
+		if danger {
+			color = t.Danger
+		}
+		ui.Text(status).FontSize(12).Color(color).Grow(1).Ellipsis()
+		label := i18n.T("searchSwitchToReplace")
+		if f.Replacing {
+			label = i18n.T("searchSwitchToFind")
+		}
+		if ui.Button(label).Outline().Small().Height(24).Clicked() {
+			if f.Replacing {
+				acts.Do("find")
+			} else {
+				acts.Do("replace")
+			}
+		}
+	})
+}
+
+// findStatus is the dialog's status line and whether it is a failure.
+func findStatus(f *FindState, tab Tab) (string, bool) {
+	if f.Session.Err() != nil {
+		return i18n.T("searchInvalidRegex"), true
+	}
+	if f.Notice != "" {
+		return f.Notice, false
+	}
+	if f.Session.Empty() {
+		return "", false
 	}
 	current, total := 0, 0
 	if tab.Doc != nil {
 		current, total = f.Session.Position(tab.Doc)
 	}
-	switch {
-	case f.Session.Empty():
-		snap.Status = ""
-		snap.NoResults = false
-	case f.Session.Err() != nil || total == 0:
-		snap.Status = i18n.T("searchNoResults")
-		snap.NoResults = true
-	default:
-		snap.Status = fmt.Sprintf("%d / %d", current, total)
+	if total == 0 {
+		return i18n.T("searchNoResults"), true
 	}
-	snap.Disabled = total == 0
-	if f.Notice != "" {
-		snap.Status = f.Notice
+	totalText := strconv.Itoa(total)
+	if f.Session.Truncated() {
+		totalText += "+"
 	}
-
-	codeeditor.FindBarView("Find", f.Bar).Width(520)
-	if f.FocusQuery {
-		if id := parts.At(codeeditor.PartFind); !id.IsZero() {
-			ui.Canvas().RequestFocus(id)
-			f.FocusQuery = false
-		}
-	}
+	return fmt.Sprintf("%d / %s", current, totalText), false
 }
 
-// barInput is the InputSnapshot of one field of the bar: the component paints
-// its text, caret and selection, and the platform supplies only typing and
-// the input method.
-func barInput(ed *text.Editor, label string, focused, readOnly bool) components.InputSnapshot {
-	if ed == nil {
-		return components.InputSnapshot{ID: codeeditor.Shown, Label: label, ReadOnly: readOnly}
-	}
-	value := ed.String()
-	sel := ed.Selection()
-	return components.InputSnapshot{
-		ID: codeeditor.Shown, Label: label, Placeholder: label, Value: value,
-		ReadOnly: readOnly, Focused: focused, HideEditorText: true,
-		ShowCaret:      focused && !readOnly && sel.Start == sel.End,
-		Caret:          ed.ByteOffset(ed.Caret()),
-		SelectionStart: ed.ByteOffset(sel.Start),
-		SelectionEnd:   ed.ByteOffset(sel.End),
-	}
+// findButtons declares the action buttons in the dialog's right column.
+func findButtons(f *FindState, tab Tab, acts Actions) {
+	canFind := !f.Session.Empty() && f.Session.Err() == nil
+	canReplace := canFind && !tab.ReadOnly
+	ui.Column().Width(152).Gap(6).Children(func() {
+		if ui.Button(i18n.T("findNext")).Disabled(!canFind).Clicked() {
+			acts.Do("findNext")
+		}
+		if ui.Button(i18n.T("findPrevious")).Outline().Disabled(!canFind).Clicked() {
+			acts.Do("findPrevious")
+		}
+		if ui.Button(i18n.T("searchFindAll")).Outline().Disabled(!canFind).Clicked() {
+			acts.Do("findAll")
+		}
+		if f.Replacing {
+			if ui.Button(i18n.T("searchReplace")).Outline().Disabled(!canReplace).Clicked() {
+				acts.Do("findReplace")
+			}
+			if ui.Button(i18n.T("searchReplaceAll")).Outline().Disabled(!canReplace).Clicked() {
+				acts.Do("findReplaceAll")
+			}
+			if ui.Button(i18n.T("searchReplaceInSelection")).Outline().Disabled(!canReplace || !f.HasSelection).Clicked() {
+				acts.Do("findReplaceInSelection")
+			}
+		}
+		if ui.Button(i18n.T("searchClose")).Outline().Clicked() {
+			acts.Do("findClose")
+		}
+	})
 }
 
 // gotoBar declares the go-to-line field at the top right of the editor.

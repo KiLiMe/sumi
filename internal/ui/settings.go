@@ -14,24 +14,28 @@ import (
 func settingsPage(s State, acts Actions) {
 	t := *ui.PageTheme()
 	ui.Modal(s.SettingsOpen, i18n.T("settingsTitle"), ui.ModalSpec{Width: 620, Height: 600}, func() {
-		ui.Column().FillWidth().Gap(4).Children(func() {
-			lastGroup := ""
-			for _, row := range s.SettingsRows {
-				if row.Group != "" && row.Group != lastGroup {
-					lastGroup = row.Group
-					ui.Text(row.Group).FontSize(12).Bold().Color(t.Primary).PadTop(8).PadBottom(2)
-				}
-				settingLine(row, acts)
-			}
-			if s.SettingsFile != "" {
-				ui.Text(i18n.T("settingFileLabel") + " " + s.SettingsFile).
-					FontSize(11).Color(t.MutedForeground).Ellipsis().PadTop(8)
-			}
+		ui.Column().FillWidth().FillHeight().Children(func() {
+			ui.Scroll().Grow(1).FillWidth().Children(func() {
+				ui.Column().FillWidth().Gap(4).PadX(12).Children(func() {
+					lastGroup := ""
+					for _, row := range s.SettingsRows {
+						if row.Group != "" && row.Group != lastGroup {
+							lastGroup = row.Group
+							ui.Text(row.Group).FontSize(12).Bold().Color(t.Primary).PadTop(8).PadBottom(2)
+						}
+						settingLine(row, acts)
+					}
+					if s.SettingsFile != "" {
+						ui.Text(i18n.T("settingFileLabel") + " " + s.SettingsFile).
+							FontSize(11).Color(t.MutedForeground).Ellipsis().PadTop(8)
+					}
+				})
+			})
 		})
 	}, func() {
 		if s.SettingsFile != "" {
-			if ui.Button(i18n.T("openSettingsFolder")).Outline().Clicked() {
-				acts.Do("openSettingsFolder")
+			if ui.Button(i18n.T("openSettingsFile")).Outline().Clicked() {
+				acts.Do("openSettingsFile")
 			}
 			if ui.Button(i18n.T("copySettingsPath")).Outline().Clicked() {
 				acts.Do("copySettingsPath")
@@ -47,7 +51,7 @@ func settingsPage(s State, acts Actions) {
 // the setting it changes: the app applies what moved on the next frame.
 func settingLine(row SettingRow, acts Actions) {
 	t := *ui.PageTheme()
-	ui.Row().FillWidth().Height(38).Items(ui.Center).Gap(8).Children(func() {
+	ui.Row().FillWidth().Height(44).PadX(8).Items(ui.Center).Gap(12).Children(func() {
 		ui.Text(row.Label).FontSize(13).Color(t.Foreground).Grow(1).Ellipsis()
 		switch row.Kind {
 		case SettingSwitch:
