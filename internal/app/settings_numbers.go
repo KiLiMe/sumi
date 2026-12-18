@@ -51,10 +51,9 @@ func (a *App) applySettingsInputs() {
 		}
 	}
 	before := a.settings
-	a.settingsOpen = false
 	if !store.Equal(before, next) {
 		a.settings = next
 		a.settingsChanged(before)
 	}
-	a.redraw()
+	a.closeSettings()
 }

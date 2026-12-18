@@ -165,12 +165,6 @@ type State struct {
 	// as the menus and the status bar mark them.
 	ActiveLanguage string
 	ActiveEncoding string
-	// SettingsOpen says whether the settings page is shown.
-	SettingsOpen  *bool
-	SettingsRows  []SettingRow
-	SettingsQuery *string
-	PreviewSize   float32
-	SettingsFile  string
 	// Side is the file tree beside the editor, nil when the window has none.
 	Side *Side
 	// Dialog is the question in front, nil when there is none, and DialogOpen
@@ -188,10 +182,6 @@ type State struct {
 	// FocusToken changes when the editor should take the keyboard, as a tab
 	// comes to the front.
 	FocusToken int
-	// FindHistory and ReplaceHistory are the recent queries and replacements the
-	// find dialog offers, newest first.
-	FindHistory    []string
-	ReplaceHistory []string
 	// Version is the application's version, as the About dialog names it.
 	Version string
 }
@@ -251,9 +241,6 @@ func (m *Model) Draw(s State, acts Actions) {
 			m.tabFront = ""
 			m.tabMenuOpen = false
 		}
-		if tab, ok := activeTab(s); ok && tab.Find != nil && tab.Find.Open && !tab.Find.Advanced {
-			findBar(tab, s, acts)
-		}
 		body := func() {
 			tab, ok := activeTab(s)
 			if !ok {
@@ -282,12 +269,6 @@ func (m *Model) Draw(s State, acts Actions) {
 		}
 		if tab, ok := activeTab(s); ok && !tab.Loading {
 			statusBar(m, s, tab, acts)
-		}
-		if tab, ok := activeTab(s); ok && tab.Find != nil && tab.Find.Open && tab.Find.Advanced {
-			findDialog(tab, s, acts)
-		}
-		if s.SettingsOpen != nil {
-			settingsPage(s, acts)
 		}
 		if s.Dialog != nil && s.DialogOpen != nil {
 			dialogModal(s, acts)
@@ -325,15 +306,7 @@ func (m *Model) shortcuts(s State, acts Actions) {
 	if s.Dialog != nil && s.DialogOpen != nil && *s.DialogOpen {
 		return
 	}
-	if s.SettingsOpen != nil && *s.SettingsOpen {
-		return
-	}
-	tab, ok := activeTab(s)
-	advanced := ok && tab.Find != nil && tab.Find.Open && tab.Find.Advanced
 	for _, act := range action.All {
-		if advanced && !findDialogShortcut(act.ID) {
-			continue
-		}
 		mods, key, ok := chord(act.Key)
 		if !ok {
 			continue
@@ -342,17 +315,6 @@ func (m *Model) shortcuts(s State, acts Actions) {
 			acts.Do(act.ID)
 		}
 	}
-}
-
-// findDialogShortcut reports whether an action's chord still belongs to the
-// window while the find dialog is in front: the search chords the dialog
-// answers, and none of the editor or window commands behind it.
-func findDialogShortcut(id string) bool {
-	switch id {
-	case "find", "replace", "findNext", "findPrevious", "replaceNext", "saveFindText", "findNextSelection", "findPreviousSelection":
-		return true
-	}
-	return false
 }
 
 // chord reads the catalog's key notation ("CmdOrCtrl+Shift+P") as the

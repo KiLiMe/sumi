@@ -97,9 +97,12 @@ type App struct {
 	// focusToken changes when the editor should take the keyboard.
 	focusToken int
 
-	// hadSettings remembers the settings page was in front last frame, so
-	// closing it gives the keyboard back to the editor.
-	hadSettings bool
+	closing        bool
+	settingsWindow toolWindow
+	findWindow     toolWindow
+	findTarget     *tab
+	settingsGroup  string
+	icon           vapp.WindowIcon
 
 	// launchMu guards launchArgs, queued by another process's launch before
 	// the window thread is ready to open them.
@@ -153,7 +156,7 @@ func Run() {
 	if a.settings.Language != "" {
 		i18n.SetLocale(a.settings.Language)
 	}
-	// One window per user: a later launch hands its files to the running copy
+	// One editor instance per user: a later launch hands its files to the running copy
 	// and leaves.
 	claim, primary := a.claimInstance()
 	if !primary {
@@ -171,18 +174,18 @@ func Run() {
 		if iconErr != nil {
 			log.Printf("load window icon: %v", iconErr)
 		}
+		a.icon = icon
 		win, err := desktop.OpenWindow(application, vapp.Config{
-			Title:       i18n.T("appName"),
-			Class:       "com.sumi.desktop",
-			Icon:        icon,
-			Width:       1100,
-			Height:      760,
-			MinWidth:    520,
-			MinHeight:   320,
-			Invalidator: a.invalid,
-			OnCloseRequest: func(allow func()) {
-				a.requestClose(allow)
-			},
+			Title:          i18n.T("appName"),
+			Class:          "com.sumi.desktop",
+			Icon:           icon,
+			Width:          1100,
+			Height:         760,
+			MinWidth:       520,
+			MinHeight:      320,
+			Invalidator:    a.invalid,
+			OnCloseRequest: a.requestClose,
+			OnClosed:       a.closeTools,
 			// A file another program wrote while the window was in the
 			// background is looked at again when it comes back to the front.
 			OnActivate: func() {
@@ -236,12 +239,7 @@ func (a *App) start() {
 // page declares the window for one frame.
 func (a *App) page() {
 	a.reconcileDialog()
-	a.reconcileFind()
 	a.reconcileSettings()
-	if a.hadSettings && !a.settingsOpen {
-		a.restoreEditorFocus()
-	}
-	a.hadSettings = a.settingsOpen
 	if a.palette.wasOpen && !a.palette.open {
 		a.clearPalette()
 		a.restoreEditorFocus()
@@ -263,8 +261,8 @@ func (a *App) state() uiw.State {
 	}
 	tabs := make([]uiw.Tab, len(a.tabs))
 	for i, t := range a.tabs {
-		if i == a.active && t.find.Sync(t.doc) {
-			t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
+		if i == a.active && t.find.Open {
+			a.syncFind(t)
 		}
 		tabs[i] = uiw.Tab{
 			Key:            t.key,
@@ -293,7 +291,7 @@ func (a *App) state() uiw.State {
 		}
 	}
 	if t := a.current(); t != nil && t.find.Open {
-		a.storeFindOptions(t)
+		a.findWindow.invalidate()
 	}
 	if len(tabs) > 1 {
 		distinguishTabs(tabs)
@@ -324,11 +322,6 @@ func (a *App) state() uiw.State {
 		Checked:         a.checked,
 		ActiveLanguage:  lang,
 		ActiveEncoding:  enc,
-		SettingsOpen:    &a.settingsOpen,
-		SettingsRows:    a.settingRows(),
-		SettingsQuery:   &a.settingsQuery,
-		PreviewSize:     a.settings.FontSize,
-		SettingsFile:    a.settingsFile,
 		Dialog:          dlg,
 		DialogOpen:      &a.dialog.open,
 		PaletteOpen:     &a.palette.open,
@@ -339,8 +332,6 @@ func (a *App) state() uiw.State {
 		PaletteHint:     paletteHint,
 		Side:            a.sideState(),
 		FocusToken:      a.focusToken,
-		FindHistory:     a.settings.SearchFindHistory,
-		ReplaceHistory:  a.settings.SearchReplaceHistory,
 		Version:         version,
 	}
 }
@@ -357,6 +348,8 @@ func (a *App) systemDark() bool {
 
 // redraw asks the window for a frame.
 func (a *App) redraw() {
+	a.findWindow.invalidate()
+	a.settingsWindow.invalidate()
 	if a.invalid != nil {
 		a.invalid.Invalidate()
 	}
@@ -402,6 +395,7 @@ func (a *App) Close() {
 
 // finishClose writes the session and keeps what the window leaves behind.
 func (a *App) finishClose(keep bool) {
+	a.closeTools()
 	a.diskChecks = nil
 	a.saveLastSession()
 	if !keep {

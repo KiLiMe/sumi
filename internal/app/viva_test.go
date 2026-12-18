@@ -103,14 +103,15 @@ func TestCloseTabAsksAndDiscards(t *testing.T) {
 	}
 }
 
-func TestSettingsModalOpens(t *testing.T) {
+func TestSettingsWindowOpens(t *testing.T) {
 	a := testApp(t)
 	a.NewFile()
 	driver := openTest(t, a)
 	a.Do("preferences")
+	driver = toolDriver(t, a, a.settingsPage, 640, 520)
 	driver.Paint()
 	if !a.settingsOpen {
-		t.Fatal("preferences should open the settings modal")
+		t.Fatal("preferences should open the settings window")
 	}
 	snap := driver.Snapshot()
 	found := false
@@ -394,13 +395,15 @@ func TestFocusReturnsToEditorAfterMenu(t *testing.T) {
 
 func TestFindStepsAndReplacesSelection(t *testing.T) {
 	a, driver, _ := openText(t, "one two one\nalpha one\n")
+	editor := driver
 	if _, err := driver.ShortcutChord(vui.Primary, 'f'); err != nil {
 		t.Fatal(err)
 	}
 	driver.Paint()
 	if !a.current().find.Open {
-		t.Fatal("Ctrl+F did not open the find bar")
+		t.Fatal("Ctrl+F did not open the find window")
 	}
+	driver = toolDriver(t, a, a.findPage, 540, 360)
 	if err := driver.Type("one"); err != nil {
 		t.Fatalf("type query: %v", err)
 	}
@@ -427,15 +430,16 @@ func TestFindStepsAndReplacesSelection(t *testing.T) {
 	if a.current().doc.Selection().Start == 0 {
 		t.Fatal("Enter did not move to the next match")
 	}
-	// Escape closes the bar; typing replaces the selected match.
+	// Escape closes the window; typing replaces the selected match.
 	if err := driver.Key(vgfx.KeyEscape, 0); err != nil {
 		t.Fatal(err)
 	}
 	driver.Paint()
 	if a.current().find.Open {
-		t.Fatal("Escape did not close the find bar")
+		t.Fatal("Escape did not close the find window")
 	}
-	if err := driver.Type("X"); err != nil {
+	editor.Paint()
+	if err := editor.Type("X"); err != nil {
 		t.Fatalf("type after close: %v", err)
 	}
 	if got := a.current().doc.String(); !strings.Contains(got, "X") {
@@ -443,15 +447,16 @@ func TestFindStepsAndReplacesSelection(t *testing.T) {
 	}
 }
 
-func TestReplaceAllFromBar(t *testing.T) {
+func TestReplaceAllFromWindow(t *testing.T) {
 	a, driver, _ := openText(t, "one two one\n")
 	if _, err := driver.ShortcutChord(vui.Primary, 'h'); err != nil {
 		t.Fatal(err)
 	}
 	driver.Paint()
 	if !a.current().find.Open || !a.current().find.Replacing {
-		t.Fatal("Ctrl+H did not open the replace bar")
+		t.Fatal("Ctrl+H did not open the replace window")
 	}
+	driver = toolDriver(t, a, a.findPage, 540, 360)
 	if err := driver.Type("one"); err != nil {
 		t.Fatal(err)
 	}
@@ -794,4 +799,16 @@ func TestMenuBarFollowsPointer(t *testing.T) {
 	if hasItem(i18n.T("selectAll")) {
 		t.Fatal("clicking the open trigger left its menu open")
 	}
+}
+
+func toolDriver(t *testing.T, a *App, view func(), width, height int) *vapp.Driver {
+	t.Helper()
+	page := vui.NewPage(vui.PageConfig{View: view, Theme: &a.theme})
+	d, err := vapp.NewDriver(desktop.Configure(page, vapp.Config{Width: width, Height: height}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(d.Close)
+	d.Paint()
+	return d
 }

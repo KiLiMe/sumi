@@ -127,15 +127,15 @@ func TestCompactReplaceScroll(t *testing.T) {
 	}
 	a.Replace()
 	d.Paint()
-	clickButton(t, d, i18n.T("advancedFind"))
+	d = toolDriver(t, a, a.findPage, 440, 260)
 	d.Advance(time.Second)
-	if err := d.Scroll(gfx.ScrollEvent{X: 310, Y: 165, DeltaY: 500}); err != nil {
+	if err := d.Scroll(gfx.ScrollEvent{X: 120, Y: 165, DeltaY: 500}); err != nil {
 		t.Fatal(err)
 	}
 	d.Paint()
 	label := i18n.T("searchMonospace")
 	b, ok := roleHit(d, label, gfx.RoleCheckbox)
-	if !ok || b.Y < 16 || b.Y+b.Height > 304 {
+	if !ok || b.Y < 0 || b.Y+b.Height > 260 {
 		t.Fatalf("lower checkbox inaccessible: %+v", b)
 	}
 	clickRole(t, d, label, gfx.RoleCheckbox)

@@ -14,7 +14,7 @@ import (
 func TestSettingsDoNotWaitForFonts(t *testing.T) {
 	a := testApp(t)
 	a.NewFile()
-	if a.state().SettingsRows != nil || a.fonts.ready != nil {
+	if a.settingRows() != nil || a.fonts.ready != nil {
 		t.Fatal("editor built settings or started font discovery")
 	}
 	a.settings.FontFamily = "Saved"

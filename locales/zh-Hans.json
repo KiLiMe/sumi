@@ -11,7 +11,7 @@
   "numberRange": "允许范围",
   "resetSetting": "恢复默认值",
   "fontPreview": "字体预览",
-  "advancedFind": "高级查找",
+  "toolWaiting": "请先处理编辑器主窗口中的提示。",
   "copyRelative": "复制相对路径",
   "collapseSide": "全部折叠",
   "copied": "已复制",

@@ -18,7 +18,6 @@ import (
 // matches, and what the dialog shows.
 type FindState struct {
 	Open      bool
-	Advanced  bool
 	Replacing bool
 	GotoOpen  bool
 	// Goto is the text of the go-to-line field.
@@ -100,10 +99,10 @@ func (f *FindState) applyScope() {
 
 // Sync searches again when the text changed, and moves to the first match when
 // the query or its options changed. It reports whether it moved the editor's
-// selection.
-func (f *FindState) Sync(ed *text.Editor) bool {
+// selection and whether the highlights changed.
+func (f *FindState) Sync(ed *text.Editor) (moved, updated bool) {
 	if ed == nil || !f.Open {
-		return false
+		return false, false
 	}
 	// Editing the document outside the replacement commands invalidates
 	// the captured byte offsets. Never reuse them against different text.
@@ -118,13 +117,13 @@ func (f *FindState) Sync(ed *text.Editor) bool {
 	f.applyScope()
 	query, options := f.Session.Query.String(), f.Session.Options
 	changed := query != f.lastQuery || options != f.lastOptions
-	f.Session.Update(value)
+	updated = f.Session.Update(value)
 	if !changed {
-		return false
+		return false, updated
 	}
 	f.Notice = ""
 	f.lastQuery, f.lastOptions = query, options
-	return f.Session.Seek(ed, !f.NoWrap)
+	return f.Session.Seek(ed, !f.NoWrap), updated
 }
 
 // SetQuery puts value in the query field and reads it as plain text: what
@@ -157,7 +156,6 @@ func (f *FindState) Requery(ed *text.Editor) bool {
 // the options stay, as Notepad4's dialog keeps them for F3 and the next open.
 func (f *FindState) CloseDialog() {
 	f.Open = false
-	f.Advanced = false
 	f.Replacing = false
 	f.Notice = ""
 	f.FocusQuery, f.FocusReplacement = false, false
@@ -168,73 +166,67 @@ func (f *FindState) CloseDialog() {
 	f.HasSelection = false
 }
 
-// findDialog declares the find or replace dialog over the window while it is
-// open, laid out like Notepad4's: the fields and options on the left, the
-// action buttons in a column on the right, and the status along the bottom.
-func findDialog(tab Tab, s State, acts Actions) {
+type FindHistory struct{ Queries, Replacements []string }
+
+func ToolWaiting(loading bool) {
+	key := "toolWaiting"
+	if loading {
+		key = "loadingFile"
+	}
+	ui.Column().Fill().Center().Background(ui.PageTheme().Background).Children(func() { ui.Text(i18n.T(key)) })
+}
+
+func FindPage(tab Tab, s FindHistory, acts Actions) {
 	f := tab.Find
-	if f == nil || !f.Open {
-		return
+	for _, key := range []struct {
+		mods    gfx.Modifiers
+		key, id string
+	}{
+		{ui.Primary, "f", "find"}, {ui.Primary, "h", "replace"},
+		{0, "f3", "findNext"}, {ui.Shift, "f3", "findPrevious"},
+		{0, "f4", "replaceNext"}, {0, "escape", "findClose"},
+	} {
+		if ui.Shortcut(key.mods, key.key) {
+			acts.Do(key.id)
+			if !f.Open {
+				return
+			}
+		}
 	}
-	titleKey := "searchFindTitle"
-	if f.Replacing {
-		titleKey = "searchReplaceTitle"
-	}
-	height := float32(430)
-	if f.Replacing {
-		height = 510
-	}
-	ui.Modal(&f.Open, i18n.T(titleKey), ui.ModalSpec{Width: 680, Height: height}, func() {
-		ui.Key("findDialog")
-		body := ui.Scroll().Grow(1).FillWidth().AlwaysScrollbars().Children(func() {
-			ui.Row().FillWidth().Shrink(0).Gap(18).Children(func() {
-				ui.Column().Grow(1).Gap(10).Children(func() {
+	ui.Key(tab.Key)
+	ui.Column().Fill().Background(ui.PageTheme().Background).Pad(10).Gap(6).Children(func() {
+		ui.Row().FillWidth().Height(ui.PageBounds().Height - 52).Gap(10).Children(func() {
+			ui.Scroll().Grow(1).FillHeight().Scrollbars().Children(func() {
+				ui.Column().FillWidth().Gap(4).PadRight(6).Children(func() {
 					findField(f, s, acts, false)
 					if f.Replacing {
 						findField(f, s, acts, true)
 					}
 					findOptions(f)
-					findStatusRow(f, tab, acts)
 				})
-				findButtons(f, tab, acts)
 			})
+			ui.Scroll().Width(142).FillHeight().Scrollbars().Children(func() { findButtons(f, tab, acts) })
 		})
-		// A modal blocks page-wide shortcuts, so the chords the dialog answers
-		// hang off its own body: the focused field or button is inside this scroll area.
-		if body.Shortcut(ui.Primary, "f") {
-			acts.Do("find")
-		}
-		if body.Shortcut(ui.Primary, "h") {
-			acts.Do("replace")
-		}
-		if body.Shortcut(0, "f3") {
-			acts.Do("findNext")
-		}
-		if body.Shortcut(ui.Shift, "f3") {
-			acts.Do("findPrevious")
-		}
-		if body.Shortcut(0, "f4") {
-			acts.Do("replaceNext")
-		}
-	}, nil)
+		findStatusRow(f, tab, acts)
+	})
 }
 
 // findField declares one of the two fields: its name, its history menu and
 // the button that empties the history.
-func findField(f *FindState, s State, acts Actions, replacement bool) {
+func findField(f *FindState, s FindHistory, acts Actions, replacement bool) {
 	labelKey := "searchText"
-	history, kind := s.FindHistory, "q"
+	history, kind := s.Queries, "q"
 	if replacement {
 		labelKey = "searchReplacementText"
-		history, kind = s.ReplaceHistory, "r"
+		history, kind = s.Replacements, "r"
 	}
 	label := i18n.T(labelKey)
 	ui.Key(labelKey)
-	ui.Column().FillWidth().Gap(4).Children(func() {
+	ui.Column().FillWidth().Gap(1).Children(func() {
 		ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
 			ui.Text(label).FontSize(12).Grow(1)
 			empty := len(history) == 0
-			if ui.Button(i18n.T("searchClearHistory")).Outline().Small().Height(22).PadX(6).Disabled(empty).Clicked() {
+			if ui.Button(i18n.T("searchClearHistory")).Ghost().Small().MinHeight(0).Height(20).PadX(4).Disabled(empty).Clicked() {
 				acts.Do("findClearHistory:" + kind)
 			}
 		})
@@ -257,14 +249,6 @@ func searchInput(f *FindState, acts Actions, replacement bool) {
 		field = ui.TextField(&f.QueryField, label, label).FillWidth().Invalid(f.Session.Err() != nil || (!f.Session.Empty() && len(f.Session.Matches()) == 0))
 	}
 	field = field.OnKey(findFieldKey(acts, replacement))
-	if f.Advanced {
-		if field.Shortcut(ui.Primary, "h") {
-			acts.Do("replace")
-		}
-		if field.Shortcut(ui.Primary, "f") {
-			acts.Do("find")
-		}
-	}
 	if f.Monospace {
 		field = field.Mono()
 	}
@@ -278,12 +262,12 @@ func searchInput(f *FindState, acts Actions, replacement bool) {
 	}
 }
 
-func historyButton(f *FindState, s State, acts Actions, replacement bool) {
-	historyOpen, history, kind := &f.FindHistoryOpen, s.FindHistory, "q"
+func historyButton(f *FindState, s FindHistory, acts Actions, replacement bool) {
+	historyOpen, history, kind := &f.FindHistoryOpen, s.Queries, "q"
 	historyLabel := i18n.T("searchQueryHistory")
 	if replacement {
 		historyLabel = i18n.T("searchReplacementHistory")
-		historyOpen, history, kind = &f.ReplaceHistoryOpen, s.ReplaceHistory, "r"
+		historyOpen, history, kind = &f.ReplaceHistoryOpen, s.Replacements, "r"
 	}
 	button := ui.Button(historyLabel).Outline().IconOnly().Width(32).Height(32).Children(func() {
 		ui.Icon(chevronDown).Size(14, 14)
@@ -325,7 +309,7 @@ func historyPreview(value string) string {
 
 // findFieldKey handles the named keys the dialog's fields own: Enter runs the
 // default action of the field, Escape closes, and F3/F4 step. Ctrl+F and
-// Ctrl+H are printable chords and hang off the dialog body's shortcuts.
+// Ctrl+H are printable chords and hang off the window's shortcuts.
 func findFieldKey(acts Actions, replacement bool) func(gfx.KeyEvent) gfx.EventResult {
 	return func(ev gfx.KeyEvent) gfx.EventResult {
 		if ev.Release {
@@ -384,16 +368,16 @@ func findOptions(f *FindState) {
 		ui.Checkbox(&f.Session.Scoped, i18n.T("searchSelectionScope")).Disabled(!f.HasSelection)
 	}
 	// Long translated labels need the full field width on small windows.
-	if ui.PageBounds().Width < 712 {
+	if ui.PageBounds().Width < 520 {
 		ui.Column().FillWidth().Gap(2).Children(func() {
 			matching()
 			behavior()
 		})
 		return
 	}
-	ui.Row().FillWidth().Gap(20).Children(func() {
-		ui.Column().Grow(1).Gap(2).Children(matching)
-		ui.Column().Grow(1).Gap(2).Children(behavior)
+	ui.Row().FillWidth().Gap(6).Children(func() {
+		ui.Column().Grow(1).Gap(0).Children(matching)
+		ui.Column().Grow(1).Gap(0).Children(behavior)
 	})
 }
 
@@ -451,28 +435,28 @@ func findStatus(f *FindState, tab Tab) (string, bool) {
 func findButtons(f *FindState, tab Tab, acts Actions) {
 	canFind := !f.Session.Empty() && f.Session.Err() == nil
 	canReplace := canFind && !tab.ReadOnly
-	ui.Column().Width(152).Gap(6).Children(func() {
-		if ui.Button(i18n.T("findNext")).Disabled(!canFind).Clicked() {
+	ui.Column().FillWidth().Gap(4).Children(func() {
+		if ui.Button(i18n.T("findNext")).FillWidth().PadX(4).Disabled(!canFind).Clicked() {
 			acts.Do("findNext")
 		}
-		if ui.Button(i18n.T("findPrevious")).Outline().Disabled(!canFind).Clicked() {
+		if ui.Button(i18n.T("findPrevious")).Outline().FillWidth().PadX(4).Disabled(!canFind).Clicked() {
 			acts.Do("findPrevious")
 		}
-		if ui.Button(i18n.T("searchFindAll")).Outline().Disabled(!canFind).Clicked() {
+		if ui.Button(i18n.T("searchFindAll")).Outline().FillWidth().PadX(4).Disabled(!canFind).Clicked() {
 			acts.Do("findAll")
 		}
 		if f.Replacing {
-			if ui.Button(i18n.T("searchReplace")).Outline().Disabled(!canReplace).Clicked() {
+			if ui.Button(i18n.T("searchReplace")).Outline().FillWidth().PadX(4).Disabled(!canReplace).Clicked() {
 				acts.Do("findReplace")
 			}
-			if ui.Button(i18n.T("searchReplaceAll")).Outline().Disabled(!canReplace).Clicked() {
+			if ui.Button(i18n.T("searchReplaceAll")).Outline().FillWidth().PadX(4).Disabled(!canReplace).Clicked() {
 				acts.Do("findReplaceAll")
 			}
-			if ui.Button(i18n.T("searchReplaceInSelection")).Outline().Disabled(!canReplace || !f.HasSelection).Clicked() {
+			if ui.Button(i18n.T("searchReplaceInSelection")).Outline().FillWidth().PadX(4).Disabled(!canReplace || !f.HasSelection).Clicked() {
 				acts.Do("findReplaceInSelection")
 			}
 		}
-		if ui.Button(i18n.T("searchClose")).Outline().Clicked() {
+		if ui.Button(i18n.T("searchClose")).Outline().FillWidth().PadX(4).Clicked() {
 			acts.Do("findClose")
 		}
 	})

@@ -262,7 +262,7 @@ func (a *App) newTab(path, title string, doc codec.Decoded) *tab {
 // out. Typing and Backspace/Delete come from the platform text service.
 func (a *App) editorKey(t *tab) func(gfx.KeyEvent) gfx.EventResult {
 	return func(ev gfx.KeyEvent) gfx.EventResult {
-		if ev.Key == gfx.KeyEscape && !ev.Release && t.find.Open && !t.find.Advanced {
+		if ev.Key == gfx.KeyEscape && !ev.Release && t.find.Open {
 			a.closeFindDialog(t)
 			return gfx.EventResult{Handled: true, Repaint: true}
 		}

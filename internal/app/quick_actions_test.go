@@ -14,17 +14,18 @@ import (
 	"sumi/internal/i18n"
 )
 
-func TestQuickFindKeepsEditorUsable(t *testing.T) {
+func TestFindWindowKeepsEditorUsable(t *testing.T) {
 	a, d, _ := openText(t, "hello hello")
 	a.Find()
-	d.Paint()
+	editor := d
+	d = toolDriver(t, a, a.findPage, 540, 300)
 	if err := d.Type("hello"); err != nil {
 		t.Fatal(err)
 	}
 	d.Paint()
 	f := &a.current().find
-	if !f.Open || f.Advanced || len(f.Session.Matches()) != 2 {
-		t.Fatal("missing inline results")
+	if !f.Open || len(f.Session.Matches()) != 2 {
+		t.Fatal("missing search results")
 	}
 	if err := d.Key(gfx.KeyEnter, 0); err != nil {
 		t.Fatal(err)
@@ -33,6 +34,8 @@ func TestQuickFindKeepsEditorUsable(t *testing.T) {
 	if a.current().doc.Selection().Start != 6 {
 		t.Fatal("Enter did not advance")
 	}
+	d = editor
+	d.Paint()
 	if err := d.Click(200, 120); err != nil {
 		t.Fatal(err)
 	}
@@ -52,10 +55,11 @@ func TestQuickFindKeepsEditorUsable(t *testing.T) {
 	}
 }
 
-func TestQuickFindSwitchTabsAndOptions(t *testing.T) {
+func TestFindWindowSwitchTabsAndOptions(t *testing.T) {
 	a, d, _ := openText(t, "One one")
+	editor := d
 	a.Find()
-	d.Paint()
+	d = toolDriver(t, a, a.findPage, 540, 300)
 	if err := d.Type("one"); err != nil {
 		t.Fatal(err)
 	}
@@ -65,11 +69,13 @@ func TestQuickFindSwitchTabsAndOptions(t *testing.T) {
 	if len(a.current().find.Session.Matches()) != 1 {
 		t.Fatal("case toggle did not refresh matches")
 	}
+	d = editor
+	d.Paint()
 	if _, err := d.ShortcutChord(ui.Primary, 'n'); err != nil {
 		t.Fatal(err)
 	}
 	d.Paint()
-	if len(a.tabs) != 2 || a.current().find.Open {
+	if len(a.tabs) != 2 || !a.current().find.Open || a.current().find.Session.Query.String() != "one" {
 		t.Fatal("find blocked new tab")
 	}
 	a.FirstTab()
@@ -79,7 +85,7 @@ func TestQuickFindSwitchTabsAndOptions(t *testing.T) {
 	}
 }
 
-func TestQuickFindEditInvalidatesSelection(t *testing.T) {
+func TestFindWindowEditInvalidatesSelection(t *testing.T) {
 	a, d, _ := openText(t, "first second")
 	doc := a.current().doc
 	doc.SetSelection(text.Range{End: 5})
@@ -163,10 +169,10 @@ func TestOverflowMenuSelectsHiddenTab(t *testing.T) {
 	}
 }
 
-func TestQuickFindReusesAndSelectsQuery(t *testing.T) {
+func TestFindWindowReusesAndSelectsQuery(t *testing.T) {
 	a, d, _ := openText(t, "one two")
 	a.Find()
-	d.Paint()
+	d = toolDriver(t, a, a.findPage, 540, 300)
 	if err := d.Type("one"); err != nil {
 		t.Fatal(err)
 	}

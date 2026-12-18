@@ -162,6 +162,11 @@ func themeChoices() ([]string, []string) {
 
 // OpenSettings shows the settings page.
 func (a *App) OpenSettings() {
+	if a.settingsOpen {
+		a.settingsWindow.raise()
+		return
+	}
+	a.settingsGroup = "settingsAppearance"
 	a.lastSettings = a.settings
 	a.settingsOpen = true
 	a.settingsQuery = ""
@@ -172,7 +177,11 @@ func (a *App) OpenSettings() {
 			a.numberInputs[p.name] = &v
 		}
 	}
-	a.fonts.load(vapp.MonospaceFamilies, a.invalid)
+	if !a.showSettingsWindow() {
+		a.settingsOpen = false
+		return
+	}
+	a.fonts.load(vapp.MonospaceFamilies, a.settingsWindow.invalid)
 	a.redraw()
 }
 
@@ -271,10 +280,14 @@ func (a *App) settingRows() []uiw.SettingRow {
 	}
 	rows := make([]uiw.SettingRow, 0, len(prefs))
 	query := strings.ToLower(strings.TrimSpace(a.settingsQuery))
-	group := ""
+	group, key := "", ""
 	for _, p := range prefs {
 		if p.group != "" {
+			key = p.group
 			group = i18n.T(p.group)
+		}
+		if a.settingsQuery == "" && key != a.settingsGroup {
+			continue
 		}
 		label := i18n.T(p.label)
 		if query != "" && !strings.Contains(strings.ToLower(group+" "+label+" "+p.name), query) {
@@ -371,6 +384,14 @@ type fontList struct {
 
 func (f *fontList) load(list func() []string, invalid *vapp.Invalidator) {
 	if f.ready != nil {
+		// Reopening before discovery finishes creates a different invalidator.
+		if invalid != nil {
+			select {
+			case <-f.ready:
+			default:
+				go func() { <-f.ready; invalid.Invalidate() }()
+			}
+		}
 		return
 	}
 	f.ready = make(chan struct{})

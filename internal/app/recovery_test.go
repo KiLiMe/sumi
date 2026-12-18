@@ -181,6 +181,7 @@ func TestSettingsSearchAndNumbers(t *testing.T) {
 	a.NewFile()
 	d := openTest(t, a)
 	a.OpenSettings()
+	d = toolDriver(t, a, a.settingsPage, 640, 520)
 	d.Paint()
 	d.Advance(time.Second)
 	if err := d.Type("fontSize"); err != nil {

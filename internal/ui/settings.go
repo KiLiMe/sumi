@@ -7,24 +7,58 @@ import (
 	"sumi/internal/i18n"
 )
 
-// settingsPage is the settings as a modal over the window: a line per field
-// of settings.json, named in the language of the window, and the file they
-// are kept in.
-func settingsPage(s State, acts Actions) {
+type SettingsState struct {
+	SettingsRows  []SettingRow
+	SettingsQuery *string
+	PreviewSize   float32
+	SettingsFile  string
+	Group         *string
+}
+
+func settingsFieldKey(acts Actions) func(gfx.KeyEvent) gfx.EventResult {
+	return func(ev gfx.KeyEvent) gfx.EventResult {
+		if !ev.Release && ev.Key == gfx.KeyEscape {
+			acts.Do("settingsClose")
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
+		return gfx.EventResult{}
+	}
+}
+
+func SettingsPage(s SettingsState, acts Actions) {
 	t := *ui.PageTheme()
-	ui.Modal(s.SettingsOpen, i18n.T("settingsTitle"), ui.ModalSpec{Width: 620, Height: 600}, func() {
-		ui.Column().FillWidth().FillHeight().Children(func() {
-			label := i18n.T("settingsSearch")
-			ui.TextField(s.SettingsQuery, label, label).AutoFocus().FillWidth()
-			ui.Key(*s.SettingsQuery)
-			ui.Scroll().Grow(1).FillWidth().Scrollbars().Children(func() {
-				ui.Column().FillWidth().Gap(4).PadX(12).Children(func() {
+	if ui.Shortcut(0, "escape") {
+		acts.Do("settingsClose")
+		return
+	}
+	ui.Column().Fill().Background(t.Background).Pad(12).Gap(10).Children(func() {
+		label := i18n.T("settingsSearch")
+		ui.TextField(s.SettingsQuery, label, label).OnKey(settingsFieldKey(acts)).AutoFocus().FillWidth()
+		ui.Row().FillWidth().Height(ui.PageBounds().Height - 108).Gap(8).Children(func() {
+			if *s.SettingsQuery == "" {
+				ui.Column().Width(min(166, ui.PageBounds().Width/4)).Gap(3).Children(func() {
+					for _, key := range []string{"settingsAppearance", "settingsEditor", "settingsFiles"} {
+						label := i18n.T(key)
+						b := ui.Button(label).Ghost().FillWidth().PadX(6).Tooltip(label)
+						if *s.Group == key {
+							b = b.Background(t.Accent)
+						}
+						if b.Clicked() {
+							*s.Group = key
+						}
+					}
+				})
+				ui.Column().Width(1).FillHeight().Background(t.Border)
+			}
+			ui.Key(*s.Group + ":" + *s.SettingsQuery)
+			ui.Scroll().Grow(1).FillHeight().Scrollbars().Children(func() {
+				ui.Column().FillWidth().Gap(4).PadX(4).Children(func() {
 					if len(s.SettingsRows) == 0 {
 						ui.Text(i18n.T("settingsNoMatches")).Color(t.MutedForeground).Pad(10)
 					}
 					lastGroup := ""
 					for _, row := range s.SettingsRows {
-						if row.Group != "" && row.Group != lastGroup {
+						if *s.SettingsQuery != "" && row.Group != "" && row.Group != lastGroup {
 							lastGroup = row.Group
 							ui.Text(row.Group).FontSize(12).Bold().Color(t.Primary).PadTop(8).PadBottom(2)
 						}
@@ -52,18 +86,20 @@ func settingsPage(s State, acts Actions) {
 				})
 			})
 		})
-	}, func() {
-		if s.SettingsFile != "" {
-			if ui.Button(i18n.T("openSettingsFile")).Outline().Clicked() {
-				acts.Do("openSettingsFile")
+		ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
+			if s.SettingsFile != "" {
+				if ui.Button(i18n.T("openSettingsFile")).Outline().Clicked() {
+					acts.Do("openSettingsFile")
+				}
+				if ui.Button(i18n.T("copySettingsPath")).Outline().Clicked() {
+					acts.Do("copySettingsPath")
+				}
 			}
-			if ui.Button(i18n.T("copySettingsPath")).Outline().Clicked() {
-				acts.Do("copySettingsPath")
+			ui.Row().Grow(1)
+			if ui.Button(i18n.T("settingsDone")).Clicked() {
+				acts.Do("settingsDone")
 			}
-		}
-		if ui.Button(i18n.T("settingsDone")).Clicked() {
-			acts.Do("settingsDone")
-		}
+		})
 	})
 }
 
@@ -86,7 +122,7 @@ func settingLine(row SettingRow, acts Actions) {
 					}
 				}
 				return v
-			}).Width(210).Label(row.Label)
+			}).Width(min(210, ui.PageBounds().Width/3)).Label(row.Label)
 		case SettingNumber:
 			step := func(mark, key, dir string) {
 				label := i18n.T(key)
@@ -95,7 +131,7 @@ func settingLine(row SettingRow, acts Actions) {
 				}
 			}
 			step("−", "settingDecrease", "-1")
-			if ui.TextField(row.Text, row.Label, row.Hint).Width(74).Invalid(row.Invalid).Tooltip(row.Hint).Submitted() {
+			if ui.TextField(row.Text, row.Label, row.Hint).OnKey(settingsFieldKey(acts)).Width(74).Invalid(row.Invalid).Tooltip(row.Hint).Submitted() {
 				acts.Do("setting:" + row.Name + ":apply")
 			}
 			step("+", "settingIncrease", "1")

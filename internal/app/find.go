@@ -74,55 +74,49 @@ func (a *App) Replace() { a.openFind(true) }
 // short line, and puts the keyboard in the query field. Opening it while it is
 // already open switches between finding and replacing.
 func (a *App) openFind(replacing bool) {
-	if a.settingsOpen || a.dialog.active || a.palette.open {
+	if a.dialog.active || a.palette.open {
 		return
 	}
 	t := a.current()
 	if t == nil || t.loading {
 		return
 	}
-	if t.find.Open {
-		t.find.Replacing = replacing
-		if replacing {
-			t.find.ReplaceInitialized = true
+	if !t.find.Open {
+		a.beginFind(t, true)
+		if t.find.Requery(t.doc) {
+			t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
 		}
-		t.find.Notice = ""
-		t.find.FindHistoryOpen, t.find.ReplaceHistoryOpen = false, false
-		t.find.FocusQuery = true
-		t.find.QueryField.Select(0, t.find.Session.Query.RuneCount())
-		a.redraw()
-		return
 	}
+	f := &t.find
+	f.Replacing = replacing
+	f.ReplaceInitialized = f.ReplaceInitialized || replacing
+	f.Notice = ""
+	f.FindHistoryOpen, f.ReplaceHistoryOpen = false, false
+	f.FocusQuery, f.FocusReplacement = true, false
+	f.QueryField.Select(0, f.Session.Query.RuneCount())
+	a.showFindWindow(t)
+	a.redraw()
+}
+
+// A tab switch keeps the query but captures the new document's selection.
+func (a *App) beginFind(t *tab, seedQuery bool) {
+	f := &t.find
+	a.findTarget = t
+	a.loadFindOptions(t)
 	sel := t.doc.Selection()
 	start, end := t.doc.ByteOffset(sel.Start), t.doc.ByteOffset(sel.End)
-	if start > end {
-		start, end = end, start
-	}
-	t.find.HasSelection = end > start
-	t.find.SelectionScope = search.Match{Start: start, End: end}
-	t.find.Session.Scoped = false
-	t.find.Session.Scope = search.Match{}
-	a.loadFindOptions(t)
-	if t.find.HasSelection && end-start <= 1<<20 {
+	f.HasSelection = end > start
+	f.SelectionScope = search.Match{Start: start, End: end}
+	f.Session.Scoped = false
+	f.Session.Scope = search.Match{}
+	if seedQuery && f.HasSelection && end-start <= 1<<20 {
 		seed := selectedText(t.doc, sel)
 		if !strings.ContainsAny(seed, "\r\n") {
-			t.find.QueryField.SetText(seed)
+			f.QueryField.SetText(seed)
 		}
 	}
-	t.find.GotoOpen = false
-	t.find.Open = true
-	t.find.Replacing = replacing
-	t.find.ReplaceInitialized = replacing || t.find.ReplaceInitialized
-	t.find.Notice = ""
-	t.find.FindHistoryOpen, t.find.ReplaceHistoryOpen = false, false
-	t.find.FocusQuery = true
-	t.find.FocusReplacement = false
-	t.find.QueryField.Select(0, t.find.Session.Query.RuneCount())
-
-	if t.find.Requery(t.doc) {
-		t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
-	}
-	a.redraw()
+	f.GotoOpen = false
+	f.Open = true
 }
 
 // closeFindDialog takes the dialog down and keeps the options it changed.
@@ -131,6 +125,8 @@ func (a *App) closeFindDialog(t *tab) {
 		return
 	}
 	t.find.CloseDialog()
+	a.findTarget = nil
+	a.dismiss(&a.findWindow, &a.settings.FindWindow)
 	a.storeFindOptions(t)
 	a.restoreEditorFocus()
 	a.redraw()
@@ -138,15 +134,6 @@ func (a *App) closeFindDialog(t *tab) {
 
 // FindClose is the dialog's Close button and Escape in its fields.
 func (a *App) FindClose() { a.closeFindDialog(a.current()) }
-
-// reconcileFind notices the dialog closed without an action, as Escape, the
-// close button or a press on the scrim of the modal does, and gives the
-// keyboard back to the editor.
-func (a *App) reconcileFind() {
-	if t := a.current(); t != nil && t.find.Advanced && !t.find.Open {
-		a.closeFindDialog(t)
-	}
-}
 
 // FindNext and FindPrevious step through the matches of the query. With the
 // dialog closed they use the query and options it last had, like F3 in
@@ -508,7 +495,9 @@ func (a *App) GoToLine() {
 	if t == nil || t.loading {
 		return
 	}
-	t.find.CloseDialog()
+	if t.find.Open {
+		a.FindClose()
+	}
 	t.find.GotoOpen = true
 	t.find.Goto = ""
 	t.find.GotoInvalid = false

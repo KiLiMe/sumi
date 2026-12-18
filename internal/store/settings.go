@@ -33,10 +33,21 @@ const (
 	MaxSearchHistoryRunes = 2048
 )
 
+// WindowBounds stores floating geometry in logical pixels. A zero width
+// leaves initial window placement to the desktop.
+type WindowBounds struct {
+	X      int `json:"x"`
+	Y      int `json:"y"`
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
 // Settings is what settings.json holds. Zero values are not the defaults:
 // Default fills them, and Parse starts from it so a file that names one
 // field keeps the rest.
 type Settings struct {
+	SettingsWindow WindowBounds `json:"settingsWindow,omitzero"`
+	FindWindow     WindowBounds `json:"findWindow,omitzero"`
 	// Wrap wraps long lines at the window's width.
 	Wrap bool `json:"wrap"`
 	// FontFamily is the family of the editor's text, "" for the system's

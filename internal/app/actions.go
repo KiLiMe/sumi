@@ -75,7 +75,8 @@ func (a *App) Do(id string) {
 // actions is what the window does by id: the menus, the shortcuts and the
 // command palette all run through this table.
 var actions = map[string]func(*App){
-	"settingsDone": (*App).applySettingsInputs,
+	"settingsClose": (*App).closeSettings,
+	"settingsDone":  (*App).applySettingsInputs,
 	"dismissMessage": func(a *App) {
 		a.message = ""
 		a.redraw()
@@ -188,19 +189,16 @@ var actions = map[string]func(*App){
 }
 
 // restoreEditorFocus gives the keyboard back to the editor after an action a
-// menu or toolbar button ran, unless the action put a question or the settings
-// page in front.
+// menu or toolbar button ran, unless a modal still owns the keyboard.
 func (a *App) restoreEditorFocus() {
-	if a.settingsOpen || a.dialog.active || a.palette.open {
+	if a.dialog.active || a.palette.open {
 		return
 	}
 	t := a.current()
 	if t == nil || t.loading {
 		return
 	}
-	if t.find.Open {
-		return
-	}
+
 	if t.find.GotoOpen {
 		t.find.FocusGoto = true
 		a.redraw()
@@ -405,6 +403,7 @@ func (t *tab) fontSize(s store.Settings) float32 {
 
 // activate brings the tab at index to the front.
 func (a *App) activate(index int) {
+	defer a.followFindTarget()
 	if len(a.tabs) == 0 {
 		a.active = -1
 		return
