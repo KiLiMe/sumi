@@ -51,12 +51,12 @@ func (a *App) loadDrafts() {
 	}
 	data, err := sys.ReadWhole(path, fault.DraftRead)
 	if err != nil {
-		log.Print(err.Error())
+		a.sayError(err.Error())
 		return
 	}
 	ix, err := draft.Parse(data)
 	if err != nil {
-		log.Print(fault.Line(fault.DraftRead, path+": "+err.Error()))
+		a.sayError(fault.Line(fault.DraftRead, path+": "+err.Error()))
 		return
 	}
 	a.drafts = ix
@@ -82,30 +82,49 @@ func (a *App) restoreDrafts() int {
 		return cmp.Compare(x.ID, y.ID)
 	})
 	restored := 0
+	active := a.current()
+	if active != nil && active.path == "" {
+		active = nil
+	}
 	for _, e := range entries {
-		if a.attachDraft(dir, e) {
+		if t := a.attachDraft(dir, e); t != nil {
 			restored++
+			if e.Position > 0 && e.Path == "" {
+				a.MoveTab(slices.Index(a.tabs, t), min(e.Position-1, len(a.tabs)-1))
+			}
+			if e.Active {
+				active = t
+			}
 		}
 	}
-	if restored > 0 {
+	if active != nil {
+		a.activate(slices.Index(a.tabs, active))
+	}
+	if restored < len(entries) {
+		a.sayError(i18n.F("draftPartial", map[string]any{"count": restored, "failed": len(entries) - restored}))
+	} else if restored > 0 {
 		a.say(i18n.F("draftsRestored", map[string]any{"count": restored}))
 	}
 	return restored
 }
 
 // attachDraft puts the text of one copy in a tab, and says whether it did.
-func (a *App) attachDraft(dir string, e draft.Entry) bool {
+func (a *App) attachDraft(dir string, e draft.Entry) *tab {
+	if !filepath.IsLocal(e.ID) || filepath.Base(e.ID) != e.ID || e.ID == draftIndexName {
+		return nil
+	}
 	data, err := sys.ReadBytes(filepath.Join(dir, e.ID))
 	if err != nil {
 		log.Print(err.Error())
-		return false
+		return nil
 	}
 	t := a.draftTab(e)
 	if t == nil {
-		return false
+		return nil
 	}
-	a.putDraft(t, e, codec.DecodeSaved(data, codec.Encoding(e.Encoding)))
-	return true
+	value, _ := normalizeText(codec.DecodeSaved(data, codec.Encoding(e.Encoding)))
+	a.putDraft(t, e, value)
+	return t
 }
 
 // draftTab is the tab a copy belongs in: the one the session opened for its
@@ -134,15 +153,20 @@ func (a *App) draftTab(e draft.Entry) *tab {
 // putDraft puts the text of a copy in the tab, as text that was not saved.
 func (a *App) putDraft(t *tab, e draft.Entry, value string) {
 	gone := !t.stamp.Known()
-	// The file this text belongs to may be gone: then there is nothing on disk
-	// for the ending or the encoding to differ from.
+	t.recovered = gone || t.loading || t.trackText
+	// A late disk read must not replace a recovered draft, even if both
+	// documents still have edit revision zero.
+	t.loading = false
+	t.pendingSession = nil
 	a.setDoc(t, newEditor(value))
+	t.restoreView(e.Caret, e.View)
 	a.longLine(t, value)
 	if e.Language != "" {
 		a.setTabLanguage(t, languages.Named(e.Language))
 		t.langChosen = true
 	}
 	if enc, ok := encodingNamed(e.Encoding); ok {
+		t.encDirty = t.encDirty || enc != t.enc
 		t.enc = enc
 	}
 	if e.Ending != "" {
@@ -286,6 +310,12 @@ func (a *App) draftEntry(t *tab) draft.Entry {
 		Size:     t.stamp.Size,
 		Written:  t.stamp.Written,
 		SavedAt:  time.Now().UnixNano(),
+		Caret:    t.doc.Caret(),
+		View:     t.sessionView(),
+		Active:   a.current() == t,
+	}
+	if t.path == "" {
+		e.Position = slices.Index(a.tabs, t) + 1
 	}
 	if t.langChosen {
 		e.Language = t.lang
@@ -363,4 +393,22 @@ func (a *App) keepUnsavedChanged() {
 	}
 	a.loadDrafts()
 	a.trackDrafts()
+}
+
+// An explicit keep-and-quit cannot wait for the idle timer. A failed body
+// or index write must leave the window open with the edits intact.
+func (a *App) keepDraftsForExit(tabs []*tab) bool {
+	for _, t := range tabs {
+		if !a.draftWanted(t) || !a.writeDraftBody(t) {
+			a.sayError(i18n.F("draftExitFailed", map[string]any{"name": t.title}))
+			return false
+		}
+	}
+	if err := a.writeDraftIndex(); err != nil {
+		a.draftIndexRetry = time.Now().Add(draftIdle)
+		a.sayError(err.Error())
+		return false
+	}
+	a.draftIndexRetry = time.Time{}
+	return true
 }

@@ -92,10 +92,11 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 // drag overwrite the editor's selection. Leaving the wrapper out of the
 // text-field role lets the editor's own hit be the one the text service sees.
 type EditorSurface struct {
-	view     *codeeditor.Editor
-	handlers ui.Handlers
-	drawFn   func(*ui.DrawContext)
-	wired    bool
+	view          *codeeditor.Editor
+	handlers      ui.Handlers
+	drawFn        func(*ui.DrawContext)
+	wired         bool
+	pendingScroll *gfx.Point
 }
 
 // NewEditorSurface wraps view with handlers that forward to the editor.
@@ -141,6 +142,17 @@ func (s *EditorSurface) prepare() {
 	s.drawFn = s.draw
 }
 
+// An inactive tab may be saved again before its first paint.
+func (s *EditorSurface) ScrollPosition() (float32, float32) {
+	if p := s.pendingScroll; p != nil {
+		return p.X, p.Y
+	}
+	return s.view.Code.ScrollX(), s.view.Code.ScrollY()
+}
+
+func (s *EditorSurface) RestoreScroll(x, y float32) { s.pendingScroll = &gfx.Point{X: x, Y: y} }
+func (s *EditorSurface) CancelRestore()             { s.pendingScroll = nil }
+
 // Box declares the control, sized by the caller.
 func (s *EditorSurface) Box() ui.Box {
 	s.prepare()
@@ -173,6 +185,13 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	}
 	textStart := len(d.Canvas.Texts())
 	editor.Code.Paint(d.Canvas, *d.Theme, d.Rect, snapshot)
+	// Viva clamps offsets using the last painted document's dimensions.
+	if p := s.pendingScroll; p != nil {
+		s.pendingScroll = nil
+		editor.Code.SetScrollX(p.X)
+		editor.Code.SetScrollY(p.Y)
+		d.Canvas.RequestFrame()
+	}
 	// Viva's Linux text rasterizer lays a grid run out one glyph at a time
 	// unless the run asks to be shaped as a whole. Each printable ASCII run
 	// fits its cells, so shaping it once is equivalent and avoids a Pango

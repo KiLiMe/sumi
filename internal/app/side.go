@@ -247,3 +247,24 @@ func (a *App) sideState() *uiw.Side {
 		Split: &a.sideSplit,
 	}
 }
+
+// Only the local automatic session restores the folder. A shared session
+// cannot make the tree enumerate arbitrary directories.
+func (a *App) restoreSide(root string, expanded []string) {
+	if info, err := sys.Inspect(root); err != nil || !info.IsDir() {
+		return
+	}
+	a.revealSide()
+	a.showSide(root)
+	for _, rel := range expanded {
+		if !filepath.IsLocal(rel) {
+			continue
+		}
+		path := filepath.Join(root, rel)
+		if path == root || !a.side.open[filepath.Dir(path)] {
+			continue
+		}
+		a.side.open[path] = true
+		a.readSide(path)
+	}
+}

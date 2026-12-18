@@ -19,6 +19,7 @@ import (
 
 	"sumi/internal/codec"
 	"sumi/internal/i18n"
+	"sumi/internal/session"
 	"sumi/internal/sys"
 	uiw "sumi/internal/ui"
 )
@@ -35,8 +36,9 @@ type tab struct {
 	surface   *uiw.EditorSurface
 	readOnly  bool
 	// drag is the primary-button selection gesture in the editor.
-	drag      editorDrag
-	reloading bool
+	drag           editorDrag
+	reloading      bool
+	pendingSession *session.File
 
 	// enc is the encoding the file is read and written in.
 	enc codec.Encoding
@@ -78,6 +80,8 @@ type tab struct {
 	savedText    string
 	savedJournal uint64
 	trackText    bool
+	// A recovered buffer has no shared edit journal with the previous document.
+	recovered bool
 
 	// find is the tab's find, replace and go-to-line bars.
 	find uiw.FindState
@@ -96,7 +100,7 @@ type tab struct {
 // modified tells whether the tab differs from its file, in the text or in
 // the way it is written.
 func (t *tab) modified() bool {
-	if t.encDirty || t.ending != t.savedEnding {
+	if t.recovered || t.encDirty || t.ending != t.savedEnding {
 		return true
 	}
 	if t.trackText {
@@ -110,6 +114,7 @@ func (t *tab) modified() bool {
 func (t *tab) markSaved() {
 	textValue := t.doc.String()
 	t.savedEnding = t.ending
+	t.recovered = false
 	t.encDirty = false
 	t.trackText = len(textValue) > uiw.CountLimit
 	if t.trackText {
@@ -147,7 +152,7 @@ func (a *App) open(path string) {
 }
 
 // Session restoration already inspected the path and needs the tab index
-// immediately. A deferred open has no tab to restore yet.
+// immediately. A deferred read already has a placeholder tab.
 func (a *App) openInspected(path string, info fs.FileInfo, statErr error) int {
 	if statErr == nil && info.IsDir() {
 		a.say(i18n.F("droppedFolder", map[string]any{"path": path}))
@@ -170,7 +175,7 @@ func (a *App) openInspected(path string, info fs.FileInfo, statErr error) int {
 	}
 	if large {
 		a.openLater(path)
-		return -1
+		return a.active
 	}
 	if codec.LooksBinary(data[:min(len(data), codec.SniffBytes)]) {
 		a.ask("binaryFileTitle", "binaryFileAsk", "openAnyway", false,
@@ -222,6 +227,7 @@ func (a *App) setDoc(t *tab, d *text.Editor) {
 	if t.view == nil {
 		t.view = a.makeEditorView(t)
 	} else {
+		t.surface.CancelRestore()
 		t.view.Document = d
 	}
 }
@@ -492,6 +498,7 @@ func (a *App) removeTab(t *tab) {
 	if i < 0 {
 		return
 	}
+	a.forgetDraft(t)
 	a.rememberClosed(t)
 	a.tabs = slices.Delete(a.tabs, i, i+1)
 	if i < a.active {
@@ -539,40 +546,36 @@ func (a *App) LastTab()  { a.SelectTab(len(a.tabs) - 1) }
 
 // SaveAllFiles writes every tab that has changes, asking where a tab with no
 // file yet goes.
-func (a *App) SaveAllFiles() { a.saveAll(func() { a.redraw() }) }
+func (a *App) SaveAllFiles() { a.saveTabs(slices.Clone(a.tabs), a.redraw) }
 
-// saveAll writes every changed tab, one after another, and calls then when
-// all are written. A cancel stops there.
-func (a *App) saveAll(then func()) {
-	var next func(i int)
-	next = func(i int) {
-		if i >= len(a.tabs) {
-			a.redraw()
-			if then != nil {
-				then()
+// Keep the selection stable across save pickers and overwrite questions.
+// Only the final successful save may approve closing the window.
+func (a *App) saveTabs(tabs []*tab, then func()) {
+	var next func()
+	next = func() {
+		for len(tabs) > 0 {
+			t := tabs[0]
+			tabs = tabs[1:]
+			if !t.modified() {
+				continue
 			}
+			if t.path == "" {
+				a.SelectTab(slices.Index(a.tabs, t))
+				if !a.saveAs(t) {
+					return
+				}
+				continue
+			}
+			a.saveAsync(t, t.path, func(ok bool) {
+				if ok {
+					next()
+				}
+			})
 			return
 		}
-		t := a.tabs[i]
-		if !t.modified() {
-			next(i + 1)
-			return
-		}
-		if t.path == "" {
-			a.SelectTab(i)
-			if !a.saveAs(t) {
-				return
-			}
-			next(i + 1)
-			return
-		}
-		a.saveAsync(t, t.path, func(ok bool) {
-			if ok {
-				next(i + 1)
-			}
-		})
+		then()
 	}
-	next(0)
+	next()
 }
 
 // MoveTab moves the tab at from to the place of the tab at to.

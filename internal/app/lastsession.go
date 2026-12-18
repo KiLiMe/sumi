@@ -3,10 +3,13 @@ package app
 import (
 	"log"
 	"path/filepath"
+	"slices"
 
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
+	"sumi/internal/session"
 	"sumi/internal/sys"
+	uiw "sumi/internal/ui"
 )
 
 // lastSessionName is the session the window keeps by itself: the tabs it had
@@ -35,13 +38,26 @@ func (a *App) saveLastSession() {
 		return
 	}
 	files, active := a.sessionFiles()
-	if len(files) == 0 {
+	workspace := session.Session{Files: files, Active: active}
+	if a.side.shown && a.side.root != "" {
+		workspace.Folder = a.side.root
+		for path, open := range a.side.open {
+			if !open || path == a.side.root {
+				continue
+			}
+			if rel, err := filepath.Rel(a.side.root, path); err == nil && filepath.IsLocal(rel) {
+				workspace.Expanded = append(workspace.Expanded, rel)
+			}
+		}
+		slices.Sort(workspace.Expanded)
+	}
+	if len(files) == 0 && workspace.Folder == "" {
 		if err := sys.Remove(path); err != nil {
 			log.Print(fault.Line(fault.SaveSession, err.Error()))
 		}
 		return
 	}
-	if err := a.writeSession(path, files, active); err != nil {
+	if err := writeWorkspace(path, workspace); err != nil {
 		log.Print(fault.Line(fault.SaveSession, err.Error()))
 	}
 }
@@ -77,27 +93,61 @@ func (a *App) requestClose(allow func()) {
 	if a.dialog.active {
 		return
 	}
-	finish := func() {
-		a.finishClose()
+	finish := func(keep bool) {
+		a.finishClose(keep)
 		if allow != nil {
 			allow()
 		} else if a.win != nil {
 			a.win.Close()
 		}
 	}
-	changed := 0
+	var changed []*tab
+	canKeep := a.settings.KeepUnsaved
 	for _, t := range a.tabs {
 		if t.modified() {
-			changed++
+			changed = append(changed, t)
+			canKeep = canKeep && a.draftWanted(t)
 		}
 	}
-	if changed > 0 {
-		a.showDialog(i18n.T("quit"), i18n.F("quitAsk", map[string]any{"count": changed}), []dialogButton{
-			{label: i18n.T("discard"), danger: true, run: finish},
-			{label: i18n.T("cancel")},
-			{label: i18n.T("saveAllFiles"), primary: true, run: func() { a.saveAll(finish) }},
-		})
+	if len(changed) == 0 {
+		finish(false)
 		return
 	}
-	finish()
+	choices := make([]uiw.SaveChoice, len(changed))
+	for i, t := range changed {
+		choices[i] = uiw.SaveChoice{Title: t.title, Path: t.path, Save: true}
+	}
+	message := i18n.F("closeTabAsk", map[string]any{"name": changed[0].title})
+	save, discard := "saveFile", "discard"
+	if len(changed) > 1 {
+		message = i18n.T("quitChoose")
+		save, discard = "saveSelected", "discardAll"
+	}
+	saveSelected := func() {
+		var selected []*tab
+		for i, c := range choices {
+			if c.Save {
+				selected = append(selected, changed[i])
+			}
+		}
+		if len(selected) == 0 {
+			return
+		}
+		a.saveTabs(selected, func() { finish(false) })
+	}
+	a.showDialog(i18n.T("quit"), message, []dialogButton{
+		{label: i18n.T(discard), danger: true, run: func() { finish(false) }},
+		{label: i18n.T("cancel")},
+		{label: i18n.T(save), primary: true, run: saveSelected},
+	})
+	if len(changed) > 1 {
+		a.dialog.choices = choices
+	}
+	if canKeep {
+		a.dialog.keepDrafts = func() {
+			if a.keepDraftsForExit(changed) {
+				finish(true)
+			}
+		}
+	}
 }

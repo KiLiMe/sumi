@@ -20,10 +20,9 @@ const Version = 4
 type File struct {
 	// Path is the file, as an absolute path.
 	Path string `json:"path"`
-	// Caret is the byte offset the caret was at. A text that came back
-	// shorter than it was leaves the caret at its end, which is what
-	// SetSelections does with an offset past the end.
-	Caret int `json:"caret,omitempty"`
+	// Viva counts runes, including for a backwards selection.
+	Caret int   `json:"caret,omitempty"`
+	View  *View `json:"view,omitempty"`
 	// Encoding is how the file is written, as the status bar names it. It is
 	// the encoding the window had, which a re-read of the file might pick
 	// differently: "" leaves the choice to the file, as it was before the
@@ -37,6 +36,14 @@ type File struct {
 	// of the settings. It is the tab's own, and the settings do not say it
 	// (ADR-025); omitted, and the size of the settings is what it was.
 	Zoom int `json:"zoom,omitempty"`
+}
+
+// View is optional so sessions without a selection or scroll offset retain
+// their existing representation. An anchor of zero is a real selection.
+type View struct {
+	Anchor int     `json:"anchor"`
+	X      float32 `json:"x,omitempty"`
+	Y      float32 `json:"y,omitempty"`
 }
 
 // UnmarshalJSON reads a File, and also the bare path a version 1 session
@@ -65,7 +72,9 @@ type Session struct {
 	// Files are the files the window had open, in the order of its tabs.
 	Files []File `json:"files"`
 	// Active is the tab that was in front, an index into Files.
-	Active int `json:"active"`
+	Active   int      `json:"active"`
+	Folder   string   `json:"folder,omitempty"`
+	Expanded []string `json:"expanded,omitempty"`
 }
 
 // Parse reads a session file. A file that is not JSON, or is not a session

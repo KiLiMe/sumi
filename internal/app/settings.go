@@ -2,7 +2,6 @@ package app
 
 import (
 	"log"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,12 +68,8 @@ type pref struct {
 	kind  uiw.SettingKind
 	label string // the i18n key of the line's name
 	// group is the i18n key of the heading above the field, "" for none.
-	group string
-	// value is what is set now, as the page shows it.
-	value func(store.Settings) string
-	// change moves the field by dir steps, or turns a switch over, and says
-	// whether the settings changed.
-	change func(s *store.Settings, dir int) bool
+	group  string
+	number *numberField
 	// options are the raw values and display labels of a choice.
 	options func(*App) ([]string, []string)
 	// bindBool and bindText return the field a switch or a choice writes
@@ -88,98 +83,60 @@ var prefs = []pref{
 	{
 		name: "fontFamily", kind: uiw.SettingChoice, label: "settingFontFamily",
 		group:    "settingsAppearance",
-		value:    func(s store.Settings) string { return fontFamilyName(s) },
 		options:  (*App).fontFamilyChoices,
 		bindText: func(s *store.Settings) *string { return &s.FontFamily },
 	},
 	{
 		name: "fontSize", kind: uiw.SettingNumber, label: "settingFontSize",
-		value:  func(s store.Settings) string { return decimal(s.FontSize) },
-		change: numberStep(1, func(s *store.Settings) *float32 { return &s.FontSize }, store.MinFontSize, store.MaxFontSize),
+		number: numeric(1, store.MinFontSize, store.MaxFontSize, func(s *store.Settings) *float32 { return &s.FontSize }),
 	},
 	{
 		name: "lineHeight", kind: uiw.SettingNumber, label: "settingLineHeight",
-		value:  func(s store.Settings) string { return decimal(s.LineHeight) },
-		change: numberStep(0.1, func(s *store.Settings) *float32 { return &s.LineHeight }, store.MinLineHeight, store.MaxLineHeight),
+		number: numeric(0.1, store.MinLineHeight, store.MaxLineHeight, func(s *store.Settings) *float32 { return &s.LineHeight }),
 	},
 	{
 		name: "theme", kind: uiw.SettingChoice, label: "settingTheme",
-		value:    func(s store.Settings) string { return themeName(s.Theme) },
 		options:  func(*App) ([]string, []string) { return themeChoices() },
 		bindText: func(s *store.Settings) *string { return &s.Theme },
 	},
 	{
 		name: "language", kind: uiw.SettingChoice, label: "settingLanguage",
-		value:    func(s store.Settings) string { return languageTagName(s.Language) },
 		options:  func(*App) ([]string, []string) { return languageChoices() },
 		bindText: func(s *store.Settings) *string { return &s.Language },
 	},
 	{
 		name: "tabSize", kind: uiw.SettingNumber, label: "settingTabSize",
-		group: "settingsEditor",
-		value: func(s store.Settings) string { return strconv.Itoa(s.TabSize) },
-		change: func(s *store.Settings, dir int) bool {
-			next := s.TabSize + dir
-			if next < store.MinTabSize || next > store.MaxTabSize {
-				return false
-			}
-			s.TabSize = next
-			return true
-		},
+		number: numeric(1, store.MinTabSize, store.MaxTabSize, func(s *store.Settings) *int { return &s.TabSize }),
+		group:  "settingsEditor",
 	},
 	{
 		name: "wrap", kind: uiw.SettingSwitch, label: "settingWrap",
-		value:    func(s store.Settings) string { return onOff(s.Wrap) },
-		change:   func(s *store.Settings, _ int) bool { s.Wrap = !s.Wrap; return true },
 		bindBool: func(s *store.Settings) *bool { return &s.Wrap },
 	},
 	{
 		name: "lineNumbers", kind: uiw.SettingSwitch, label: "settingLineNumbers",
-		value:    func(s store.Settings) string { return onOff(s.LineNumbers) },
-		change:   func(s *store.Settings, _ int) bool { s.LineNumbers = !s.LineNumbers; return true },
 		bindBool: func(s *store.Settings) *bool { return &s.LineNumbers },
 	},
 	{
 		name: "showWhitespace", kind: uiw.SettingSwitch, label: "settingWhitespace",
-		value:    func(s store.Settings) string { return onOff(s.ShowWhitespace) },
-		change:   func(s *store.Settings, _ int) bool { s.ShowWhitespace = !s.ShowWhitespace; return true },
 		bindBool: func(s *store.Settings) *bool { return &s.ShowWhitespace },
 	},
 	{
 		name: "resumeSession", kind: uiw.SettingSwitch, label: "settingResume",
 		group:    "settingsFiles",
-		value:    func(s store.Settings) string { return onOff(s.ResumeSession) },
-		change:   func(s *store.Settings, _ int) bool { s.ResumeSession = !s.ResumeSession; return true },
 		bindBool: func(s *store.Settings) *bool { return &s.ResumeSession },
 	},
 	{
 		name: "keepUnsaved", kind: uiw.SettingSwitch, label: "settingKeepUnsaved",
-		value:    func(s store.Settings) string { return onOff(s.KeepUnsaved) },
-		change:   func(s *store.Settings, _ int) bool { s.KeepUnsaved = !s.KeepUnsaved; return true },
 		bindBool: func(s *store.Settings) *bool { return &s.KeepUnsaved },
 	},
 	{
 		name: "backupOnSave", kind: uiw.SettingSwitch, label: "settingBackup",
-		value:    func(s store.Settings) string { return onOff(s.BackupOnSave) },
-		change:   func(s *store.Settings, _ int) bool { s.BackupOnSave = !s.BackupOnSave; return true },
 		bindBool: func(s *store.Settings) *bool { return &s.BackupOnSave },
 	},
 	{
 		name: "autoSaveMinutes", kind: uiw.SettingNumber, label: "settingAutoSave",
-		value: func(s store.Settings) string {
-			if s.AutoSaveMinutes == 0 {
-				return i18n.T("settingOff")
-			}
-			return i18n.F("settingMinutes", map[string]any{"count": s.AutoSaveMinutes})
-		},
-		change: func(s *store.Settings, dir int) bool {
-			next := s.AutoSaveMinutes + dir
-			if next < store.MinAutoSaveMinutes || next > store.MaxAutoSaveMinutes {
-				return false
-			}
-			s.AutoSaveMinutes = next
-			return true
-		},
+		number: numeric(1, store.MinAutoSaveMinutes, store.MaxAutoSaveMinutes, func(s *store.Settings) *int { return &s.AutoSaveMinutes }),
 	},
 }
 
@@ -207,6 +164,14 @@ func themeChoices() ([]string, []string) {
 func (a *App) OpenSettings() {
 	a.lastSettings = a.settings
 	a.settingsOpen = true
+	a.settingsQuery = ""
+	a.numberInputs = make(map[string]*string)
+	for _, p := range prefs {
+		if p.number != nil {
+			v := p.number.read(a.settings)
+			a.numberInputs[p.name] = &v
+		}
+	}
 	a.fonts.load(vapp.MonospaceFamilies, a.invalid)
 	a.redraw()
 }
@@ -223,12 +188,38 @@ func (a *App) changeSetting(msg string) {
 	dir, _ := strconv.Atoi(arg)
 	before := a.settings
 	s := before
-	if p.options != nil {
+	if arg == "default" {
+		defaults := store.Default()
+		switch {
+		case p.number != nil:
+			p.number.write(&s, p.number.read(defaults))
+		case p.bindBool != nil:
+			*p.bindBool(&s) = *p.bindBool(&defaults)
+		case p.bindText != nil:
+			*p.bindText(&s) = *p.bindText(&defaults)
+		}
+	} else if p.number != nil {
+		input := a.numberInputs[name]
+		if input != nil && !p.number.write(&s, *input) && arg == "apply" {
+			return
+		}
+		if dir != 0 {
+			p.number.step(&s, dir)
+		}
+	} else if p.options != nil {
 		raw, _ := p.options(a)
 		if !stepChoice(p.bindText(&s), raw, dir) {
 			return
 		}
-	} else if !p.change(&s, dir) {
+	} else if p.bindBool != nil {
+		b := p.bindBool(&s)
+		*b = !*b
+	}
+	if input := a.numberInputs[name]; input != nil {
+		*input = p.number.read(s)
+	}
+	if store.Equal(before, s) {
+		a.redraw()
 		return
 	}
 	a.settings = s
@@ -278,16 +269,35 @@ func (a *App) settingRows() []uiw.SettingRow {
 	if !a.settingsOpen {
 		return nil
 	}
-	rows := make([]uiw.SettingRow, len(prefs))
-	for i, p := range prefs {
+	rows := make([]uiw.SettingRow, 0, len(prefs))
+	query := strings.ToLower(strings.TrimSpace(a.settingsQuery))
+	group := ""
+	for _, p := range prefs {
+		if p.group != "" {
+			group = i18n.T(p.group)
+		}
+		label := i18n.T(p.label)
+		if query != "" && !strings.Contains(strings.ToLower(group+" "+label+" "+p.name), query) {
+			continue
+		}
 		r := uiw.SettingRow{
 			Name:  p.name,
-			Label: i18n.T(p.label),
+			Label: label,
+			Group: group,
 			Kind:  p.kind,
-			Value: p.value(a.settings),
 		}
-		if p.group != "" {
-			r.Group = i18n.T(p.group)
+		if p.number != nil {
+			r.Text = a.numberInputs[p.name]
+			probe := a.settings
+			r.Invalid = r.Text != nil && !p.number.write(&probe, *r.Text)
+			r.Hint = p.number.hint
+		}
+		if p.name == "fontFamily" {
+			select {
+			case <-a.fonts.ready:
+			default:
+				r.Loading = true
+			}
 		}
 		if p.bindBool != nil {
 			r.Bool = p.bindBool(&a.settings)
@@ -298,24 +308,9 @@ func (a *App) settingRows() []uiw.SettingRow {
 		if p.options != nil {
 			r.Options, r.OptionLabels = p.options(a)
 		}
-		rows[i] = r
+		rows = append(rows, r)
 	}
 	return rows
-}
-
-// numberStep is the change of a number: it moves the field by by per step,
-// within lo and hi, and says whether it moved.
-func numberStep(by float32, field func(*store.Settings) *float32, lo, hi float32) func(*store.Settings, int) bool {
-	return func(s *store.Settings, dir int) bool {
-		v := field(s)
-		next := float32(math.Round(float64(*v+by*float32(dir))*10) / 10)
-		next = min(max(next, lo), hi)
-		if next == *v {
-			return false
-		}
-		*v = next
-		return true
-	}
 }
 
 // stepChoice turns v dir choices along choices, going round.
@@ -338,8 +333,6 @@ func stepChoice(v *string, choices []string, dir int) bool {
 	*v = next
 	return true
 }
-
-func decimal(v float32) string { return strconv.FormatFloat(float64(v), 'g', -1, 32) }
 
 func themeName(theme string) string {
 	switch theme {
@@ -367,13 +360,6 @@ func languageTagName(tag string) string {
 		return i18n.T("settingSystem")
 	}
 	return tag
-}
-
-func onOff(on bool) string {
-	if on {
-		return i18n.T("settingOn")
-	}
-	return i18n.T("settingOff")
 }
 
 // Fontconfig may measure every installed family. Only the settings window
@@ -424,12 +410,4 @@ func (a *App) fontFamilyChoices() ([]string, []string) {
 		labels = append(labels, s.FontFamily)
 	}
 	return raw, labels
-}
-
-// fontFamilyName is the family as the settings page shows it.
-func fontFamilyName(s store.Settings) string {
-	if s.FontFamily == "" {
-		return i18n.T("settingSystemMonospace")
-	}
-	return s.FontFamily
 }

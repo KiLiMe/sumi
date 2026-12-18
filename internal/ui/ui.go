@@ -103,14 +103,14 @@ const (
 // binds to in settings.json, how it is named, and what it offers.
 type SettingRow struct {
 	// Name is the field as settings.json spells it.
-	Name string
+	Name             string
+	Invalid, Loading bool
+	Hint             string
 	// Label names the line to the user.
 	Label string
 	// Group is the heading above the line, "" for none.
 	Group string
 	Kind  SettingKind
-	// Value is what is set now, as the line shows it.
-	Value string
 	// Bool and Text point at the settings field a switch or a choice writes
 	// through: the app owns the field, the page writes it directly.
 	Bool *bool
@@ -121,11 +121,18 @@ type SettingRow struct {
 	OptionLabels []string
 }
 
+type SaveChoice struct {
+	Title, Path string
+	Save        bool
+}
+
 // Dialog is a question over the window, answered by one of its buttons.
 type Dialog struct {
-	Title   string
-	Message string
-	Buttons []DialogButton
+	Title         string
+	Message       string
+	Buttons       []DialogButton
+	Choices       []SaveChoice
+	CanKeepDrafts bool
 }
 
 // DialogButton is one answer of a Dialog.
@@ -158,9 +165,11 @@ type State struct {
 	ActiveLanguage string
 	ActiveEncoding string
 	// SettingsOpen says whether the settings page is shown.
-	SettingsOpen *bool
-	SettingsRows []SettingRow
-	SettingsFile string
+	SettingsOpen  *bool
+	SettingsRows  []SettingRow
+	SettingsQuery *string
+	PreviewSize   float32
+	SettingsFile  string
 	// Side is the file tree beside the editor, nil when the window has none.
 	Side *Side
 	// Dialog is the question in front, nil when there is none, and DialogOpen

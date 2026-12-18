@@ -2,6 +2,7 @@ package app
 
 import (
 	"sumi/internal/i18n"
+	uiw "sumi/internal/ui"
 )
 
 // dialogButton is one answer of a question over the window.
@@ -15,11 +16,13 @@ type dialogButton struct {
 // dialogState is the question in front: its words and what each answer does.
 // open is the pointer the drawing side closes when the modal is dismissed.
 type dialogState struct {
-	open    bool
-	active  bool
-	title   string
-	message string
-	buttons []dialogButton
+	open       bool
+	active     bool
+	title      string
+	message    string
+	buttons    []dialogButton
+	choices    []uiw.SaveChoice
+	keepDrafts func()
 }
 
 // showDialog puts a question over the window. Only one is in front at a

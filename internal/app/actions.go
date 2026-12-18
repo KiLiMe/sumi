@@ -29,6 +29,10 @@ func (a *App) Do(id string) {
 	}
 	switch prefix {
 	case "dialog":
+		if arg == "keepDrafts" && a.dialog.active && a.dialog.keepDrafts != nil {
+			a.finishDialog(a.dialog.keepDrafts)
+			return
+		}
 		if n, err := strconv.Atoi(arg); err == nil {
 			a.answerDialog(n)
 		}
@@ -71,6 +75,7 @@ func (a *App) Do(id string) {
 // actions is what the window does by id: the menus, the shortcuts and the
 // command palette all run through this table.
 var actions = map[string]func(*App){
+	"settingsDone": (*App).applySettingsInputs,
 	"dismissMessage": func(a *App) {
 		a.message = ""
 		a.redraw()

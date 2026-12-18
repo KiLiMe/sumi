@@ -47,11 +47,13 @@ type App struct {
 	windowDoc    string
 	windowEdited bool
 
-	settings     store.Settings
-	lastSettings store.Settings
-	settingsOpen bool
-	settingsFile string
-	fonts        fontList
+	settings      store.Settings
+	lastSettings  store.Settings
+	settingsOpen  bool
+	settingsQuery string
+	numberInputs  map[string]*string
+	settingsFile  string
+	fonts         fontList
 
 	tabs    []*tab
 	active  int
@@ -302,7 +304,7 @@ func (a *App) state() uiw.State {
 	paletteItems, paletteSelected, paletteEmpty, paletteHint := a.palettePage()
 	var dlg *uiw.Dialog
 	if a.dialog.active {
-		d := &uiw.Dialog{Title: a.dialog.title, Message: a.dialog.message}
+		d := &uiw.Dialog{Title: a.dialog.title, Message: a.dialog.message, Choices: a.dialog.choices, CanKeepDrafts: a.dialog.keepDrafts != nil}
 		for _, b := range a.dialog.buttons {
 			d.Buttons = append(d.Buttons, uiw.DialogButton{Label: b.label, Primary: b.primary, Danger: b.danger})
 		}
@@ -323,6 +325,8 @@ func (a *App) state() uiw.State {
 		ActiveEncoding:  enc,
 		SettingsOpen:    &a.settingsOpen,
 		SettingsRows:    a.settingRows(),
+		SettingsQuery:   &a.settingsQuery,
+		PreviewSize:     a.settings.FontSize,
 		SettingsFile:    a.settingsFile,
 		Dialog:          dlg,
 		DialogOpen:      &a.dialog.open,
@@ -396,10 +400,14 @@ func (a *App) Close() {
 }
 
 // finishClose writes the session and keeps what the window leaves behind.
-func (a *App) finishClose() {
+func (a *App) finishClose(keep bool) {
 	a.diskChecks = nil
 	a.saveLastSession()
-	a.clearDrafts()
+	if !keep {
+		for _, t := range a.tabs {
+			a.forgetDraft(t)
+		}
+	}
 	if a.sideWidthDirty {
 		a.saveSettings()
 	}

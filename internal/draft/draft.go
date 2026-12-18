@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"sumi/internal/session"
 )
 
 // Version is the format of the index this package writes.
@@ -19,6 +21,9 @@ const Version = 1
 // Entry is one recovery copy as the index holds it. The copy itself is a file
 // named ID in the folder of the copies, holding the bytes a save would write.
 type Entry struct {
+	// Untitled tabs are absent from the file session. One-based positions
+	// leave zero available for copies from earlier releases.
+	Position int `json:"position,omitempty"`
 	// ID names the copy's file. For a tab with a file it is IDFor(path), so
 	// that one file has one copy however often the window starts.
 	ID string `json:"id"`
@@ -39,7 +44,10 @@ type Entry struct {
 	Written int64 `json:"written,omitempty"`
 	// SavedAt is when the copy was written, in Unix nanoseconds: the copies
 	// come back in the order they were made.
-	SavedAt int64 `json:"savedAt,omitempty"`
+	SavedAt int64         `json:"savedAt,omitempty"`
+	Caret   int           `json:"caret,omitempty"`
+	View    *session.View `json:"view,omitempty"`
+	Active  bool          `json:"active,omitempty"`
 }
 
 // Index is what the index file holds: a version, and the entries of the copies

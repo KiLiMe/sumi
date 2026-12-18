@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	vapp "github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/text"
 
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
@@ -28,7 +29,13 @@ func (a *App) sessionFiles() (files []session.File, active int) {
 		if i == a.active {
 			active = len(files)
 		}
-		f := session.File{Path: t.path, Caret: t.doc.Caret(), Encoding: string(t.enc)}
+		if t.pendingSession != nil {
+			f := *t.pendingSession
+			f.Path = t.path
+			files = append(files, f)
+			continue
+		}
+		f := session.File{Path: t.path, Caret: t.doc.Caret(), View: t.sessionView(), Encoding: string(t.enc)}
 		if t.langChosen {
 			f.Language = t.lang
 		}
@@ -42,7 +49,11 @@ func (a *App) sessionFiles() (files []session.File, active int) {
 
 // writeSession writes files as the session at path.
 func (a *App) writeSession(path string, files []session.File, active int) error {
-	data, err := session.Marshal(session.Session{Files: files, Active: active})
+	return writeWorkspace(path, session.Session{Files: files, Active: active})
+}
+
+func writeWorkspace(path string, workspace session.Session) error {
+	data, err := session.Marshal(workspace)
 	if err != nil {
 		return err
 	}
@@ -133,6 +144,9 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 		say(fault.Line(fault.BadSession, path+": "+err.Error()))
 		return 0, 0, false
 	}
+	if quiet && s.Folder != "" {
+		a.restoreSide(s.Folder, s.Expanded)
+	}
 	dir := filepath.Dir(path)
 	selected := -1
 	for i, f := range s.Files {
@@ -163,6 +177,10 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 // where the caret was, the encoding the window was told to write, and a
 // scheme the user picked.
 func (a *App) restoreTab(t *tab, f session.File) {
+	if t.loading {
+		t.pendingSession = &f
+		return
+	}
 	if f.Encoding != "" {
 		if enc, ok := encodingNamed(f.Encoding); ok && enc != t.enc {
 			t.enc = enc
@@ -176,9 +194,34 @@ func (a *App) restoreTab(t *tab, f session.File) {
 	if f.Zoom > 0 && f.Zoom != t.zoomOf() {
 		t.zoom = f.Zoom
 	}
-	if f.Caret > 0 {
-		caret := min(f.Caret, t.doc.RuneCount())
-		t.doc.MoveTo(caret, false)
+	t.restoreView(f.Caret, f.View)
+}
+
+func (t *tab) sessionView() *session.View {
+
+	sel := t.doc.Selection()
+	anchor := sel.Start
+	if t.doc.Caret() == sel.Start {
+		anchor = sel.End
+	}
+	x, y := t.surface.ScrollPosition()
+	if x == 0 && y == 0 && sel.Start == sel.End {
+		return nil
+	}
+	return &session.View{Anchor: anchor, X: x, Y: y}
+}
+
+func (t *tab) restoreView(caret int, view *session.View) {
+	anchor := caret
+	if view != nil {
+		anchor = view.Anchor
+	}
+	t.doc.SetSelection(text.Range{Start: anchor, End: caret})
+	if view != nil {
+		t.surface.RestoreScroll(view.X, view.Y)
+	} else {
+		t.surface.CancelRestore()
+		t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
 	}
 }
 

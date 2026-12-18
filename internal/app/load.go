@@ -118,6 +118,9 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 	if !a.isOpen(t) {
 		return
 	}
+	if !r.reload && !t.loading {
+		return
+	}
 	if r.reload {
 		t.reloading = false
 		if t.path != r.path || t.doc.TrackEdits() != version || t.stamp != r.original || t.enc != r.enc || t.ending != r.ending {
@@ -142,6 +145,7 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 	if t.doc.TrackEdits() != version {
 		// The user typed before the file was ready; the text stays theirs.
 		t.loading = false
+		t.pendingSession = nil
 		a.longLine(t, t.doc.String())
 		a.takeFocus()
 		a.redraw()
@@ -149,6 +153,10 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 	}
 	a.put(t, doc)
 	t.loading = false
+	if f := t.pendingSession; f != nil {
+		t.pendingSession = nil
+		a.restoreTab(t, *f)
+	}
 	a.takeFocus()
 	a.redraw()
 }
