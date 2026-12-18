@@ -181,11 +181,27 @@ if [ "$install" -eq 1 ]; then
             cp -p -- "$user_config/$file" "$data_dir/config/$file"
         fi
     done
+    # viva's packaging only writes the English Comment, so the installed menu
+    # entry takes its translation from the catalog the window already reads.
+    comment_zh=$(awk '
+        /^[[:space:]]*"mygo\.appDescription"[[:space:]]*:/ {
+            line = $0
+            sub(/^[^"]*"[^"]*"[^:]*:[[:space:]]*"/, "", line)
+            sub(/"[[:space:]]*,?[[:space:]]*$/, "", line)
+            print line
+            exit
+        }
+    ' "$root/locales/zh-Hans.json")
+    if [ -z "$comment_zh" ]; then
+        printf '  [ERR] locales/zh-Hans.json 里找不到 mygo.appDescription。\n' >&2
+        exit 1
+    fi
     cat >"$app_dir/sumi.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=sumi
 Comment=A lightweight native text editor with tabs, syntax highlighting, and a file tree
+Comment[zh_CN]=$comment_zh
 Exec="$app_dir/sumi" %U
 Icon=$app_dir/icon.png
 Terminal=false
