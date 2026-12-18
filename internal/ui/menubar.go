@@ -12,11 +12,7 @@ import (
 const (
 	menuBarHeight = float32(28)
 	menuBarPadX   = float32(6)
-	menuBarGap    = float32(2)
-	// A text button pads its label 14 pixels on each side; the extra room
-	// keeps a platform font a little wider than the reference metrics from
-	// clipping the label.
-	menuTriggerPad = float32(32)
+	menuLabelPad  = float32(7)
 )
 
 // menuBar is the row of menus at the top of the window, built from the
@@ -26,13 +22,13 @@ func menuBar(m *Model, s State, acts Actions) {
 	t := *ui.PageTheme()
 	var measure gfx.Canvas
 	x := menuBarPadX
-	ui.Row().FillWidth().Height(menuBarHeight).PadX(menuBarPadX).Gap(menuBarGap).Items(ui.Center).Background(t.Card).Children(func() {
+	ui.Row().FillWidth().Height(menuBarHeight).PadX(menuBarPadX).Gap(0).Items(ui.Center).Background(t.Card).Children(func() {
 		for i, g := range action.Groups {
 			label := i18n.T(string(g) + "Menu")
-			width := max(48, measure.TextWidthWeight(label, t.Metrics.FontSizeM, gfx.WeightMedium)+menuTriggerPad)
-			trigger := ui.Button(label).Text().Width(width)
+			width := measure.TextWidthWeight(label, t.Metrics.FontSizeM, gfx.WeightMedium) + 2*menuLabelPad
+			trigger := ui.Button(label).Text().PadX(4).MinWidth(0).Width(width).Height(menuBarHeight)
 			m.menuRects[i] = gfx.Rect{X: x, Y: 0, Width: width, Height: menuBarHeight}
-			x += width + menuBarGap
+			x += width
 			if trigger.Clicked() {
 				if m.menuOpen[i] {
 					m.menuOpen[i] = false

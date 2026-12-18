@@ -201,3 +201,37 @@ func TestSaveFailureKeepsEditsAndOutlastsConfirmation(t *testing.T) {
 		t.Fatal("save retry failed", a.message)
 	}
 }
+
+func TestRevealTabAndTreeFile(t *testing.T) {
+	a, d, path := openText(t, "abc")
+	other := filepath.Join(filepath.Dir(path), "另一个 #2.txt")
+	if err := os.WriteFile(other, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.NewFile()
+	d.Paint()
+	b, ok := findHit(d, filepath.Base(path))
+	if !ok {
+		t.Fatal("missing tab")
+	}
+	if err := d.ClickButton(b.X+10, b.Y+10, gfx.PointerButtonSecondary); err != nil {
+		t.Fatal(err)
+	}
+	d.Paint()
+	item, ok := findHit(d, i18n.T("revealFile"))
+	if !ok {
+		t.Fatal("missing reveal command")
+	}
+	if err := d.Click(item.X+10, item.Y+10); err != nil {
+		t.Fatal(err)
+	}
+	d.Paint()
+	if got, ok := d.LastRevealedPath(); !ok || got != path {
+		t.Fatalf("tab revealed %q, want %q", got, path)
+	}
+	a.showSide(filepath.Dir(path))
+	a.Do("sideReveal:" + other)
+	if got, ok := d.LastRevealedPath(); !ok || got != other {
+		t.Fatalf("tree revealed %q, want %q", got, other)
+	}
+}

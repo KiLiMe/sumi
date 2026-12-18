@@ -185,10 +185,9 @@ func (a *App) sideAction(id, path string) {
 			return
 		}
 		a.copyPathText(relative)
-	case "sideReveal", "sideShowFolder":
-		if id == "sideReveal" {
-			path = filepath.Dir(path)
-		}
+	case "sideReveal":
+		a.revealFile(path)
+	case "sideShowFolder":
 		if err := openPathInShell(path); err != nil {
 			a.say(err.Error())
 		}

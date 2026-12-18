@@ -144,9 +144,7 @@ var actions = map[string]func(*App){
 	},
 	"revealFile": func(a *App) {
 		if t := a.current(); t != nil && t.path != "" {
-			if err := openPathInShell(filepath.Dir(t.path)); err != nil {
-				a.say(err.Error())
-			}
+			a.revealFile(t.path)
 		}
 	},
 	"openSettingsFile": func(a *App) {
