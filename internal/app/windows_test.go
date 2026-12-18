@@ -101,3 +101,21 @@ func TestViewTogglesStayOutOfPreferences(t *testing.T) {
 		t.Fatal("view toggles did not update saved preferences")
 	}
 }
+
+func TestToolWithoutGlobalPosition(t *testing.T) {
+	saved := store.WindowBounds{X: 40, Y: 80, Width: 640, Height: 400}
+	w := toolWindow{invalid: new(vapp.Invalidator), bounds: saved}
+	c := vapp.Config{Width: 540, Height: 360, MinWidth: 440, MinHeight: 260}
+	w.configureGeometry(&c, nil)
+	if c.Origin != nil || c.Width != 640 || c.Height != 400 || c.OnResize == nil {
+		t.Fatal("size restoration requires no screen coordinates")
+	}
+	c.OnResize(gfx.Size{Width: 720, Height: 480})
+	c.OnResize(gfx.Size{})
+	w.invalid = new(vapp.Invalidator)
+	c.OnResize(gfx.Size{Width: 800, Height: 600})
+	saved.Width, saved.Height = 720, 480
+	if w.bounds != saved {
+		t.Fatalf("unexpected geometry: %+v", w.bounds)
+	}
+}

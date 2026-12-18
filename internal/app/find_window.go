@@ -24,6 +24,11 @@ func (a *App) showFindWindow(t *tab) {
 	if t.find.Replacing {
 		height = replaceHeight
 	}
+	// Without global window frames the GTK shell also lacks SetSize. Reserve
+	// room for replacement controls before the user switches modes.
+	if _, ok := a.win.Frame(); !ok {
+		height = replaceHeight
+	}
 	title := findTitle(t)
 	if w.win != nil {
 		w.setTitle(title)

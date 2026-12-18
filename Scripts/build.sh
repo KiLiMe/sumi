@@ -26,6 +26,8 @@ usage() {
                                 断言 viva.toml 里的版本就是这一串
 
 平台取自 go env GOOS / GOARCH。
+Linux 上可用 SUMI_LINUX_BACKEND=gtk 或 xcb 指定窗口后端。
+默认仅在 Wayland 桌面本机安装且检测到 GTK 3 时选用 gtk。
 EOF
 }
 
@@ -104,6 +106,26 @@ if [ "$goos" = "windows" ]; then
     exe="$exe.exe"
 fi
 
+# Only a local install knows its desktop. Keep distribution builds independent
+# of the display server and shared libraries on the build machine.
+build_flags=()
+if [ "$goos" = linux ]; then
+    backend=${SUMI_LINUX_BACKEND:-auto}
+    if [ "$backend" = auto ]; then
+        backend=xcb
+        if [ "$install" -eq 1 ] && [ -n "${WAYLAND_DISPLAY:-}" ] &&
+            { ldconfig -p 2>/dev/null | grep -F 'libgtk-3.so.0 ' >/dev/null || pkg-config --exists gtk+-3.0 2>/dev/null; }; then
+            backend=gtk
+        fi
+    fi
+    case "$backend" in
+        gtk) build_flags=(-tags vivagtk) ;;
+        xcb) ;;
+        *) printf '  [ERR] SUMI_LINUX_BACKEND 只支持 auto、gtk、xcb。\n' >&2; exit 2 ;;
+    esac
+    printf '  Linux 窗口后端：%s\n' "$backend"
+fi
+
 if [ "$clean" -eq 1 ] && [ -d "$build_dir" ]; then
     rm -rf -- "$build_dir"
 fi
@@ -118,11 +140,11 @@ if [ "$test" -eq 1 ]; then
         printf '  [ERR] 需要 gofmt：\n%s\n' "$unformatted" >&2
         exit 1
     fi
-    go vet ./... || {
+    go vet "${build_flags[@]}" ./... || {
         printf '  [ERR] go vet 失败。\n' >&2
         exit 1
     }
-    go test ./... || {
+    go test "${build_flags[@]}" ./... || {
         printf '  [ERR] 测试失败。\n' >&2
         exit 1
     }
@@ -138,7 +160,7 @@ if [ "$package" -eq 1 ]; then
             exit 1
             ;;
     esac
-    go tool viva package --target "$goos" --arch "$goarch" --format "$formats" -o "$root/dist" || {
+    go tool viva package "${build_flags[@]}" --target "$goos" --arch "$goarch" --format "$formats" -o "$root/dist" || {
         printf '  [ERR] 打包失败。\n' >&2
         exit 1
     }
@@ -147,7 +169,7 @@ if [ "$package" -eq 1 ]; then
 fi
 
 mkdir -p -- "$(dirname -- "$exe")"
-go tool viva build --target "$goos" --arch "$goarch" -o "$exe" || {
+go tool viva build "${build_flags[@]}" --target "$goos" --arch "$goarch" -o "$exe" || {
     printf '  [ERR] 编译失败。\n' >&2
     exit 1
 }

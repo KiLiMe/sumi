@@ -50,29 +50,49 @@ func toolOrigin(b store.WindowBounds, monitors []vapp.Monitor) *gfx.Point {
 	return nil
 }
 
-func (a *App) openTool(w *toolWindow, saved store.WindowBounds, c vapp.Config, draw, closeTool func()) bool {
-	if a.app == nil {
-		return true
-	}
+func (w *toolWindow) configureGeometry(c *vapp.Config, main *vapp.Window) {
+	saved, invalid := w.bounds, w.invalid
+	// Wayland leaves placement to the compositor and only reports sizes.
+	_, positioned := main.Frame()
 	if saved.Width >= c.MinWidth && saved.Height >= c.MinHeight && saved.Width <= 8192 && saved.Height <= 8192 {
-		monitors, _ := a.win.Monitors()
-		if origin := toolOrigin(saved, monitors); origin != nil {
-			c.Origin = origin
+		if positioned {
+			monitors, _ := main.Monitors()
+			c.Origin = toolOrigin(saved, monitors)
+		}
+		if !positioned || c.Origin != nil {
 			c.Width = saved.Width
 			c.Height = saved.Height
 		}
+	}
+	minWidth, minHeight := float32(c.MinWidth), float32(c.MinHeight)
+	if !positioned {
+		c.OnResize = func(size gfx.Size) {
+			if w.invalid != invalid || size.Width < minWidth || size.Height < minHeight {
+				return
+			}
+			if w.win != nil && (w.win.Maximized() || w.win.Fullscreen()) {
+				return
+			}
+			w.bounds.Width, w.bounds.Height = int(size.Width), int(size.Height)
+		}
+	}
+	c.OnFrameChange = func(f gfx.Rect) {
+		if w.invalid == invalid && f.Width >= minWidth && f.Height >= minHeight {
+			w.bounds = store.WindowBounds{X: int(f.X), Y: int(f.Y), Width: int(f.Width), Height: int(f.Height)}
+		}
+	}
+}
+
+func (a *App) openTool(w *toolWindow, saved store.WindowBounds, c vapp.Config, draw, closeTool func()) bool {
+	if a.app == nil {
+		return true
 	}
 	c.Class = "com.sumi.desktop"
 	c.Icon = a.icon
 	invalid := new(vapp.Invalidator)
 	c.Invalidator = invalid
 	*w = toolWindow{invalid: invalid, title: c.Title, bounds: saved}
-	minWidth, minHeight := float32(c.MinWidth), float32(c.MinHeight)
-	c.OnFrameChange = func(f gfx.Rect) {
-		if w.invalid == invalid && f.Width >= minWidth && f.Height >= minHeight {
-			w.bounds = store.WindowBounds{X: int(f.X), Y: int(f.Y), Width: int(f.Width), Height: int(f.Height)}
-		}
-	}
+	w.configureGeometry(&c, a.win)
 	c.OnClosed = func() {
 		if w.invalid == invalid {
 			w.win = nil

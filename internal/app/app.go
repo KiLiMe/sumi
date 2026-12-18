@@ -9,7 +9,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"sync"
 	"time"
@@ -149,12 +148,6 @@ func loadWindowIcon() (vapp.WindowIcon, error) {
 
 // Run starts the editor and blocks until its window closes.
 func Run() {
-	// Under XWayland the GTK shell's X11 backend is the one that receives
-	// pointer, keyboard and input-method events reliably; an explicit choice
-	// in the environment is kept.
-	if runtime.GOOS == "linux" && os.Getenv("GDK_BACKEND") == "" && os.Getenv("DISPLAY") != "" {
-		os.Setenv("GDK_BACKEND", "x11")
-	}
 	a := newApp()
 	a.loadSettings()
 	if a.settings.Language != "" {
