@@ -1,4 +1,10 @@
 {
+  "advancedFind": "Advanced search",
+  "copyRelative": "Copy Relative Path",
+  "collapseSide": "Collapse All",
+  "copied": "Copied",
+  "saved": "Saved",
+  "showFolder": "Open Folder in File Manager",
   "aboutApp": "About sumi",
   "aboutVersion": "Version {version}",
   "appName": "sumi",
@@ -64,6 +70,7 @@
   "openFailed": "Could not open {path}",
   "openFile": "Open File…",
   "openFolder": "Open Folder…",
+  "openTabs": "Open Tabs",
   "openSession": "Open Session…",
   "openSettingsFile": "Open settings file",
   "overwrite": "Overwrite",

@@ -13,29 +13,32 @@ import (
 // the catalog's order, so the catalog stays the one place that says where an
 // action sits.
 var toolbarIcons = map[string]gfx.Icon{
-	"newFile":    NewFile,
-	"openFile":   OpenFile,
-	"saveFile":   SaveFile,
-	"reloadFile": ReloadFile,
-	"undo":       Undo,
-	"redo":       Redo,
-	"cut":        Cut,
-	"copy":       Copy,
-	"paste":      Paste,
+	"newFile":      NewFile,
+	"openFile":     OpenFile,
+	"saveFile":     SaveFile,
+	"saveAllFiles": saveAllIcon,
+	"reloadFile":   ReloadFile,
+	"find":         findIconGlyph,
+	"replace":      replaceIcon,
+	"undo":         Undo,
+	"redo":         Redo,
+	"cut":          Cut,
+	"copy":         Copy,
+	"paste":        Paste,
 }
 
 // toolbar is the row of icon buttons under the menu bar.
 func toolbar(s State, acts Actions) {
 	t := *ui.PageTheme()
-	ui.Row().FillWidth().Height(32).PadX(6).Gap(1).Items(ui.Center).Background(t.Card).Children(func() {
+	ui.Row().FillWidth().Height(36).PadX(6).Gap(2).Items(ui.Center).Background(t.Card).Children(func() {
 		group := action.Group("")
 		for _, act := range action.All {
 			icon, ok := toolbarIcons[act.ID]
 			if !ok {
 				continue
 			}
-			if group != "" && act.Group != group {
-				ui.Row().Width(1).Height(16).Background(t.Border).MarginX(4)
+			if group != "" && (act.Group != group || act.ID == "cut") {
+				ui.Row().Width(1).Height(16).Background(t.Border).MarginX(6)
 			}
 			group = act.Group
 			toolButton(t, icon, i18n.T(act.ID), displayChord(act.Key), !enabled(s, act.ID), func() {
@@ -53,7 +56,7 @@ func toolButton(t gfx.Theme, icon gfx.Icon, label, keys string, disabled bool, o
 	if keys != "" {
 		tip += "  " + keys
 	}
-	btn := ui.Button(label).Ghost().IconOnly().Tooltip(tip).Disabled(disabled).Children(func() {
+	btn := ui.Button(tip).Ghost().IconOnly().Width(28).Height(28).Pad(5).Radius(4).Tooltip(tip).Disabled(disabled).Children(func() {
 		color := t.Foreground
 		if disabled {
 			color = t.MutedForeground

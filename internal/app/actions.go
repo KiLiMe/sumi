@@ -36,6 +36,8 @@ func (a *App) Do(id string) {
 		a.SetEncoding(codec.Encoding(arg))
 	case "language":
 		a.SetLanguage(arg)
+	case "sideCopyName", "sideCopyPath", "sideCopyRelative", "sideReveal", "sideShowFolder":
+		a.sideAction(prefix, arg)
 	case "sideRow":
 		a.SideRow(arg)
 	case "setting":
@@ -127,12 +129,12 @@ var actions = map[string]func(*App){
 	"lastTab":        (*App).LastTab,
 	"copyName": func(a *App) {
 		if t := a.current(); t != nil && t.path != "" {
-			_ = clipboardWrite(filepath.Base(t.path))
+			a.copyPathText(filepath.Base(t.path))
 		}
 	},
 	"copyPath": func(a *App) {
 		if t := a.current(); t != nil && t.path != "" {
-			_ = clipboardWrite(t.path)
+			a.copyPathText(t.path)
 		}
 	},
 	"revealFile": func(a *App) {
@@ -151,7 +153,7 @@ var actions = map[string]func(*App){
 	},
 	"copySettingsPath": func(a *App) {
 		if a.settingsFile != "" {
-			_ = clipboardWrite(a.settingsFile)
+			a.copyPathText(a.settingsFile)
 		}
 	},
 
@@ -160,6 +162,7 @@ var actions = map[string]func(*App){
 	"toggleLineNumbers": (*App).ToggleLineNumbers,
 	"toggleWhitespace":  (*App).ToggleWhitespace,
 	"toggleSide":        (*App).ToggleSide,
+	"collapseSide":      (*App).collapseSide,
 	"refreshSide":       (*App).RefreshSide,
 	"toggleFullScreen":  (*App).ToggleFullScreen,
 	"commandPalette":    (*App).TogglePalette,

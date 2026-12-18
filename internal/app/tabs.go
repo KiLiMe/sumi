@@ -255,6 +255,10 @@ func (a *App) newTab(path, title string, doc codec.Decoded) *tab {
 // out. Typing and Backspace/Delete come from the platform text service.
 func (a *App) editorKey(t *tab) func(gfx.KeyEvent) gfx.EventResult {
 	return func(ev gfx.KeyEvent) gfx.EventResult {
+		if ev.Key == gfx.KeyEscape && !ev.Release && t.find.Open && !t.find.Advanced {
+			a.closeFindDialog(t)
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
 		if t.readOnly || ev.Release {
 			return gfx.EventResult{}
 		}
@@ -382,7 +386,12 @@ func (a *App) saveAsync(t *tab, path string, done func(bool)) {
 func (a *App) writeTab(t *tab, path string) bool {
 	a.backUp(path)
 	if err := sys.WriteText(path, withEnding(t.doc.String(), t.ending), t.enc); err != nil {
-		a.say(i18n.F("saveFailed", map[string]any{"path": path}))
+		detail := err
+		// A failed atomic rename may contain the temporary filename.
+		for cause := errors.Unwrap(err); cause != nil; cause = errors.Unwrap(cause) {
+			detail = cause
+		}
+		a.sayError(i18n.F("saveFailed", map[string]any{"path": path}) + " — " + detail.Error())
 		return false
 	}
 	t.markSaved()
@@ -391,7 +400,7 @@ func (a *App) writeTab(t *tab, path string) bool {
 		a.stamp(t)
 	}
 	a.message = ""
-	a.redraw()
+	a.confirm(i18n.T("saved") + " · " + filepath.Base(path))
 	return true
 }
 

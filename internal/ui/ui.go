@@ -142,7 +142,9 @@ type State struct {
 	Tabs    []Tab
 	Active  int
 	// Message is the line the app has to say, "" for none.
-	Message string
+	Message      string
+	MessageError bool
+	Confirmation string
 	// Encodings are the encodings the bar offers.
 	Encodings []string
 	// Theme is "light", "dark", or "" for the system's appearance, and Dark
@@ -206,6 +208,7 @@ type Model struct {
 	focusPending   bool
 	palette        codePalette
 	statusOpen     [statusChoiceCount]bool
+	tabMenuOpen    bool
 	tabFront       string
 	tabViewport    float32
 	tabIndex       int
@@ -235,6 +238,10 @@ func (m *Model) Draw(s State, acts Actions) {
 			tabStrip(m, s, acts)
 		} else {
 			m.tabFront = ""
+			m.tabMenuOpen = false
+		}
+		if tab, ok := activeTab(s); ok && tab.Find != nil && tab.Find.Open && !tab.Find.Advanced {
+			findBar(tab, s, acts)
 		}
 		body := func() {
 			tab, ok := activeTab(s)
@@ -265,7 +272,7 @@ func (m *Model) Draw(s State, acts Actions) {
 		if tab, ok := activeTab(s); ok && !tab.Loading {
 			statusBar(m, s, tab, acts)
 		}
-		if tab, ok := activeTab(s); ok && tab.Find != nil && tab.Find.Open {
+		if tab, ok := activeTab(s); ok && tab.Find != nil && tab.Find.Open && tab.Find.Advanced {
 			findDialog(tab, s, acts)
 		}
 		if s.SettingsOpen != nil {
@@ -310,15 +317,10 @@ func (m *Model) shortcuts(s State, acts Actions) {
 	if s.SettingsOpen != nil && *s.SettingsOpen {
 		return
 	}
-	findOpen := false
-	for _, tab := range s.Tabs {
-		if tab.Find != nil && tab.Find.Open {
-			findOpen = true
-			break
-		}
-	}
+	tab, ok := activeTab(s)
+	advanced := ok && tab.Find != nil && tab.Find.Open && tab.Find.Advanced
 	for _, act := range action.All {
-		if findOpen && !findDialogShortcut(act.ID) {
+		if advanced && !findDialogShortcut(act.ID) {
 			continue
 		}
 		mods, key, ok := chord(act.Key)

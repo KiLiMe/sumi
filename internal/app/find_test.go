@@ -59,6 +59,7 @@ func TestFindDialogLayoutAndFocus(t *testing.T) {
 	if !f.Open || f.Replacing {
 		t.Fatalf("Ctrl+F gave open %v replacing %v", f.Open, f.Replacing)
 	}
+	clickButton(t, driver, i18n.T("advancedFind"))
 	for _, key := range []string{"searchMatchCase", "searchWholeWord", "searchWordStart", "searchRegexp", "searchRegexDotAll",
 		"searchTransformBackslashes", "searchWildcard", "searchNoWrap", "searchCloseAfter", "searchMonospace"} {
 		if _, ok := roleHit(driver, i18n.T(key), vgfx.RoleCheckbox); !ok {
@@ -86,7 +87,7 @@ func TestFindDialogLayoutAndFocus(t *testing.T) {
 	}
 	driver.Paint()
 	if !f.Open || !f.Replacing {
-		t.Fatal("switch to replace did not keep the dialog open as replace")
+		t.Fatalf("switch to replace open=%v advanced=%v replace=%v", f.Open, f.Advanced, f.Replacing)
 	}
 	for _, key := range []string{"searchReplace", "searchReplaceAll", "searchReplaceInSelection"} {
 		if _, ok := roleHit(driver, i18n.T(key), vgfx.RoleButton); !ok {
@@ -151,6 +152,7 @@ func TestFindDialogWrapAndNoWrap(t *testing.T) {
 		t.Fatalf("backward wrap: selection %d notice %q", a.current().doc.Selection().Start, f.Notice)
 	}
 	// With Don't wrap around on, the search stops at the ends.
+	clickButton(t, driver, i18n.T("advancedFind"))
 	clickRole(t, driver, i18n.T("searchNoWrap"), vgfx.RoleCheckbox)
 	if !f.NoWrap {
 		t.Fatal("Don't wrap around did not check")
@@ -182,6 +184,7 @@ func TestFindDialogOptions(t *testing.T) {
 	if got := len(f.Session.Matches()); got != 4 {
 		t.Fatalf("plain matches %d", got)
 	}
+	clickButton(t, driver, i18n.T("advancedFind"))
 	clickRole(t, driver, i18n.T("searchWordStart"), vgfx.RoleCheckbox)
 	driver.Paint()
 	if got := len(f.Session.Matches()); got != 3 {
@@ -241,6 +244,7 @@ func TestFindTransformBackslashesAndWildcard(t *testing.T) {
 	if got := len(f.Session.Matches()); got != 1 {
 		t.Fatalf("literal backslash matches %d, want 1", got)
 	}
+	clickButton(t, driver, i18n.T("advancedFind"))
 	clickRole(t, driver, i18n.T("searchTransformBackslashes"), vgfx.RoleCheckbox)
 	driver.Paint()
 	if got := len(f.Session.Matches()); got != 1 || selectionText(a.current()) != "one\ntwo" {
@@ -320,6 +324,7 @@ func TestReplaceInSelectionAndSelectionOnly(t *testing.T) {
 	setFindQuery(t, a, "one")
 	setFindReplacement(t, a, "1")
 	driver.Paint()
+	clickButton(t, driver, i18n.T("advancedFind"))
 	clickButton(t, driver, i18n.T("searchReplaceInSelection"))
 	driver.Paint()
 	if got := t0.doc.String(); got != "1 two 1\none\n" {
@@ -337,6 +342,7 @@ func TestReplaceInSelectionAndSelectionOnly(t *testing.T) {
 	}
 	setFindQuery(t, a, "one")
 	driver.Paint()
+	clickButton(t, driver, i18n.T("advancedFind"))
 	clickRole(t, driver, i18n.T("searchSelectionScope"), vgfx.RoleCheckbox)
 	driver.Paint()
 	if !f.Session.Scoped {
@@ -360,6 +366,7 @@ func TestFindAllAndCloseAfter(t *testing.T) {
 	driver.Paint()
 	setFindQuery(t, a, "one")
 	driver.Paint()
+	clickButton(t, driver, i18n.T("advancedFind"))
 	clickButton(t, driver, i18n.T("searchFindAll"))
 	driver.Paint()
 	if f.Notice != i18n.F("searchFound", map[string]any{"count": 3}) {
@@ -398,6 +405,7 @@ func TestFindHistoryAndRememberedOptions(t *testing.T) {
 		t.Fatalf("history choice set query %q", got)
 	}
 	// Options are remembered in settings when checked.
+	clickButton(t, driver, i18n.T("advancedFind"))
 	clickRole(t, driver, i18n.T("searchMatchCase"), vgfx.RoleCheckbox)
 	driver.Paint()
 	if !a.settings.Search.CaseSensitive {
@@ -530,6 +538,7 @@ func TestFindHistoryMenuAndModalClose(t *testing.T) {
 	if got := f.Session.Query.String(); got != "one" {
 		t.Fatalf("history menu choice gave %q", got)
 	}
+	clickButton(t, driver, i18n.T("advancedFind"))
 	// The modal's own close button closes the dialog and gives the keyboard to
 	// the editor.
 	closeHit, ok := roleHit(driver, "Close dialog", vgfx.RoleButton)
@@ -544,7 +553,7 @@ func TestFindHistoryMenuAndModalClose(t *testing.T) {
 	if f.Open {
 		t.Fatal("modal close button left the dialog open")
 	}
-	if a.hadFind {
+	if f.Advanced {
 		t.Fatal("dialog close was not reconciled")
 	}
 	if err := driver.Type("X"); err != nil {

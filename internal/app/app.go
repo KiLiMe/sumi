@@ -60,7 +60,11 @@ type App struct {
 	// closedPaths are the files recently closed, newest last, for Reopen.
 	closedPaths []string
 	// message is what the window says, "" for nothing.
-	message string
+	message           string
+	messageError      bool
+	confirmation      string
+	confirmationUntil time.Time
+	confirmationTimer *time.Timer
 
 	// side is the file tree beside the editor, and sideSplit the divider
 	// that gives it its width.
@@ -90,10 +94,6 @@ type App struct {
 
 	// focusToken changes when the editor should take the keyboard.
 	focusToken int
-
-	// hadFind says the find dialog was open in the previous frame, so a close
-	// the modal made on its own is noticed and the keyboard goes back.
-	hadFind bool
 
 	// hadSettings remembers the settings page was in front last frame, so
 	// closing it gives the keyboard back to the editor.
@@ -261,7 +261,7 @@ func (a *App) state() uiw.State {
 	}
 	tabs := make([]uiw.Tab, len(a.tabs))
 	for i, t := range a.tabs {
-		if t.find.Sync(t.doc) {
+		if i == a.active && t.find.Sync(t.doc) {
 			t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
 		}
 		tabs[i] = uiw.Tab{
@@ -313,6 +313,8 @@ func (a *App) state() uiw.State {
 		Tabs:            tabs,
 		Active:          a.active,
 		Message:         a.message,
+		MessageError:    a.messageError,
+		Confirmation:    a.currentConfirmation(),
 		Encodings:       encodingNames,
 		Theme:           a.settings.Theme,
 		Dark:            a.systemDark(),
@@ -346,15 +348,6 @@ func (a *App) systemDark() bool {
 		return false
 	}
 	return vapp.SystemAppearance() == window.AppearanceDark
-}
-
-// say shows line in the status bar until the next message, and logs it: a
-// line that went by too fast, or that a crash took away, is still there to
-// read afterwards.
-func (a *App) say(line string) {
-	log.Print(line)
-	a.message = line
-	a.redraw()
 }
 
 // redraw asks the window for a frame.

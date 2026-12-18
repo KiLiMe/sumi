@@ -89,6 +89,7 @@ func (a *App) openFind(replacing bool) {
 		t.find.Notice = ""
 		t.find.FindHistoryOpen, t.find.ReplaceHistoryOpen = false, false
 		t.find.FocusQuery = true
+		t.find.QueryField.Select(0, t.find.Session.Query.RuneCount())
 		a.redraw()
 		return
 	}
@@ -116,7 +117,8 @@ func (a *App) openFind(replacing bool) {
 	t.find.FindHistoryOpen, t.find.ReplaceHistoryOpen = false, false
 	t.find.FocusQuery = true
 	t.find.FocusReplacement = false
-	a.hadFind = true
+	t.find.QueryField.Select(0, t.find.Session.Query.RuneCount())
+
 	if t.find.Requery(t.doc) {
 		t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
 	}
@@ -130,7 +132,7 @@ func (a *App) closeFindDialog(t *tab) {
 	}
 	t.find.CloseDialog()
 	a.storeFindOptions(t)
-	a.hadFind = false
+	a.restoreEditorFocus()
 	a.redraw()
 }
 
@@ -141,20 +143,9 @@ func (a *App) FindClose() { a.closeFindDialog(a.current()) }
 // close button or a press on the scrim of the modal does, and gives the
 // keyboard back to the editor.
 func (a *App) reconcileFind() {
-	t := a.current()
-	if t != nil && t.find.Open {
-		a.hadFind = true
-		return
+	if t := a.current(); t != nil && t.find.Advanced && !t.find.Open {
+		a.closeFindDialog(t)
 	}
-	if !a.hadFind {
-		return
-	}
-	a.hadFind = false
-	if t != nil {
-		t.find.CloseDialog()
-		a.storeFindOptions(t)
-	}
-	a.restoreEditorFocus()
 }
 
 // FindNext and FindPrevious step through the matches of the query. With the
@@ -316,6 +307,9 @@ func (a *App) FindReplaceInSelection() {
 		return
 	}
 	t.find.Sync(t.doc)
+	if !t.find.HasSelection {
+		return
+	}
 	t.find.Notice = ""
 	t.find.FocusQuery = true
 	count, edit := t.find.Session.ReplaceAllInRange(t.doc, t.find.SelectionScope)
@@ -514,7 +508,7 @@ func (a *App) GoToLine() {
 	if t == nil || t.loading {
 		return
 	}
-	t.find.Open = false
+	t.find.CloseDialog()
 	t.find.GotoOpen = true
 	t.find.Goto = ""
 	t.find.GotoInvalid = false

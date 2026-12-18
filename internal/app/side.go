@@ -149,6 +149,43 @@ func (a *App) SideRow(path string) {
 	a.redraw()
 }
 
+func (a *App) collapseSide() {
+	for dir := range a.side.open {
+		if dir != a.side.root {
+			delete(a.side.open, dir)
+		}
+	}
+	a.redraw()
+}
+
+// A tree command targets the row under the pointer, even when another
+// document is active. In particular it must not open a tab to copy a path.
+func (a *App) sideAction(id, path string) {
+	if path == "" || a.side.root == "" {
+		return
+	}
+	switch id {
+	case "sideCopyName":
+		a.copyPathText(filepath.Base(path))
+	case "sideCopyPath":
+		a.copyPathText(path)
+	case "sideCopyRelative":
+		relative, err := filepath.Rel(a.side.root, path)
+		if err != nil {
+			a.say(err.Error())
+			return
+		}
+		a.copyPathText(relative)
+	case "sideReveal", "sideShowFolder":
+		if id == "sideReveal" {
+			path = filepath.Dir(path)
+		}
+		if err := openPathInShell(path); err != nil {
+			a.say(err.Error())
+		}
+	}
+}
+
 // RefreshSide reads the folders of the tree again.
 func (a *App) RefreshSide() {
 	if a.side.root == "" {

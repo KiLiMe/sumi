@@ -19,6 +19,12 @@ func tabStrip(m *Model, s State, acts Actions) {
 	const gap = 1
 	ui.Row().FillWidth().Height(30).PadX(inset).Gap(gap).Items(ui.Center).Background(t.Card).Children(func() {
 		viewport := ui.PageBounds().Width - 2*inset - newWidth - gap
+		overflow := float32(len(s.Tabs)*tabWidth) > viewport
+		if overflow {
+			viewport -= newWidth + gap
+		} else {
+			m.tabMenuOpen = false
+		}
 		strip := ui.Scroll().Sideways().Scrollbars().ScrollbarSize(3).Grow(1).Height(30)
 		// Reveal on selection and resize only, so manual scrolling stays put.
 		if tab, ok := activeTab(s); ok && (m.tabFront != tab.Key || m.tabIndex != s.Active || m.tabViewport != viewport) {
@@ -34,6 +40,25 @@ func tabStrip(m *Model, s State, acts Actions) {
 				}
 			})
 		})
+		if overflow {
+			label := i18n.T("openTabs")
+			list := ui.Button(label).Ghost().IconOnly().Width(newWidth).Shrink(0).Tooltip(label).Children(func() { ui.Icon(chevronDown).Size(15, 15) })
+			if list.Clicked() {
+				m.tabMenuOpen = !m.tabMenuOpen
+			}
+			ui.Menu(list, &m.tabMenuOpen, func(menu *ui.MenuItems) {
+				for i, tab := range s.Tabs {
+					title := tab.Title
+					if tab.Modified {
+						title = "• " + title
+					}
+					if menu.Item(title).Chosen(i == s.Active).Clicked() {
+						m.tabMenuOpen = false
+						acts.SelectTab(i)
+					}
+				}
+			})
+		}
 		label := i18n.T("newFile")
 		newTab := ui.Button(label).Ghost().IconOnly().Width(newWidth).Shrink(0).Label(label).Tooltip(label).Children(func() {
 			ui.Icon(NewTab).Size(14, 14)
@@ -55,16 +80,20 @@ func tabButton(s State, acts Actions, i int, tab Tab) {
 		row = row.Background(t.Background)
 	}
 	row.Children(func() {
-		title := tab.Title
 		if tab.Modified {
-			title = "• " + title
+			ui.Text("•").Width(9).Color(t.Primary)
 		}
 		tip := tab.Path
 		if tip == "" {
 			tip = tab.Title
 		}
 		btn := ui.ButtonBase(tab.Title).Grow(1).Height(26).Clip().Label(tab.Title).Tooltip(tip).Children(func() {
-			ui.Text(title).FillWidth().Ellipsis().FontSize(12).Color(t.Foreground)
+			title := ui.Text(tab.Title).FillWidth().Ellipsis().FontSize(12)
+			if front {
+				title.Bold().Color(t.Primary)
+			} else {
+				title.Color(t.Foreground)
+			}
 		})
 		if btn.Clicked() {
 			acts.SelectTab(i)

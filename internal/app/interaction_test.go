@@ -127,6 +127,7 @@ func TestCompactReplaceScroll(t *testing.T) {
 	}
 	a.Replace()
 	d.Paint()
+	clickButton(t, d, i18n.T("advancedFind"))
 	d.Advance(time.Second)
 	if err := d.Scroll(gfx.ScrollEvent{X: 310, Y: 165, DeltaY: 500}); err != nil {
 		t.Fatal(err)

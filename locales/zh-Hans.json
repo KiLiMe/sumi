@@ -1,4 +1,10 @@
 {
+  "advancedFind": "高级查找",
+  "copyRelative": "复制相对路径",
+  "collapseSide": "全部折叠",
+  "copied": "已复制",
+  "saved": "已保存",
+  "showFolder": "在文件管理器中打开文件夹",
   "aboutApp": "关于 sumi",
   "aboutVersion": "版本 {version}",
   "appName": "sumi",
@@ -64,6 +70,7 @@
   "openFailed": "打不开 {path}",
   "openFile": "打开文件…",
   "openFolder": "打开文件夹…",
+  "openTabs": "已打开的标签",
   "openSession": "打开会话…",
   "openSettingsFile": "打开配置文件",
   "overwrite": "覆盖",

@@ -38,6 +38,11 @@ type Session struct {
 	}
 }
 
+// TextChanged distinguishes an editor edit from a new query on the same text.
+func (session *Session) TextChanged(value string) bool {
+	return session.seen.valid && session.seen.value != value
+}
+
 // Update searches value for the query if the query, the options, the scope or
 // the value are not the ones the matches are of, and reports whether it did.
 // It costs a string comparison when nothing changed, so a paint can call it.
