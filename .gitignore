@@ -8,8 +8,11 @@ mygo_windows_*.syso
 /locales.ts
 # 本地构建的裸 exe（脚本出的是 build/ 下的，已挡住）；*.exe 也挡住误放的
 *.exe
-# refs/ 的忽略由 refs/.gitignore 自己管：那里只挡第三方克隆，
-# 放行 refs/AGENTS.md 与让 ./... 跳过 refs/ 的空 go.mod。
+# _refs/ 只收第三方参考仓库的浅克隆：只放行说明与自身的忽略规则。
+# Go 工具链本来就跳过 _ 开头的目录，./... 不会走进去。
+/_refs/*
+!/_refs/AGENTS.md
+!/_refs/.gitignore
 
 # 上层目录有自己的 go.work（不包含本模块），这里放一个只 use 自己的，
 # 让 go build/test ./... 在本地照常跑；不进版本库。
