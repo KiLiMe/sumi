@@ -38,6 +38,7 @@ func searchSettingsOf(f *uiw.FindState) store.SearchSettings {
 		Wildcard:             o.Wildcard,
 		NoWrap:               f.NoWrap,
 		CloseAfter:           f.CloseAfter,
+		CloseAfterReplace:    f.CloseAfterReplace,
 		Monospace:            f.Monospace,
 	}
 }
@@ -61,7 +62,7 @@ func (a *App) storeFindOptions(t *tab) {
 // loadFindOptions puts the remembered options into the tab's dialog state.
 func (a *App) loadFindOptions(t *tab) {
 	s := a.settings.Search
-	t.find.LoadOptions(searchOptionsFromSettings(s), s.NoWrap, s.CloseAfter, s.Monospace)
+	t.find.LoadOptions(searchOptionsFromSettings(s), s.NoWrap, s.CloseAfter, s.CloseAfterReplace, s.Monospace)
 }
 
 // Find opens the find dialog of the tab in front.
@@ -88,6 +89,7 @@ func (a *App) openFind(replacing bool) {
 		}
 	}
 	f := &t.find
+	f.Help = ""
 	f.Replacing = replacing
 	f.ReplaceInitialized = f.ReplaceInitialized || replacing
 	f.Notice = ""
@@ -187,7 +189,7 @@ func (a *App) findStep(t *tab, forward bool) {
 	} else if !t.find.Session.Empty() && t.find.Session.Err() == nil {
 		t.find.Notice = i18n.T("searchNotFound")
 	}
-	if t.find.CloseAfter && !t.find.Session.Empty() && t.find.Session.Err() == nil {
+	if !t.find.Replacing && t.find.CloseAfter && !t.find.Session.Empty() && t.find.Session.Err() == nil {
 		a.closeFindDialog(t)
 		return
 	}
@@ -218,7 +220,7 @@ func (a *App) FindAll() {
 	default:
 		t.find.Notice = i18n.F("searchFound", map[string]any{"count": count})
 	}
-	if t.find.CloseAfter {
+	if !t.find.Replacing && t.find.CloseAfter {
 		a.closeFindDialog(t)
 		return
 	}
@@ -253,7 +255,7 @@ func (a *App) FindReplace() {
 			t.find.Notice = wrapNotice(true)
 		}
 	}
-	if t.find.CloseAfter && !t.find.Session.Empty() && t.find.Session.Err() == nil {
+	if t.find.CloseAfterReplace && !t.find.Session.Empty() && t.find.Session.Err() == nil {
 		a.closeFindDialog(t)
 		return
 	}
@@ -279,7 +281,7 @@ func (a *App) FindReplaceAll() {
 	} else if !t.find.Session.Empty() && t.find.Session.Err() == nil {
 		t.find.Notice = i18n.T("searchNotFound")
 	}
-	if t.find.CloseAfter && !t.find.Session.Empty() && t.find.Session.Err() == nil {
+	if t.find.CloseAfterReplace && !t.find.Session.Empty() && t.find.Session.Err() == nil {
 		a.closeFindDialog(t)
 		return
 	}
@@ -309,7 +311,7 @@ func (a *App) FindReplaceInSelection() {
 	} else if !t.find.Session.Empty() && t.find.Session.Err() == nil {
 		t.find.Notice = i18n.T("searchNotFound")
 	}
-	if t.find.CloseAfter && !t.find.Session.Empty() && t.find.Session.Err() == nil {
+	if t.find.CloseAfterReplace && !t.find.Session.Empty() && t.find.Session.Err() == nil {
 		a.closeFindDialog(t)
 		return
 	}

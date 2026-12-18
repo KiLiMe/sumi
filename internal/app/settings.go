@@ -110,18 +110,6 @@ var prefs = []pref{
 		group:  "settingsEditor",
 	},
 	{
-		name: "wrap", kind: uiw.SettingSwitch, label: "settingWrap",
-		bindBool: func(s *store.Settings) *bool { return &s.Wrap },
-	},
-	{
-		name: "lineNumbers", kind: uiw.SettingSwitch, label: "settingLineNumbers",
-		bindBool: func(s *store.Settings) *bool { return &s.LineNumbers },
-	},
-	{
-		name: "showWhitespace", kind: uiw.SettingSwitch, label: "settingWhitespace",
-		bindBool: func(s *store.Settings) *bool { return &s.ShowWhitespace },
-	},
-	{
 		name: "resumeSession", kind: uiw.SettingSwitch, label: "settingResume",
 		group:    "settingsFiles",
 		bindBool: func(s *store.Settings) *bool { return &s.ResumeSession },
@@ -185,7 +173,7 @@ func (a *App) OpenSettings() {
 	a.redraw()
 }
 
-// changeSetting applies what the page or the menu sent: a field turns a
+// changeSetting applies what the page sent: a field turns a
 // switch over, and a field with a direction steps a number or a choice. The
 // settings take the change and settings.json keeps it.
 func (a *App) changeSetting(msg string) {

@@ -587,3 +587,59 @@ func TestReplaceClipboardTemplate(t *testing.T) {
 		t.Fatalf("replacement field changed to %q", got)
 	}
 }
+
+func TestSearchHelpInBothModes(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		a, _, _ := openText(t, "abc-12")
+		a.openFind(replace)
+		f := &a.current().find
+		f.QueryField.SetText(`(\w+)-(\d+)`)
+		f.ReplacementField.SetText(`$2:$1`)
+		d := toolDriver(t, a, a.findPage, 540, 360)
+		topics := []string{"helpRegexp", "helpEscapes", "helpWildcard"}
+		if replace {
+			topics = append(topics, "helpReplacement")
+		}
+		for i, topic := range topics {
+			clickButton(t, d, i18n.T(topic))
+			d.Paint()
+			if f.Help != topic {
+				t.Fatalf("expected %s help", topic)
+			}
+			if i%2 == 0 {
+				if err := d.Key(vgfx.KeyEscape, 0); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				clickButton(t, d, i18n.T("helpBack"))
+			}
+			d.Paint()
+			if f.Help != "" || !f.Open || f.Replacing != replace || f.Session.Query.String() != `(\w+)-(\d+)` || f.Session.Replacement.String() != `$2:$1` {
+				t.Fatalf("%s lost dialog state", topic)
+			}
+		}
+	}
+}
+
+func TestSeparateCloseAfterReplace(t *testing.T) {
+	a, _, _ := openText(t, "one one")
+	a.Replace()
+	d := toolDriver(t, a, a.findPage, 540, 360)
+	setFindQuery(t, a, "one")
+	setFindReplacement(t, a, "two")
+	d.Paint()
+	clickRole(t, d, i18n.T("searchCloseAfterReplace"), vgfx.RoleCheckbox)
+	d.Paint()
+	a.FindNext()
+	if !a.current().find.Open {
+		t.Fatal("navigation closed replace window")
+	}
+	a.FindReplaceAll()
+	if a.current().find.Open || a.current().doc.String() != "two two" {
+		t.Fatal("replace all did not close")
+	}
+	a.Find()
+	if a.current().find.CloseAfter || !a.current().find.CloseAfterReplace {
+		t.Fatal("mode preferences not independent")
+	}
+}

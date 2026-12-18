@@ -17,6 +17,7 @@ import (
 // frames: the search session that holds the two fields, the options and the
 // matches, and what the dialog shows.
 type FindState struct {
+	Help      string
 	Open      bool
 	Replacing bool
 	GotoOpen  bool
@@ -41,9 +42,10 @@ type FindState struct {
 	FocusReplacement bool
 	FocusGoto        bool
 	// NoWrap, CloseAfter and Monospace are the dialog's behavioural options.
-	NoWrap     bool
-	CloseAfter bool
-	Monospace  bool
+	NoWrap            bool
+	CloseAfter        bool
+	CloseAfterReplace bool
+	Monospace         bool
 	// SelectionScope is the selection the editor held when the dialog opened,
 	// in bytes: what Selection only and In Selection work on. HasSelection
 	// says there was one.
@@ -59,9 +61,10 @@ type FindState struct {
 
 // LoadOptions sets the dialog's options from the remembered ones and settles
 // what the next change of options is compared against.
-func (f *FindState) LoadOptions(options search.Options, noWrap, closeAfter, monospace bool) {
+func (f *FindState) LoadOptions(options search.Options, noWrap, closeAfter, closeAfterReplace, monospace bool) {
 	f.Session.Options = options
-	f.NoWrap, f.CloseAfter, f.Monospace = noWrap, closeAfter, monospace
+	f.NoWrap, f.Monospace = noWrap, monospace
+	f.CloseAfter, f.CloseAfterReplace = closeAfter, closeAfterReplace
 	f.lastOptions = options
 }
 
@@ -155,6 +158,7 @@ func (f *FindState) Requery(ed *text.Editor) bool {
 // opening: notices, open menus and the captured selection. The two fields and
 // the options stay, as Notepad4's dialog keeps them for F3 and the next open.
 func (f *FindState) CloseDialog() {
+	f.Help = ""
 	f.Open = false
 	f.Replacing = false
 	f.Notice = ""
@@ -178,6 +182,10 @@ func ToolWaiting(loading bool) {
 
 func FindPage(tab Tab, s FindHistory, acts Actions) {
 	f := tab.Find
+	if f.Help != "" {
+		searchHelpPage(f)
+		return
+	}
 	for _, key := range []struct {
 		mods    gfx.Modifiers
 		key, id string
@@ -224,7 +232,11 @@ func findField(f *FindState, s FindHistory, acts Actions, replacement bool) {
 	ui.Key(labelKey)
 	ui.Column().FillWidth().Gap(1).Children(func() {
 		ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
-			ui.Text(label).FontSize(12).Grow(1)
+			ui.Text(label).FontSize(12)
+			if replacement {
+				searchHelpButton(f, "helpReplacement")
+			}
+			ui.Row().Grow(1)
 			empty := len(history) == 0
 			if ui.Button(i18n.T("searchClearHistory")).Ghost().Small().MinHeight(0).Height(20).PadX(4).Disabled(empty).Clicked() {
 				acts.Do("findClearHistory:" + kind)
@@ -352,23 +364,30 @@ func findFieldKey(acts Actions, replacement bool) func(gfx.KeyEvent) gfx.EventRe
 
 // Keep matching and behavior options together when the groups stack.
 func findOptions(f *FindState) {
+	option := func(value *bool, label, topic string) {
+		ui.Row().Items(ui.Center).Gap(2).Children(func() { ui.Checkbox(value, i18n.T(label)); searchHelpButton(f, topic) })
+	}
 	matching := func() {
 		ui.Checkbox(&f.Session.Options.CaseSensitive, i18n.T("searchMatchCase"))
 		ui.Checkbox(&f.Session.Options.WholeWord, i18n.T("searchWholeWord"))
 		ui.Checkbox(&f.Session.Options.WordStart, i18n.T("searchWordStart"))
-		ui.Checkbox(&f.Session.Options.Regexp, i18n.T("searchRegexp"))
+		option(&f.Session.Options.Regexp, "searchRegexp", "helpRegexp")
 		ui.Checkbox(&f.Session.Options.DotAll, i18n.T("searchRegexDotAll"))
-		ui.Checkbox(&f.Session.Options.TransformBackslashes, i18n.T("searchTransformBackslashes"))
+		option(&f.Session.Options.TransformBackslashes, "searchTransformBackslashes", "helpEscapes")
 	}
 	behavior := func() {
-		ui.Checkbox(&f.Session.Options.Wildcard, i18n.T("searchWildcard"))
+		option(&f.Session.Options.Wildcard, "searchWildcard", "helpWildcard")
 		ui.Checkbox(&f.NoWrap, i18n.T("searchNoWrap"))
-		ui.Checkbox(&f.CloseAfter, i18n.T("searchCloseAfter"))
+		if f.Replacing {
+			ui.Checkbox(&f.CloseAfterReplace, i18n.T("searchCloseAfterReplace"))
+		} else {
+			ui.Checkbox(&f.CloseAfter, i18n.T("searchCloseAfter"))
+		}
 		ui.Checkbox(&f.Monospace, i18n.T("searchMonospace"))
 		ui.Checkbox(&f.Session.Scoped, i18n.T("searchSelectionScope")).Disabled(!f.HasSelection)
 	}
 	// Long translated labels need the full field width on small windows.
-	if ui.PageBounds().Width < 520 {
+	if ui.PageBounds().Width < 540 {
 		ui.Column().FillWidth().Gap(2).Children(func() {
 			matching()
 			behavior()

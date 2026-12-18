@@ -275,11 +275,16 @@ func (a *App) selectAll() {
 	a.redraw()
 }
 
-// ToggleWrap, ToggleLineNumbers and ToggleWhitespace turn a switch of the
-// settings over, for every tab, and keep the choice.
-func (a *App) ToggleWrap()        { a.changeSetting("wrap") }
-func (a *App) ToggleLineNumbers() { a.changeSetting("lineNumbers") }
-func (a *App) ToggleWhitespace()  { a.changeSetting("showWhitespace") }
+// View toggles apply to all tabs and persist even when preferences are closed.
+func (a *App) toggleView(setting *bool) {
+	before := a.settings
+	*setting = !*setting
+	a.settingsChanged(before)
+}
+
+func (a *App) ToggleWrap()        { a.toggleView(&a.settings.Wrap) }
+func (a *App) ToggleLineNumbers() { a.toggleView(&a.settings.LineNumbers) }
+func (a *App) ToggleWhitespace()  { a.toggleView(&a.settings.ShowWhitespace) }
 
 // ToggleFullScreen takes the window to full screen, or back.
 func (a *App) ToggleFullScreen() {

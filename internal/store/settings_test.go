@@ -136,3 +136,10 @@ func TestRememberSearch(t *testing.T) {
 		t.Fatalf("history kept %d entries", len(history))
 	}
 }
+
+func TestLegacyCloseAfter(t *testing.T) {
+	s, err := Parse([]byte(`{"search":{"closeAfter":true}}`))
+	if err != nil || !s.Search.CloseAfter || !s.Search.CloseAfterReplace {
+		t.Fatal("missing legacy close preference", err)
+	}
+}

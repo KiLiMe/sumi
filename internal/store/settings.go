@@ -23,6 +23,7 @@ type SearchSettings struct {
 	Wildcard             bool `json:"wildcard"`
 	NoWrap               bool `json:"noWrap"`
 	CloseAfter           bool `json:"closeAfter"`
+	CloseAfterReplace    bool `json:"closeAfterReplace"`
 	Monospace            bool `json:"monospace"`
 }
 
@@ -40,6 +41,24 @@ type WindowBounds struct {
 	Y      int `json:"y"`
 	Width  int `json:"width"`
 	Height int `json:"height"`
+}
+
+// Older configurations used a single switch for both modes. An explicit
+// false for replacements must still override a true search preference.
+func (s *SearchSettings) UnmarshalJSON(data []byte) error {
+	type options SearchSettings
+	value := struct {
+		*options
+		Replace *bool `json:"closeAfterReplace"`
+	}{options: (*options)(s)}
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	s.CloseAfterReplace = s.CloseAfter
+	if value.Replace != nil {
+		s.CloseAfterReplace = *value.Replace
+	}
+	return nil
 }
 
 // Settings is what settings.json holds. Zero values are not the defaults:

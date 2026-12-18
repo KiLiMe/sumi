@@ -118,3 +118,23 @@ func TestToolWindowsWaitForExitDecision(t *testing.T) {
 		t.Fatal("tool survived exit")
 	}
 }
+
+func TestViewTogglesStayOutOfPreferences(t *testing.T) {
+	a := testApp(t)
+	a.NewFile()
+	a.OpenSettings()
+	a.settingsGroup = "settingsEditor"
+	before := a.settings
+	for _, r := range a.settingRows() {
+		switch r.Name {
+		case "wrap", "lineNumbers", "showWhitespace":
+			t.Fatalf("duplicate view toggle %s", r.Name)
+		}
+	}
+	for _, id := range []string{"toggleWrap", "toggleLineNumbers", "toggleWhitespace"} {
+		a.Do(id)
+	}
+	if a.settings.Wrap == before.Wrap || a.settings.LineNumbers == before.LineNumbers || a.settings.ShowWhitespace == before.ShowWhitespace || !store.Equal(a.settings, a.lastSettings) {
+		t.Fatal("view toggles did not update saved preferences")
+	}
+}
