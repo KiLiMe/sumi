@@ -140,12 +140,12 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 		if !filepath.IsAbs(file) {
 			file = filepath.Join(dir, file)
 		}
-		if info, err := sys.Inspect(file); err != nil || info.IsDir() {
+		info, err := sys.Inspect(file)
+		if err != nil || info.IsDir() {
 			gone++
 			continue
 		}
-		a.open(file)
-		if at := a.tabIndex(file); at >= 0 {
+		if at := a.openInspected(file, info, nil); at >= 0 {
 			a.restoreTab(a.tabs[at], f)
 			if i == s.Active {
 				selected = at

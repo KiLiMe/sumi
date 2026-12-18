@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	vapp "github.com/vivaui/viva/app"
 
@@ -77,7 +76,7 @@ type pref struct {
 	// whether the settings changed.
 	change func(s *store.Settings, dir int) bool
 	// options are the raw values and display labels of a choice.
-	options func(s store.Settings) ([]string, []string)
+	options func(*App) ([]string, []string)
 	// bindBool and bindText return the field a switch or a choice writes
 	// through directly, so the page needs no name mapping.
 	bindBool func(*store.Settings) *bool
@@ -88,13 +87,9 @@ type pref struct {
 var prefs = []pref{
 	{
 		name: "fontFamily", kind: uiw.SettingChoice, label: "settingFontFamily",
-		group: "settingsAppearance",
-		value: func(s store.Settings) string { return fontFamilyName(s) },
-		change: func(s *store.Settings, dir int) bool {
-			raw, _ := fontFamilyChoices(*s)
-			return stepChoice(&s.FontFamily, raw, dir)
-		},
-		options:  fontFamilyChoices,
+		group:    "settingsAppearance",
+		value:    func(s store.Settings) string { return fontFamilyName(s) },
+		options:  (*App).fontFamilyChoices,
 		bindText: func(s *store.Settings) *string { return &s.FontFamily },
 	},
 	{
@@ -109,22 +104,14 @@ var prefs = []pref{
 	},
 	{
 		name: "theme", kind: uiw.SettingChoice, label: "settingTheme",
-		value: func(s store.Settings) string { return themeName(s.Theme) },
-		change: func(s *store.Settings, dir int) bool {
-			raw, _ := themeChoices()
-			return stepChoice(&s.Theme, raw, dir)
-		},
-		options:  func(store.Settings) ([]string, []string) { return themeChoices() },
+		value:    func(s store.Settings) string { return themeName(s.Theme) },
+		options:  func(*App) ([]string, []string) { return themeChoices() },
 		bindText: func(s *store.Settings) *string { return &s.Theme },
 	},
 	{
 		name: "language", kind: uiw.SettingChoice, label: "settingLanguage",
-		value: func(s store.Settings) string { return languageTagName(s.Language) },
-		change: func(s *store.Settings, dir int) bool {
-			raw, _ := languageChoices()
-			return stepChoice(&s.Language, raw, dir)
-		},
-		options:  func(store.Settings) ([]string, []string) { return languageChoices() },
+		value:    func(s store.Settings) string { return languageTagName(s.Language) },
+		options:  func(*App) ([]string, []string) { return languageChoices() },
 		bindText: func(s *store.Settings) *string { return &s.Language },
 	},
 	{
@@ -220,6 +207,7 @@ func themeChoices() ([]string, []string) {
 func (a *App) OpenSettings() {
 	a.lastSettings = a.settings
 	a.settingsOpen = true
+	a.fonts.load(vapp.MonospaceFamilies, a.invalid)
 	a.redraw()
 }
 
@@ -235,7 +223,12 @@ func (a *App) changeSetting(msg string) {
 	dir, _ := strconv.Atoi(arg)
 	before := a.settings
 	s := before
-	if !p.change(&s, dir) {
+	if p.options != nil {
+		raw, _ := p.options(a)
+		if !stepChoice(p.bindText(&s), raw, dir) {
+			return
+		}
+	} else if !p.change(&s, dir) {
 		return
 	}
 	a.settings = s
@@ -282,6 +275,9 @@ func (a *App) settingsChanged(before store.Settings) {
 
 // settingRows is the settings page as the view draws it.
 func (a *App) settingRows() []uiw.SettingRow {
+	if !a.settingsOpen {
+		return nil
+	}
 	rows := make([]uiw.SettingRow, len(prefs))
 	for i, p := range prefs {
 		r := uiw.SettingRow{
@@ -300,7 +296,7 @@ func (a *App) settingRows() []uiw.SettingRow {
 			r.Text = p.bindText(&a.settings)
 		}
 		if p.options != nil {
-			r.Options, r.OptionLabels = p.options(a.settings)
+			r.Options, r.OptionLabels = p.options(a)
 		}
 		rows[i] = r
 	}
@@ -380,22 +376,46 @@ func onOff(on bool) string {
 	return i18n.T("settingOff")
 }
 
-// monoFonts lists the fixed-pitch font families the editor can use, once.
-var monoFonts = sync.OnceValue(func() []string {
-	names := slices.Clone(vapp.MonospaceFamilies())
-	slices.SortFunc(names, func(a, b string) int {
-		return strings.Compare(strings.ToLower(a), strings.ToLower(b))
-	})
-	return names
-})
+// Fontconfig may measure every installed family. Only the settings window
+// needs the list, and it can show the current choice while the scan runs.
+type fontList struct {
+	ready chan struct{}
+	names []string
+}
+
+func (f *fontList) load(list func() []string, invalid *vapp.Invalidator) {
+	if f.ready != nil {
+		return
+	}
+	f.ready = make(chan struct{})
+	go func() {
+		names := slices.Clone(list())
+		slices.SortFunc(names, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+		f.names = names
+		close(f.ready)
+		if invalid != nil {
+			invalid.Invalidate()
+		}
+	}()
+}
+
+func (f *fontList) available() []string {
+	select {
+	case <-f.ready:
+		return f.names
+	default:
+		return nil
+	}
+}
 
 // fontFamilyChoices are the values the font family line steps through: the
 // system's monospaced font as "", then the installed ones. A family the
 // settings keep but the machine no longer has stays in the list.
-func fontFamilyChoices(s store.Settings) ([]string, []string) {
+func (a *App) fontFamilyChoices() ([]string, []string) {
+	s := a.settings
 	raw := []string{""}
 	labels := []string{i18n.T("settingSystemMonospace")}
-	for _, name := range monoFonts() {
+	for _, name := range a.fonts.available() {
 		raw = append(raw, name)
 		labels = append(labels, name)
 	}

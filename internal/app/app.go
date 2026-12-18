@@ -51,6 +51,7 @@ type App struct {
 	lastSettings store.Settings
 	settingsOpen bool
 	settingsFile string
+	fonts        fontList
 
 	tabs    []*tab
 	active  int

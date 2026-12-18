@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"io/fs"
 	"log"
 	"path/filepath"
 	"runtime"
@@ -142,28 +143,34 @@ func (a *App) OpenFile() {
 // the thread that draws.
 func (a *App) open(path string) {
 	info, statErr := sys.Inspect(path)
+	a.openInspected(path, info, statErr)
+}
+
+// Session restoration already inspected the path and needs the tab index
+// immediately. A deferred open has no tab to restore yet.
+func (a *App) openInspected(path string, info fs.FileInfo, statErr error) int {
 	if statErr == nil && info.IsDir() {
 		a.say(i18n.F("droppedFolder", map[string]any{"path": path}))
-		return
+		return -1
 	}
 	for i, t := range a.tabs {
 		if t.path != "" && samePath(t.path, path) {
 			a.activate(i)
 			a.redraw()
-			return
+			return i
 		}
 	}
 	if statErr != nil {
 		a.say(i18n.F("openFailed", map[string]any{"path": path}))
-		return
+		return -1
 	}
 	data, large, ok := a.prepareRead(path, info.Size())
 	if !ok {
-		return
+		return -1
 	}
 	if large {
 		a.openLater(path)
-		return
+		return -1
 	}
 	if codec.LooksBinary(data[:min(len(data), codec.SniffBytes)]) {
 		a.ask("binaryFileTitle", "binaryFileAsk", "openAnyway", false,
@@ -172,11 +179,12 @@ func (a *App) open(path string) {
 				a.place(path, codec.Decode(data))
 				a.redraw()
 			})
-		return
+		return -1
 	}
 	a.message = ""
 	a.place(path, codec.Decode(data))
 	a.redraw()
+	return a.active
 }
 
 // place puts a tab of doc in front, in place of the empty untitled tab when

@@ -69,6 +69,11 @@ func (a *App) restoreDrafts() int {
 	if len(a.drafts.Entries) == 0 {
 		return 0
 	}
+	dir, err := sys.DraftsDir()
+	if err != nil {
+		log.Print(err.Error())
+		return 0
+	}
 	entries := slices.Clone(a.drafts.Entries)
 	slices.SortFunc(entries, func(x, y draft.Entry) int {
 		if c := cmp.Compare(x.SavedAt, y.SavedAt); c != 0 {
@@ -78,7 +83,7 @@ func (a *App) restoreDrafts() int {
 	})
 	restored := 0
 	for _, e := range entries {
-		if a.attachDraft(e) {
+		if a.attachDraft(dir, e) {
 			restored++
 		}
 	}
@@ -89,12 +94,7 @@ func (a *App) restoreDrafts() int {
 }
 
 // attachDraft puts the text of one copy in a tab, and says whether it did.
-func (a *App) attachDraft(e draft.Entry) bool {
-	dir, err := sys.DraftsDir()
-	if err != nil {
-		log.Print(err.Error())
-		return false
-	}
+func (a *App) attachDraft(dir string, e draft.Entry) bool {
 	data, err := sys.ReadBytes(filepath.Join(dir, e.ID))
 	if err != nil {
 		log.Print(err.Error())
