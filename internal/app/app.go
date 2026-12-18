@@ -91,6 +91,7 @@ type App struct {
 
 	dialog     dialogState
 	diskChecks []*tab
+	dropPaths  []string
 
 	// focusToken changes when the editor should take the keyboard.
 	focusToken int
@@ -194,7 +195,8 @@ func Run() {
 			OnActivate: func() {
 				a.post(a.CheckDisk)
 			},
-			OnPointer: a.view.MenuPointer,
+			OnPointer:  a.view.MenuPointer,
+			OnFileDrop: a.fileDrop,
 		}, vui.PageConfig{View: a.page, Theme: &a.theme})
 		if err != nil {
 			return err

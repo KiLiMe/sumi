@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/vivaui/viva/text"
 	"github.com/vivaui/viva/ui"
 
 	"sumi/internal/i18n"
@@ -24,22 +25,11 @@ const (
 // is and how much is selected on the left, the file's format on the right.
 func statusBar(m *Model, s State, tab Tab, acts Actions) {
 	t := *ui.PageTheme()
-	text := ""
-	caret := 0
-	line, col, lines := 1, 1, 1
 	readOnly := tab.ReadOnly
-	if tab.Doc != nil {
-		text = tab.Doc.String()
-		caret = tab.Doc.ByteOffset(tab.Doc.Caret())
-		// Input may change the document between building State and painting the bar.
-		if tab.Stats != nil && tab.Doc.TrackEdits() != tab.StatsVersion {
-			tab.Stats = nil
-		}
-		line, col, lines = position(tab, text, caret)
-	}
 	idle := s.Message == "" && s.Confirmation == ""
 	detailed := ui.SizeClass() >= ui.Expanded && idle
 	medium := ui.SizeClass() >= ui.Medium
+	info := statusFor(tab, detailed)
 	language := languageLabel(tab.Language)
 	if tab.Unlit {
 		language = i18n.F("languageUnlit", map[string]any{"name": language})
@@ -47,12 +37,12 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 	row := ui.Row().FillWidth().Height(26).Items(ui.Center).Background(t.Card)
 	ui.Row().FillWidth().Height(1).Background(t.Border)
 	row.Children(func() {
-		cell(i18n.F("statusLine", map[string]any{"line": line, "lines": lines}), t.MutedForeground).Shrink(0)
+		cell(i18n.F("statusLine", map[string]any{"line": info.line, "lines": info.lines}), t.MutedForeground).Shrink(0)
 		rule(t)
-		cell(i18n.F("statusColumn", map[string]any{"col": col}), t.MutedForeground).Shrink(0)
+		cell(i18n.F("statusColumn", map[string]any{"col": info.column}), t.MutedForeground).Shrink(0)
 		rule(t)
 		if detailed && tab.Doc != nil {
-			stats := caretStatsOf(tab, text, caret)
+			stats := info.detail
 			cell(i18n.F("statusChars", map[string]any{
 				"chars":    number(stats.chars, stats.known),
 				"selected": number(stats.selected, stats.known),
@@ -127,7 +117,7 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 		})
 		if medium && idle {
 			rule(t)
-			cell(i18n.F("statusBytes", map[string]any{"count": number(len(text), !tab.Loading)}), t.MutedForeground)
+			cell(i18n.F("statusBytes", map[string]any{"count": number(info.bytes, !tab.Loading)}), t.MutedForeground)
 		}
 	})
 }
@@ -250,4 +240,44 @@ func choiceCell(m *Model, index int, text string, build func(*ui.MenuItems)) {
 		m.statusOpen[index] = !m.statusOpen[index]
 	}
 	ui.Menu(btn, &m.statusOpen[index], build)
+}
+
+// A resize can cross the detailed status breakpoint without changing the
+// document. Cache positions separately from the optional word counts.
+type statusCache struct {
+	doc                 *text.Editor
+	revision            uint64
+	caret               int
+	selection           text.Range
+	indexed             bool
+	line, column, lines int
+	bytes               int
+	detailed            bool
+	detail              caretStats
+}
+
+func statusFor(tab Tab, detailed bool) statusCache {
+	doc := tab.Doc
+	if doc == nil {
+		return statusCache{line: 1, column: 1, lines: 1}
+	}
+	revision := doc.TrackEdits()
+	if tab.StatsVersion != revision {
+		tab.Stats = nil
+	}
+	c := &statusCache{}
+	if tab.Surface != nil {
+		c = &tab.Surface.status
+	}
+	caret, sel := doc.Caret(), doc.Selection()
+	if c.doc != doc || c.revision != revision || c.caret != caret || c.selection != sel || c.indexed != (tab.Stats != nil) {
+		*c = statusCache{doc: doc, revision: revision, caret: caret, selection: sel, indexed: tab.Stats != nil}
+		c.bytes = len(doc.String())
+		c.line, c.column, c.lines = position(tab, doc.String(), doc.ByteOffset(caret))
+	}
+	if detailed && !c.detailed {
+		c.detail = caretStatsOf(tab, doc.String(), doc.ByteOffset(caret))
+		c.detailed = true
+	}
+	return *c
 }

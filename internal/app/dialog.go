@@ -55,6 +55,7 @@ func (a *App) finishDialog(run func()) {
 		run()
 	}
 	a.continueDiskChecks()
+	a.continueDrop()
 	a.restoreEditorFocus()
 	a.redraw()
 }

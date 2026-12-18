@@ -59,3 +59,31 @@ func TestIndexedPosition(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusCacheInvalidation(t *testing.T) {
+	doc := text.NewEditor("hello 世界")
+	tab := Tab{Doc: doc, Surface: &EditorSurface{}}
+	if got := statusFor(tab, false); got.detailed || got.lines != 1 {
+		t.Fatal(got)
+	}
+	if got := statusFor(tab, true); got.detail.words != 2 {
+		t.Fatal(got)
+	}
+	doc.SetSelection(text.Range{Start: 6, End: 8})
+	if got := statusFor(tab, true); got.detail.selected != 2 {
+		t.Fatal(got)
+	}
+	doc.Insert("a\nb")
+	if got := statusFor(tab, true); got.lines != 2 || got.detail.words != 3 {
+		t.Fatal(got)
+	}
+	tab.Doc = text.NewEditor(strings.Repeat("x\n", 70000))
+	if got := statusFor(tab, true); got.detail.known {
+		t.Fatal(got)
+	}
+	tab.Stats = CountText(tab.Doc.String())
+	tab.StatsVersion = tab.Doc.TrackEdits()
+	if got := statusFor(tab, true); got.detail.words != 70000 || !got.detail.known {
+		t.Fatal(got)
+	}
+}

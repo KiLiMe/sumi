@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"time"
+
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 	"github.com/vivaui/viva/ui/codeeditor"
@@ -97,6 +99,8 @@ type EditorSurface struct {
 	drawFn        func(*ui.DrawContext)
 	wired         bool
 	pendingScroll *gfx.Point
+	resize        editorResize
+	status        statusCache
 }
 
 // NewEditorSurface wraps view with handlers that forward to the editor.
@@ -184,7 +188,19 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 		snapshot.HorizontalScrollbarID = parts.At(1)
 	}
 	textStart := len(d.Canvas.Texts())
-	editor.Code.Paint(d.Canvas, *d.Theme, d.Rect, snapshot)
+	bounds := d.Rect
+	if len(snapshot.Value) > CountLimit {
+		width, wait := s.resize.layoutWidth(bounds.Width, d.Canvas.Now())
+		if wait > 0 {
+			d.Canvas.RequestFrameIn(wait)
+			d.Canvas.Clip(d.Rect)
+			defer d.Canvas.Unclip()
+			bounds.Width = width
+		}
+	} else {
+		s.resize = editorResize{}
+	}
+	editor.Code.Paint(d.Canvas, *d.Theme, bounds, snapshot)
 	// Viva clamps offsets using the last painted document's dimensions.
 	if p := s.pendingScroll; p != nil {
 		s.pendingScroll = nil
@@ -227,4 +243,29 @@ func printableASCII(s string) bool {
 		}
 	}
 	return len(s) > 0
+}
+
+// Viva refits every line when the column count changes, even without wrap.
+// During a drag keep the previous grid clipped to the live viewport. Only
+// width changes extend the deadline, never a caret blink or a timer paint.
+type editorResize struct {
+	fitted, requested float32
+	deadline          time.Duration
+}
+
+func (r *editorResize) layoutWidth(width float32, now time.Duration) (float32, time.Duration) {
+	const settle = 75 * time.Millisecond
+	if r.fitted == 0 || width == r.fitted {
+		*r = editorResize{fitted: width, requested: width}
+		return width, 0
+	}
+	if width != r.requested {
+		r.requested = width
+		r.deadline = now + settle
+	}
+	if now < r.deadline {
+		return r.fitted, r.deadline - now
+	}
+	r.fitted = width
+	return width, 0
 }

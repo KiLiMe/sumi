@@ -27,7 +27,8 @@ func openTest(t testing.TB, a *App) *vapp.Driver {
 	page := vui.NewPage(vui.PageConfig{View: a.page, Theme: &a.theme})
 	driver, err := vapp.NewDriver(desktop.Configure(page, vapp.Config{
 		Width: 900, Height: 600, Invalidator: a.invalid,
-		OnPointer: a.view.MenuPointer,
+		OnPointer:  a.view.MenuPointer,
+		OnFileDrop: a.fileDrop,
 	}), nil)
 	if err != nil {
 		t.Fatal(err)
