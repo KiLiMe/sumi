@@ -34,7 +34,11 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 	if tab.Doc != nil {
 		text = tab.Doc.String()
 		caret = tab.Doc.ByteOffset(tab.Doc.Caret())
-		line, col, lines = position(text, caret)
+		// Input may change the document between building State and painting the bar.
+		if tab.Stats != nil && tab.Doc.TrackEdits() != tab.StatsVersion {
+			tab.Stats = nil
+		}
+		line, col, lines = position(tab, text, caret)
 	}
 	idle := s.Message == "" && s.Confirmation == ""
 	detailed := ui.SizeClass() >= ui.Expanded && idle
@@ -155,16 +159,20 @@ func rule(t ui.Theme) {
 
 // position finds the line, column and total line count of a byte offset in
 // text that holds \n breaks.
-func position(text string, off int) (line, col, lines int) {
-	if off > len(text) {
-		off = len(text)
+func position(tab Tab, text string, off int) (line, col, lines int) {
+	if st := tab.Stats; st != nil {
+		i := st.line(off)
+		return i + 1, tab.Doc.Caret() - st.Chars[i] - i + 1, len(st.Starts)
 	}
 	before := text[:off]
 	line = strings.Count(before, "\n") + 1
-	lineStart := strings.LastIndexByte(before, '\n') + 1
-	col = utf8.RuneCountInString(before[lineStart:]) + 1
-	lines = strings.Count(text, "\n") + 1
-	return line, col, lines
+	start := 0
+	if line > 1 {
+		start = strings.LastIndexByte(before, '\n') + 1
+	}
+	col = tab.Doc.Caret() - tab.Doc.RuneIndex(start) + 1
+	lines = line + strings.Count(text[off:], "\n")
+	return
 }
 
 // caretStats is what the bar says about the caret and the selection.
@@ -192,8 +200,11 @@ func caretStatsOf(tab Tab, text string, caret int) caretStats {
 		if tab.Stats == nil {
 			return caretStats{}
 		}
-		out.chars = tab.Stats.CharsTo(text, end)
-		out.selected = tab.Stats.CharsBetween(text, start, end)
+		// Selection endpoints already count runes, including line breaks.
+		sel := tab.Doc.Selection()
+		last := tab.Stats.line(end)
+		out.chars = sel.End - last + 1
+		out.selected = out.chars - 1 - (sel.Start - tab.Stats.line(start))
 		out.words = tab.Stats.Words
 		out.wordsSel = tab.Stats.WordsIn(text, start, end)
 		out.lines = tab.Stats.LinesIn(start, end)

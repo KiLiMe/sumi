@@ -137,10 +137,6 @@ func ReadText(path string) (codec.Decoded, error) {
 // mid-write leaves the old file rather than half of a new one; the bytes
 // are flushed before the rename, so the new name never points at nothing.
 func WriteText(path, text string, enc codec.Encoding) error {
-	data, err := codec.Encode(text, enc)
-	if err != nil {
-		return failed(fault.SaveFile, path, err)
-	}
 	// Rename would replace the link itself. Only editor saves follow links.
 	info, err := os.Lstat(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -152,6 +148,14 @@ func WriteText(path, text string, enc codec.Encoding) error {
 			return failed(fault.SaveFile, path, err)
 		}
 		path = target
+	}
+	// os.File implements io.StringWriter, avoiding a full UTF-8 buffer copy.
+	if enc == codec.UTF8 || enc == "" {
+		return writeAtomicWith(path, fault.SaveFile, os.ModePerm, func(w io.Writer) error { _, err := io.WriteString(w, text); return err })
+	}
+	data, err := codec.Encode(text, enc)
+	if err != nil {
+		return failed(fault.SaveFile, path, err)
 	}
 	return writeAtomic(path, data, fault.SaveFile)
 }

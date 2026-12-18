@@ -2,6 +2,7 @@ package ui
 
 import (
 	"sort"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 )
@@ -29,14 +30,19 @@ type TextStats struct {
 
 // CountText makes the stats of text in one pass over its bytes.
 func CountText(text string) *TextStats {
+	// Exact capacities avoid repeated growth and copying for short lines.
+	lines := strings.Count(text, "\n") + 1
 	st := &TextStats{
-		Starts:     append(make([]int, 0, 64), 0),
-		Chars:      append(make([]int, 0, 64), 0),
-		wordPrefix: append(make([]int, 0, 64), 0),
+		Starts:     make([]int, 1, lines),
+		Chars:      make([]int, 1, lines),
+		wordPrefix: make([]int, 1, lines+1),
 	}
 	chars, words, inWord := 0, 0, false
 	for i := 0; i < len(text); {
-		r, size := utf8.DecodeRuneInString(text[i:])
+		r, size := rune(text[i]), 1
+		if r >= utf8.RuneSelf {
+			r, size = utf8.DecodeRuneInString(text[i:])
+		}
 		if r == '\n' {
 			// A line break ends its line rather than counting as a
 			// character of it, as every editor counts.

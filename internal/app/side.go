@@ -17,16 +17,21 @@ import (
 // sidePane is the file tree beside the editor: the folder it shows, which of
 // its folders are opened, and the listing of each folder that has been read.
 type sidePane struct {
-	shown bool
-	root  string
-	dirs  map[string][]sys.DirEntry
-	open  map[string]bool
-	width float32
+	shown        bool
+	root         string
+	dirs         map[string][]sys.DirEntry
+	open         map[string]bool
+	width        float32
+	cachedRows   []uiw.TreeRow
+	cachedActive string
 }
 
 // rows is what the pane shows, parents before their children.
 func (s *sidePane) rows(active string) []uiw.TreeRow {
-	rows := make([]uiw.TreeRow, 0, 16)
+	if s.cachedRows != nil && active == s.cachedActive {
+		return s.cachedRows
+	}
+	rows := make([]uiw.TreeRow, 0, len(s.dirs[s.root]))
 	if s.root == "" {
 		return rows
 	}
@@ -45,6 +50,7 @@ func (s *sidePane) rows(active string) []uiw.TreeRow {
 		}
 	}
 	walk(s.root, 0)
+	s.cachedRows, s.cachedActive = rows, active
 	return rows
 }
 
@@ -84,6 +90,7 @@ func (a *App) revealSide() {
 
 // readSide lists dir into the pane, or says why it cannot.
 func (a *App) readSide(dir string) {
+	a.side.cachedRows = nil
 	entries, err := sys.ListDir(dir)
 	if err != nil {
 		delete(a.side.dirs, dir)
@@ -134,6 +141,7 @@ func (a *App) SideRow(path string) {
 		return
 	}
 	if info.IsDir() {
+		a.side.cachedRows = nil
 		if a.side.open[path] {
 			a.side.open[path] = false
 		} else {
@@ -150,6 +158,7 @@ func (a *App) SideRow(path string) {
 }
 
 func (a *App) collapseSide() {
+	a.side.cachedRows = nil
 	for dir := range a.side.open {
 		if dir != a.side.root {
 			delete(a.side.open, dir)

@@ -61,7 +61,8 @@ type Tab struct {
 	// Stats is the count of a text too big for the bar to walk, made in the
 	// background; nil until it arrives, and for texts small enough to count
 	// as the bar draws.
-	Stats *TextStats
+	Stats        *TextStats
+	StatsVersion uint64
 	// Find is the tab's find, replace and go-to-line bars, nil when it has
 	// none.
 	Find *FindState
@@ -209,6 +210,7 @@ type Actions interface {
 // Model is the view state kept across frames: which menu is open and whether
 // the editor should take the keyboard.
 type Model struct {
+	treeList       ui.ListState
 	menuOpen       []bool
 	menuRects      []gfx.Rect
 	menuWasOpen    bool

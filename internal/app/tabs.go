@@ -68,11 +68,11 @@ type tab struct {
 	missing  bool
 	// stats is the count of the text made off the thread that draws, for a
 	// text too big for the bar to walk; statsVer is the edit version it
-	// counts, and countPending/countVer schedule the next count.
-	stats        *uiw.TextStats
-	statsVer     uint64
-	countPending bool
-	countVer     uint64
+	// counts, and countTimer/countVer schedule the next count.
+	stats      *uiw.TextStats
+	statsVer   uint64
+	countTimer *time.Timer
+	countVer   uint64
 
 	// savedText is the text the file holds while it is small enough to keep
 	// a copy of, and trackText says a large text tracks edits in the journal
@@ -104,8 +104,7 @@ func (t *tab) modified() bool {
 		return true
 	}
 	if t.trackText {
-		edits, _, ok := t.doc.EditsSince(t.savedJournal, nil)
-		return !ok || len(edits) > 0
+		return t.doc.TrackEdits() != t.savedJournal
 	}
 	return t.doc.String() != t.savedText
 }
@@ -223,6 +222,8 @@ func newEditor(textValue string) *text.Editor {
 
 // setDoc gives the tab a new text and keeps its editor view over it.
 func (a *App) setDoc(t *tab, d *text.Editor) {
+	t.cancelCount()
+	t.stats = nil
 	t.doc = d
 	if t.view == nil {
 		t.view = a.makeEditorView(t)
@@ -498,6 +499,7 @@ func (a *App) removeTab(t *tab) {
 	if i < 0 {
 		return
 	}
+	t.cancelCount()
 	a.forgetDraft(t)
 	a.rememberClosed(t)
 	a.tabs = slices.Delete(a.tabs, i, i+1)

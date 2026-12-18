@@ -288,6 +288,7 @@ func (a *App) state() uiw.State {
 			Zoom:           t.zoomOf(),
 			Loading:        t.loading,
 			Stats:          t.stats,
+			StatsVersion:   t.statsVer,
 			Find:           &t.find,
 		}
 	}

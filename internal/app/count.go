@@ -3,6 +3,8 @@ package app
 import (
 	"time"
 
+	"github.com/vivaui/viva/text"
+
 	uiw "sumi/internal/ui"
 )
 
@@ -16,63 +18,56 @@ func countDelayFor(size int) time.Duration {
 	return min(d, 3*time.Second)
 }
 
-// countStats starts the counts the bar cannot take itself. A text small
-// enough is counted as the bar draws, so its tab keeps no count here.
+// Only the visible document needs statistics. Delay taking a snapshot until
+// typing stops so timers never retain a succession of large buffers.
 func (a *App) countStats() {
-	for _, t := range a.tabs {
-		a.maybeCount(t)
-	}
-}
-
-// maybeCount starts a count of the tab's text when it is too big for the
-// bar, once the text has held still for a moment.
-func (a *App) maybeCount(t *tab) {
-	if t.loading || t.doc == nil {
+	t := a.current()
+	if t == nil || t.loading || t.doc == nil {
 		return
 	}
-	textValue := t.doc.String()
-	if len(textValue) <= uiw.CountLimit {
-		t.stats, t.statsVer, t.countPending = nil, 0, false
+	d := t.doc
+	ver := d.TrackEdits()
+	if t.stats != nil && t.statsVer == ver || t.countTimer != nil && t.countVer == ver {
 		return
 	}
-	ver := t.doc.TrackEdits()
-	if t.stats != nil && ver == t.statsVer {
-		t.countPending = false
+	t.cancelCount()
+	t.stats = nil
+	size := len(d.String())
+	if size <= uiw.CountLimit {
 		return
 	}
-	if t.countPending && ver == t.countVer {
-		return
-	}
-	t.countPending, t.countVer = true, ver
-	time.AfterFunc(countDelayFor(len(textValue)), func() {
-		a.post(func() { a.count(t, ver, textValue) })
+	t.countVer = ver
+	t.countTimer = time.AfterFunc(countDelayFor(size), func() {
+		a.post(func() { a.startCount(t, d, ver) })
 	})
 }
 
-// count walks the text of the tab off the thread that draws, and keeps the
-// numbers when the text is still the one that was walked.
-func (a *App) count(t *tab, ver uint64, textValue string) {
-	if !a.isOpen(t) {
+func (a *App) startCount(t *tab, d *text.Editor, ver uint64) {
+	// A replacement document may start at the same journal revision.
+	if t.doc != d || t.countVer != ver {
 		return
 	}
-	if t.doc.TrackEdits() != ver {
-		if t.countPending && t.countVer == ver {
-			t.countPending = false
-		}
-		a.maybeCount(t)
+	if a.current() != t || d.TrackEdits() != ver {
+		t.countTimer = nil
 		return
 	}
+	snapshot := d.String()
 	go func() {
-		stats := uiw.CountText(textValue)
+		stats := uiw.CountText(snapshot)
 		a.post(func() {
-			if t.countPending && t.countVer == ver {
-				t.countPending = false
-			}
-			if !a.isOpen(t) || t.doc.TrackEdits() != ver {
+			if !a.isOpen(t) || t.doc != d || d.TrackEdits() != ver {
 				return
 			}
+			t.countTimer = nil
 			t.stats, t.statsVer = stats, ver
 			a.redraw()
 		})
 	}()
+}
+
+func (t *tab) cancelCount() {
+	if t.countTimer != nil {
+		t.countTimer.Stop()
+		t.countTimer = nil
+	}
 }

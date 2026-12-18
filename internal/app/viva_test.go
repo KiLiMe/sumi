@@ -19,7 +19,7 @@ import (
 
 // openTest paints the app's page in a headless window, as the real window
 // would, and returns the driver and a cleanup.
-func openTest(t *testing.T, a *App) *vapp.Driver {
+func openTest(t testing.TB, a *App) *vapp.Driver {
 	t.Helper()
 	if a.invalid == nil {
 		a.invalid = new(vapp.Invalidator)
@@ -37,7 +37,7 @@ func openTest(t *testing.T, a *App) *vapp.Driver {
 	return driver
 }
 
-func testApp(t *testing.T) *App {
+func testApp(t testing.TB) *App {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	a := newApp()
