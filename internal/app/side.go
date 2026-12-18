@@ -237,7 +237,7 @@ func (a *App) trackSideWidth() {
 		return
 	}
 	a.settings.SideWidth = width
-	a.sideWidthDirty = true
+	a.stateDirty = true
 }
 
 // sideState is the pane as the view draws it.

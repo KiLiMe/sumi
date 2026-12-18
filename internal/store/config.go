@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"sumi/internal/languages"
 )
 
 // Only user preferences belong in the hand-edited file. In particular, moving
@@ -21,10 +23,12 @@ type config struct {
 		LineHeight float32 `toml:"line_height" comment:"0.8 to 4"`
 	} `toml:"font"`
 	Editor struct {
-		TabSize        int  `toml:"tab_size" comment:"1 to 16 columns"`
-		Wrap           bool `toml:"wrap"`
-		LineNumbers    bool `toml:"line_numbers"`
-		ShowWhitespace bool `toml:"show_whitespace"`
+		DefaultSyntax  string `toml:"default_syntax" comment:"New documents. Leave empty for plain text."`
+		AutoSyntax     bool   `toml:"auto_syntax" comment:"Detect syntax by filename and shebang."`
+		TabSize        int    `toml:"tab_size" comment:"1 to 16 columns"`
+		Wrap           bool   `toml:"wrap"`
+		LineNumbers    bool   `toml:"line_numbers"`
+		ShowWhitespace bool   `toml:"show_whitespace"`
 	} `toml:"editor"`
 	Files struct {
 		ResumeSession   bool `toml:"resume_session"`
@@ -46,6 +50,7 @@ func preferences(s Settings) config {
 		c.Appearance.Language = "system"
 	}
 	c.Font.Family, c.Font.Size, c.Font.LineHeight = s.FontFamily, s.FontSize, s.LineHeight
+	c.Editor.DefaultSyntax, c.Editor.AutoSyntax = s.DefaultSyntax, s.AutoSyntax
 	c.Editor.TabSize, c.Editor.Wrap = s.TabSize, s.Wrap
 	c.Editor.LineNumbers, c.Editor.ShowWhitespace = s.LineNumbers, s.ShowWhitespace
 	c.Files.ResumeSession, c.Files.KeepUnsaved = s.ResumeSession, s.KeepUnsaved
@@ -79,6 +84,14 @@ func ParseConfig(data []byte, s Settings) (Settings, error) {
 		return s, fmt.Errorf("sumi.toml: appearance.language: %q", next.Language)
 	}
 	next.FontFamily, next.FontSize, next.LineHeight = c.Font.Family, c.Font.Size, c.Font.LineHeight
+	next.DefaultSyntax, next.AutoSyntax = c.Editor.DefaultSyntax, c.Editor.AutoSyntax
+	if next.DefaultSyntax != "" {
+		l := languages.Named(next.DefaultSyntax)
+		if l == nil {
+			return s, fmt.Errorf("sumi.toml: editor.default_syntax: %q", next.DefaultSyntax)
+		}
+		next.DefaultSyntax = l.Name
+	}
 	next.TabSize, next.Wrap = c.Editor.TabSize, c.Editor.Wrap
 	next.LineNumbers, next.ShowWhitespace = c.Editor.LineNumbers, c.Editor.ShowWhitespace
 	next.ResumeSession, next.KeepUnsaved = c.Files.ResumeSession, c.Files.KeepUnsaved

@@ -131,9 +131,7 @@ type State struct {
 	Dark              bool
 	// Checked reports whether a menu item carries a check mark.
 	Checked func(string) bool
-	// ActiveLanguage and ActiveEncoding are the choices of the tab in front,
-	// as the menus and the status bar mark them.
-	ActiveLanguage string
+	// ActiveEncoding is the encoding of the current tab.
 	ActiveEncoding string
 	// Side is the file tree beside the editor, nil when the window has none.
 	Side *Side

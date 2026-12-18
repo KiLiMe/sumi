@@ -112,6 +112,7 @@ var All = []Action{
 	{ID: "zoomIn", Group: GroupView, Key: "CmdOrCtrl+="},
 	{ID: "zoomOut", Group: GroupView, Key: "CmdOrCtrl+-"},
 	{ID: "zoomReset", Group: GroupView, Key: "CmdOrCtrl+0"},
+	{ID: "language", Group: GroupView, Separator: true},
 	{ID: "chooseFont", Group: GroupSettings},
 	{ID: "settingResume", Group: GroupSettings, Submenu: "settingsFiles", Separator: true},
 	{ID: "settingKeepUnsaved", Group: GroupSettings, Submenu: "settingsFiles"},

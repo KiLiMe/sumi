@@ -5,22 +5,27 @@ import "encoding/json"
 // Keep history private and independently removable. Runtime files are never
 // used to override preferences from the user's TOML document.
 type State struct {
-	SideWidth  float32      `json:"sideWidth"`
-	FindWindow WindowBounds `json:"findWindow,omitzero"`
-	FontWindow WindowBounds `json:"fontWindow,omitzero"`
+	SyntaxWindow WindowBounds   `json:"syntaxWindow,omitzero"`
+	SyntaxUses   map[string]int `json:"syntaxUses,omitempty"`
+	SideWidth    float32        `json:"sideWidth"`
+	FindWindow   WindowBounds   `json:"findWindow,omitzero"`
+	FontWindow   WindowBounds   `json:"fontWindow,omitzero"`
 }
 type History struct {
 	Find    []string `json:"find"`
 	Replace []string `json:"replace"`
 }
 
-func (s Settings) State() State     { return State{s.SideWidth, s.FindWindow, s.SettingsWindow} }
+func (s Settings) State() State {
+	return State{SideWidth: s.SideWidth, FindWindow: s.FindWindow, FontWindow: s.SettingsWindow, SyntaxWindow: s.SyntaxWindow, SyntaxUses: s.SyntaxUses}
+}
 func (s Settings) History() History { return History{s.SearchFindHistory, s.SearchReplaceHistory} }
 func (s *Settings) ReadState(data []byte) error {
 	state := s.State()
 	if err := json.Unmarshal(data, &state); err != nil {
 		return err
 	}
+	s.SyntaxWindow, s.SyntaxUses = state.SyntaxWindow, state.SyntaxUses
 	s.SideWidth = min(MaxSideWidth, max(MinSideWidth, state.SideWidth))
 	s.FindWindow = state.FindWindow
 	s.SettingsWindow = state.FontWindow

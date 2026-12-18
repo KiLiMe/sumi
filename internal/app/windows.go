@@ -97,6 +97,9 @@ func (a *App) dismiss(w *toolWindow, saved *store.WindowBounds) {
 	win := w.win
 	if b := w.bounds; b.Width > 0 && b != *saved {
 		*saved = b
+		a.stateDirty = true
+	}
+	if a.stateDirty {
 		a.saveState()
 	}
 	*w = toolWindow{}
@@ -110,6 +113,7 @@ func (a *App) dismiss(w *toolWindow, saved *store.WindowBounds) {
 
 func (a *App) closeTools() {
 	a.closing = true
+	a.closeSyntax()
 	if a.fontDialog != nil {
 		a.closeFont()
 	}

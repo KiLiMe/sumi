@@ -110,7 +110,7 @@ func (a *App) saveState() {
 		a.sayError(err.Error())
 		return
 	}
-	a.sideWidthDirty = false
+	a.stateDirty = false
 }
 
 func (a *App) saveHistory() {

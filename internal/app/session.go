@@ -37,7 +37,7 @@ func (a *App) sessionFiles() (files []session.File, active int) {
 		}
 		f := session.File{Path: t.path, Caret: t.doc.Caret(), View: t.sessionView(), Encoding: string(t.enc)}
 		if t.langChosen {
-			f.Language = t.lang
+			f.Language = t.savedSyntax()
 		}
 		if zoom := t.zoomOf(); zoom != 100 {
 			f.Zoom = zoom

@@ -318,7 +318,7 @@ func (a *App) draftEntry(t *tab) draft.Entry {
 		e.Position = slices.Index(a.tabs, t) + 1
 	}
 	if t.langChosen {
-		e.Language = t.lang
+		e.Language = t.savedSyntax()
 	}
 	return e
 }

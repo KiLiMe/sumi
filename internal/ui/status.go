@@ -8,7 +8,6 @@ import (
 	"github.com/vivaui/viva/ui"
 
 	"sumi/internal/i18n"
-	"sumi/internal/languages"
 )
 
 // unknownNumber stands in for a count that is not known yet.
@@ -16,8 +15,7 @@ const unknownNumber = "…"
 
 // The fields of the status bar that open a choice, indexed in statusOpen.
 const (
-	statusLanguage = iota
-	statusEncoding
+	statusEncoding = iota
 	statusEnding
 	statusZoom
 	statusChoiceCount
@@ -95,18 +93,9 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 			cell(i18n.T("statusWrap"), t.MutedForeground)
 			rule(t)
 		}
-		choiceCell(m, statusLanguage, language, func(menu *ui.MenuItems) {
-			if it := menu.Item(i18n.T("statusNoLanguage")).Chosen(tab.Language == ""); it.Clicked() {
-				m.statusOpen[statusLanguage] = false
-				acts.Do("language:")
-			}
-			for _, l := range languages.All() {
-				if it := menu.Item(l.Name).Chosen(tab.Language == l.Name); it.Clicked() {
-					m.statusOpen[statusLanguage] = false
-					acts.Do("language:" + l.Name)
-				}
-			}
-		})
+		if ui.Button(language).Text().Small().Height(22).MinHeight(0).PadX(8).Label(language).Tooltip(i18n.T("syntaxTitle")).Clicked() {
+			acts.Do("language")
+		}
 		rule(t)
 		if readOnly {
 			cell(tab.Encoding, t.MutedForeground)

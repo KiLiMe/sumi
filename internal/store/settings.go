@@ -90,7 +90,11 @@ type Settings struct {
 	LineNumbers bool `json:"lineNumbers"`
 	// ShowWhitespace draws every space and tab, rather than only those of
 	// the selection.
-	ShowWhitespace bool `json:"showWhitespace"`
+	ShowWhitespace bool           `json:"showWhitespace"`
+	DefaultSyntax  string         `json:"defaultSyntax,omitempty"`
+	AutoSyntax     bool           `json:"autoSyntax"`
+	SyntaxWindow   WindowBounds   `json:"-"`
+	SyntaxUses     map[string]int `json:"-"`
 	// SideWidth is the width of the file tree, in DIPs: the divider keeps it
 	// while the window is open, and it is written when the window closes.
 	SideWidth float32 `json:"sideWidth"`
@@ -154,7 +158,7 @@ func RememberSearch(history []string, value string) []string {
 func Default() Settings {
 	// The tabs of the last window come back by default, as FeatherPad's do:
 	// the window the user left is the one they expect to find.
-	return Settings{FontSize: 13, LineHeight: 1.5, TabSize: 4, ResumeSession: true, LineNumbers: true, SideWidth: 220, KeepUnsaved: true}
+	return Settings{AutoSyntax: true, FontSize: 13, LineHeight: 1.5, TabSize: 4, ResumeSession: true, LineNumbers: true, SideWidth: 220, KeepUnsaved: true}
 }
 
 // Limits the numbers of the settings are kept within: a hand-edited file

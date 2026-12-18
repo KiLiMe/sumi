@@ -113,13 +113,16 @@ var actions = map[string]func(*App){
 	"quit":         (*App).Close,
 
 	// Edit
-	"undo":        func(a *App) { a.edit(func(t *tab) { t.doc.Undo() }) },
-	"redo":        func(a *App) { a.edit(func(t *tab) { t.doc.Redo() }) },
-	"cut":         func(a *App) { a.edit(func(t *tab) { a.cutText(t) }) },
-	"copy":        (*App).copyText,
-	"paste":       func(a *App) { a.edit(func(t *tab) { a.pasteText(t) }) },
-	"selectAll":   (*App).selectAll,
-	"preferences": (*App).OpenSettings,
+	"undo":         func(a *App) { a.edit(func(t *tab) { t.doc.Undo() }) },
+	"redo":         func(a *App) { a.edit(func(t *tab) { t.doc.Redo() }) },
+	"cut":          func(a *App) { a.edit(func(t *tab) { a.cutText(t) }) },
+	"copy":         (*App).copyText,
+	"paste":        func(a *App) { a.edit(func(t *tab) { a.pasteText(t) }) },
+	"selectAll":    (*App).selectAll,
+	"preferences":  (*App).OpenSettings,
+	"language":     (*App).openSyntax,
+	"syntaxCancel": (*App).closeSyntax,
+	"syntaxApply":  (*App).applySyntax,
 
 	// Search
 	"find":                   (*App).Find,
@@ -425,6 +428,11 @@ func (t *tab) fontSize(s store.Settings) float32 {
 // activate brings the tab at index to the front.
 func (a *App) activate(index int) {
 	defer a.followFindTarget()
+	defer func() {
+		if a.syntaxTarget != nil && a.current() != a.syntaxTarget {
+			a.closeSyntax()
+		}
+	}()
 	if len(a.tabs) == 0 {
 		a.active = -1
 		return

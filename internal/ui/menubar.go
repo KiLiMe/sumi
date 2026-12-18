@@ -3,7 +3,6 @@ package ui
 import (
 	"sumi/internal/action"
 	"sumi/internal/i18n"
-	"sumi/internal/languages"
 
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -127,27 +126,6 @@ func groupItems(menu *ui.MenuItems, g action.Group, s State, acts Actions) {
 	case action.GroupFormat:
 		menu.Separator()
 		encodingSubmenu(menu, s, acts)
-	case action.GroupView:
-		menu.Separator()
-		languageSubmenu(menu, s, acts)
-	}
-}
-
-// languageSubmenu lists the schemes the editor knows, plain text above them.
-func languageSubmenu(menu *ui.MenuItems, s State, acts Actions) {
-	sub := menu.Sub(i18n.T("languageMenu"), func(items *ui.MenuItems) {
-		if items.Item(i18n.T("statusNoLanguage")).Chosen(s.ActiveLanguage == "").Clicked() {
-			acts.Do("language:")
-		}
-		items.Separator()
-		for _, l := range languages.All() {
-			if items.Item(l.Name).Chosen(s.ActiveLanguage == l.Name).Clicked() {
-				acts.Do("language:" + l.Name)
-			}
-		}
-	})
-	if !enabled(s, "language") {
-		sub.Disabled(true)
 	}
 }
 

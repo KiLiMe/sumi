@@ -68,9 +68,9 @@ type App struct {
 
 	// side is the file tree beside the editor, and sideSplit the divider
 	// that gives it its width.
-	side           sidePane
-	sideSplit      uiw.SplitterState
-	sideWidthDirty bool
+	side       sidePane
+	sideSplit  uiw.SplitterState
+	stateDirty bool
 
 	// pending are the files waiting to be read and reading says one is on the
 	// way: a batch of large files costs one text in memory at a time.
@@ -95,11 +95,14 @@ type App struct {
 	// focusToken changes when the editor should take the keyboard.
 	focusToken int
 
-	closing    bool
-	fontWindow toolWindow
-	findWindow toolWindow
-	findTarget *tab
-	icon       vapp.WindowIcon
+	closing      bool
+	syntaxWindow toolWindow
+	syntaxDialog *uiw.SyntaxDialog
+	syntaxTarget *tab
+	fontWindow   toolWindow
+	findWindow   toolWindow
+	findTarget   *tab
+	icon         vapp.WindowIcon
 
 	// launchMu guards launchArgs, queued by another process's launch before
 	// the window thread is ready to open them.
@@ -276,7 +279,7 @@ func (a *App) state() uiw.State {
 			FontSize:       t.fontSize(a.settings),
 			TabSize:        a.settings.TabSize,
 			Language:       t.lang,
-			Unlit:          t.unlit,
+			Unlit:          t.unlit && t.lang != "",
 			Encoding:       string(t.enc),
 			Ending:         t.ending,
 			Zoom:           t.zoomOf(),
@@ -292,9 +295,9 @@ func (a *App) state() uiw.State {
 	if len(tabs) > 1 {
 		distinguishTabs(tabs)
 	}
-	lang, enc := "", string(codec.UTF8)
+	enc := string(codec.UTF8)
 	if t := a.current(); t != nil {
-		lang, enc = t.lang, string(t.enc)
+		enc = string(t.enc)
 	}
 	paletteItems, paletteSelected, paletteEmpty, paletteHint := a.palettePage()
 	var dlg *uiw.Dialog
@@ -317,19 +320,19 @@ func (a *App) state() uiw.State {
 		InterfaceLanguage: a.settings.Language,
 		Dark:              a.systemDark(),
 		Checked:           a.checked,
-		ActiveLanguage:    lang,
-		ActiveEncoding:    enc,
-		Dialog:            dlg,
-		DialogOpen:        &a.dialog.open,
-		PaletteOpen:       &a.palette.open,
-		PaletteQuery:      &a.palette.query,
-		PaletteItems:      paletteItems,
-		PaletteSelected:   paletteSelected,
-		PaletteEmpty:      paletteEmpty,
-		PaletteHint:       paletteHint,
-		Side:              a.sideState(),
-		FocusToken:        a.focusToken,
-		Version:           version,
+
+		ActiveEncoding:  enc,
+		Dialog:          dlg,
+		DialogOpen:      &a.dialog.open,
+		PaletteOpen:     &a.palette.open,
+		PaletteQuery:    &a.palette.query,
+		PaletteItems:    paletteItems,
+		PaletteSelected: paletteSelected,
+		PaletteEmpty:    paletteEmpty,
+		PaletteHint:     paletteHint,
+		Side:            a.sideState(),
+		FocusToken:      a.focusToken,
+		Version:         version,
 	}
 }
 
@@ -346,6 +349,7 @@ func (a *App) systemDark() bool {
 // redraw asks the window for a frame.
 func (a *App) redraw() {
 	a.findWindow.invalidate()
+	a.syntaxWindow.invalidate()
 	a.fontWindow.invalidate()
 	if a.invalid != nil {
 		a.invalid.Invalidate()
@@ -400,7 +404,7 @@ func (a *App) finishClose(keep bool) {
 			a.forgetDraft(t)
 		}
 	}
-	if a.sideWidthDirty {
+	if a.stateDirty {
 		a.saveState()
 	}
 }

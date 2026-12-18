@@ -519,6 +519,9 @@ func (a *App) removeTab(t *tab) {
 	if i < 0 {
 		return
 	}
+	if a.syntaxTarget == t {
+		a.closeSyntax()
+	}
 	t.cancelCount()
 	a.forgetDraft(t)
 	a.rememberClosed(t)

@@ -199,10 +199,15 @@ func (a *App) longLine(t *tab, text string) {
 	longest := longestLine(text)
 	t.readOnly = longest > readOnlyLineLimit
 	var l *languages.Language
-	if t.path != "" {
+	switch {
+	case t.langChosen:
+		l = languages.Named(t.lang)
+	case t.path == "" || !a.settings.AutoSyntax:
+		l = languages.Named(a.settings.DefaultSyntax)
+	default:
 		l = languages.ForText(t.path, text)
 	}
-	t.unlit = l != nil && longest > highlightLineLimit
+	t.unlit = longest > highlightLineLimit
 	a.setTabLanguage(t, l)
 	if t.readOnly {
 		a.say(i18n.F("hugeLineReadOnly", map[string]any{"limit": megabytes(readOnlyLineLimit)}))
