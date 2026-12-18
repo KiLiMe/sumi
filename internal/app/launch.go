@@ -44,20 +44,26 @@ func (a *App) receiveLaunch(args []string) {
 
 // drainLaunch opens the files another launch handed over.
 func (a *App) drainLaunch() {
-	a.launchMu.Lock()
-	args, dir := a.launchArgs, a.launchDir
-	a.launchArgs, a.launchDir = nil, ""
-	a.launchMu.Unlock()
-	if len(args) > 0 {
-		a.openLaunch(args, dir)
-		a.refresh()
+	if args := a.takeLaunch(); len(args) > 0 {
+		a.openLaunch(args)
+		a.redraw()
 	}
 }
 
+// takeLaunch takes the arguments another launch handed over.
+func (a *App) takeLaunch() []string {
+	a.launchMu.Lock()
+	defer a.launchMu.Unlock()
+	args := a.launchArgs
+	a.launchArgs = nil
+	return args
+}
+
 // openLaunch opens the files of a command line, resolving relative paths
-// against the directory of the launching process.
-func (a *App) openLaunch(args []string, dir string) []string {
-	paths := make([]string, 0, len(args))
+// against the directory of the running process. It reports whether the
+// command line named any file at all.
+func (a *App) openLaunch(args []string) bool {
+	opened := false
 	for _, arg := range args {
 		if arg == "" {
 			continue
@@ -72,16 +78,14 @@ func (a *App) openLaunch(args []string, dir string) []string {
 			}
 		}
 		if !filepath.IsAbs(arg) {
-			if dir != "" {
-				arg = filepath.Join(dir, arg)
-			} else if abs, err := filepath.Abs(arg); err == nil {
+			if abs, err := filepath.Abs(arg); err == nil {
 				arg = abs
 			}
 		}
-		paths = append(paths, arg)
+		opened = true
 		a.open(arg)
 	}
-	return paths
+	return opened
 }
 
 // setDelivery gives receiveLaunch the way to the window thread.

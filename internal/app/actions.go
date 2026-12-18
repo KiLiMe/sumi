@@ -16,12 +16,6 @@ import (
 
 // Do runs the action of id.
 func (a *App) Do(id string) {
-	if strings.HasPrefix(id, "dialog:") {
-		if n, err := strconv.Atoi(strings.TrimPrefix(id, "dialog:")); err == nil {
-			a.answerDialog(n)
-		}
-		return
-	}
 	prefix, arg, ok := strings.Cut(id, ":")
 	if !a.enabled(prefix) {
 		return
@@ -34,6 +28,10 @@ func (a *App) Do(id string) {
 		return
 	}
 	switch prefix {
+	case "dialog":
+		if n, err := strconv.Atoi(arg); err == nil {
+			a.answerDialog(n)
+		}
 	case "encoding":
 		a.SetEncoding(codec.Encoding(arg))
 	case "language":
@@ -58,113 +56,105 @@ func (a *App) Do(id string) {
 	}
 }
 
-var actions map[string]func(*App)
+// actions is what the window does by id: the menus, the shortcuts and the
+// command palette all run through this table.
+var actions = map[string]func(*App){
+	// File
+	"newFile":      (*App).NewFile,
+	"openFile":     (*App).OpenFile,
+	"openFolder":   (*App).OpenFolder,
+	"openSession":  (*App).OpenSession,
+	"saveSession":  (*App).SaveSession,
+	"saveFile":     (*App).SaveFile,
+	"saveFileAs":   (*App).SaveFileAs,
+	"saveAllFiles": (*App).SaveAllFiles,
+	"reloadFile":   (*App).ReloadFile,
+	"quit":         (*App).Close,
 
-// Menu construction refers back to actions, so a literal would create an
-// initialization cycle.
-func init() {
-	actions = map[string]func(*App){
-		// File
-		"newFile":      (*App).NewFile,
-		"openFile":     (*App).OpenFile,
-		"openFolder":   (*App).OpenFolder,
-		"openSession":  (*App).OpenSession,
-		"saveSession":  (*App).SaveSession,
-		"saveFile":     (*App).SaveFile,
-		"saveFileAs":   (*App).SaveFileAs,
-		"saveAllFiles": (*App).SaveAllFiles,
-		"reloadFile":   (*App).ReloadFile,
-		"quit":         (*App).Close,
+	// Edit
+	"undo":        func(a *App) { a.edit(func(t *tab) { t.doc.Undo() }) },
+	"redo":        func(a *App) { a.edit(func(t *tab) { t.doc.Redo() }) },
+	"cut":         func(a *App) { a.edit(func(t *tab) { a.cutText(t) }) },
+	"copy":        (*App).copyText,
+	"paste":       func(a *App) { a.edit(func(t *tab) { a.pasteText(t) }) },
+	"selectAll":   (*App).selectAll,
+	"preferences": (*App).OpenSettings,
 
-		// Edit
-		"undo": func(a *App) { a.edit(func(t *tab) { t.doc.Undo() }) },
-		"redo": func(a *App) { a.edit(func(t *tab) { t.doc.Redo() }) },
-		"cut": func(a *App) {
-			a.edit(func(t *tab) { a.cutText(t) })
-		},
-		"copy": (*App).copyText,
-		"paste": func(a *App) {
-			a.edit(func(t *tab) { a.pasteText(t) })
-		},
-		"selectAll":   (*App).selectAll,
-		"preferences": (*App).OpenSettings,
+	// Search
+	"find":          (*App).Find,
+	"replace":       (*App).Replace,
+	"findNext":      (*App).FindNext,
+	"findPrevious":  (*App).FindPrevious,
+	"goToLine":      (*App).GoToLine,
+	"goToLineApply": (*App).GoToLineApply,
+	"goToLineClose": (*App).GoToLineClose,
 
-		// Search
-		"find":          (*App).Find,
-		"replace":       (*App).Replace,
-		"findNext":      (*App).FindNext,
-		"findPrevious":  (*App).FindPrevious,
-		"goToLine":      (*App).GoToLine,
-		"goToLineApply": (*App).GoToLineApply,
-		"goToLineClose": (*App).GoToLineClose,
-
-		// Tabs
-		"closeTab":       func(a *App) { a.CloseTab(a.active) },
-		"reopenTab":      (*App).reopenTab,
-		"recentTab":      (*App).recentTab,
-		"closeOtherTabs": (*App).CloseOtherTabs,
-		"closeTabsLeft":  (*App).CloseTabsLeft,
-		"closeTabsRight": (*App).CloseTabsRight,
-		"closeAllTabs":   (*App).CloseAllTabs,
-		"nextTab":        (*App).NextTab,
-		"previousTab":    (*App).PreviousTab,
-		"firstTab":       (*App).FirstTab,
-		"lastTab":        (*App).LastTab,
-		"copyName": func(a *App) {
-			if t := a.current(); t != nil && t.path != "" {
-				_ = clipboardWrite(filepath.Base(t.path))
+	// Tabs
+	"closeTab":       func(a *App) { a.CloseTab(a.active) },
+	"reopenTab":      (*App).reopenTab,
+	"recentTab":      (*App).recentTab,
+	"closeOtherTabs": (*App).CloseOtherTabs,
+	"closeTabsLeft":  (*App).CloseTabsLeft,
+	"closeTabsRight": (*App).CloseTabsRight,
+	"closeAllTabs":   (*App).CloseAllTabs,
+	"nextTab":        (*App).NextTab,
+	"previousTab":    (*App).PreviousTab,
+	"firstTab":       (*App).FirstTab,
+	"lastTab":        (*App).LastTab,
+	"copyName": func(a *App) {
+		if t := a.current(); t != nil && t.path != "" {
+			_ = clipboardWrite(filepath.Base(t.path))
+		}
+	},
+	"copyPath": func(a *App) {
+		if t := a.current(); t != nil && t.path != "" {
+			_ = clipboardWrite(t.path)
+		}
+	},
+	"revealFile": func(a *App) {
+		if t := a.current(); t != nil && t.path != "" {
+			if err := openPathInShell(filepath.Dir(t.path)); err != nil {
+				a.say(err.Error())
 			}
-		},
-		"copyPath": func(a *App) {
-			if t := a.current(); t != nil && t.path != "" {
-				_ = clipboardWrite(t.path)
+		}
+	},
+	"openSettingsFolder": func(a *App) {
+		if dir := filepath.Dir(a.settingsFile); a.settingsFile != "" {
+			if err := openPathInShell(dir); err != nil {
+				a.say(err.Error())
 			}
-		},
-		"revealFile": func(a *App) {
-			if t := a.current(); t != nil && t.path != "" {
-				if err := openPathInShell(filepath.Dir(t.path)); err != nil {
-					a.say(err.Error())
-				}
-			}
-		},
-		"openSettingsFolder": func(a *App) {
-			if dir := filepath.Dir(a.settingsFile); a.settingsFile != "" {
-				if err := openPathInShell(dir); err != nil {
-					a.say(err.Error())
-				}
-			}
-		},
-		"copySettingsPath": func(a *App) {
-			if a.settingsFile != "" {
-				_ = clipboardWrite(a.settingsFile)
-			}
-		},
+		}
+	},
+	"copySettingsPath": func(a *App) {
+		if a.settingsFile != "" {
+			_ = clipboardWrite(a.settingsFile)
+		}
+	},
 
-		// View
-		"toggleWrap":        (*App).ToggleWrap,
-		"toggleLineNumbers": (*App).ToggleLineNumbers,
-		"toggleWhitespace":  (*App).ToggleWhitespace,
-		"toggleSide":        (*App).ToggleSide,
-		"refreshSide":       (*App).RefreshSide,
-		"toggleFullScreen":  (*App).ToggleFullScreen,
-		"commandPalette":    (*App).TogglePalette,
-		"zoomIn":            (*App).ZoomIn,
-		"zoomOut":           (*App).ZoomOut,
-		"zoomReset":         (*App).ResetZoom,
-		"paletteClose":      (*App).ClosePalette,
+	// View
+	"toggleWrap":        (*App).ToggleWrap,
+	"toggleLineNumbers": (*App).ToggleLineNumbers,
+	"toggleWhitespace":  (*App).ToggleWhitespace,
+	"toggleSide":        (*App).ToggleSide,
+	"refreshSide":       (*App).RefreshSide,
+	"toggleFullScreen":  (*App).ToggleFullScreen,
+	"commandPalette":    (*App).TogglePalette,
+	"zoomIn":            (*App).ZoomIn,
+	"zoomOut":           (*App).ZoomOut,
+	"zoomReset":         (*App).ResetZoom,
+	"paletteClose":      (*App).ClosePalette,
 
-		// Format
-		"moveLineUp":     func(a *App) { a.edit(func(t *tab) { t.doc.MoveLines(true) }) },
-		"moveLineDown":   func(a *App) { a.edit(func(t *tab) { t.doc.MoveLines(false) }) },
-		"duplicateLine":  func(a *App) { a.edit(func(t *tab) { t.doc.DuplicateLines(false) }) },
-		"toggleComment":  func(a *App) { a.edit(func(t *tab) { a.toggleComment(t) }) },
-		"lineEndingCrLf": func(a *App) { a.SetLineEnding("\r\n") },
-		"lineEndingLf":   func(a *App) { a.SetLineEnding("\n") },
+	// Format
+	"moveLineUp":     func(a *App) { a.edit(func(t *tab) { t.doc.MoveLines(true) }) },
+	"moveLineDown":   func(a *App) { a.edit(func(t *tab) { t.doc.MoveLines(false) }) },
+	"duplicateLine":  func(a *App) { a.edit(func(t *tab) { t.doc.DuplicateLines(false) }) },
+	"toggleComment":  func(a *App) { a.edit(func(t *tab) { a.toggleComment(t) }) },
+	"lineEndingCrLf": func(a *App) { a.SetLineEnding("\r\n") },
+	"lineEndingLf":   func(a *App) { a.SetLineEnding("\n") },
 
-		// Help
-		"projectHome": (*App).openProjectHome,
-		"aboutApp":    (*App).showAbout,
-	}
+	// Help
+	"projectHome": (*App).openProjectHome,
+	"aboutApp":    (*App).showAbout,
 }
 
 // restoreEditorFocus gives the keyboard back to the editor after an action a
@@ -271,7 +261,7 @@ func (a *App) ToggleFullScreen() {
 		return
 	}
 	_ = a.win.SetFullscreen(!a.win.Fullscreen())
-	a.refresh()
+	a.redraw()
 }
 
 // openProjectHome opens the project's page in the browser.
@@ -307,13 +297,6 @@ func encodingNamed(name string) (codec.Encoding, bool) {
 	return "", false
 }
 
-func (a *App) currentEncoding() codec.Encoding {
-	if t := a.current(); t != nil {
-		return t.enc
-	}
-	return codec.UTF8
-}
-
 // SetEncoding writes the file with another encoding from now on. The text
 // does not change, the bytes on disk do, so the tab counts as changed.
 func (a *App) SetEncoding(enc codec.Encoding) {
@@ -323,7 +306,7 @@ func (a *App) SetEncoding(enc codec.Encoding) {
 	}
 	t.enc = enc
 	t.encDirty = true
-	a.refresh()
+	a.redraw()
 }
 
 // SetLineEnding writes the tab in front with ending, CR+LF or LF.
@@ -333,15 +316,7 @@ func (a *App) SetLineEnding(ending string) {
 		return
 	}
 	t.ending = ending
-	a.refresh()
-}
-
-// languageName is the scheme of the tab in front, as the menus know it.
-func (a *App) languageName() string {
-	if t := a.current(); t != nil {
-		return t.lang
-	}
-	return ""
+	a.redraw()
 }
 
 // SetLanguage reads the tab in front with the scheme name, "" for plain
@@ -353,7 +328,7 @@ func (a *App) SetLanguage(name string) {
 	}
 	a.setTabLanguage(t, languages.Named(name))
 	t.langChosen = true
-	a.refresh()
+	a.redraw()
 }
 
 // projectHomeURL is the repository the Help menu opens.
@@ -375,7 +350,7 @@ func (a *App) SetZoom(percent int) {
 		return
 	}
 	t.zoom = percent
-	a.refresh()
+	a.redraw()
 }
 
 // clampZoom keeps the size a percent of base names within what the window
@@ -424,10 +399,6 @@ func (a *App) recentTab() {
 
 // enabled says whether an action makes sense in the window as it is.
 func (a *App) enabled(id string) bool {
-	return a.documentEnabled(id)
-}
-
-func (a *App) documentEnabled(id string) bool {
 	t := a.current()
 	ready := t != nil && !t.loading
 	editable := ready && !t.readOnly

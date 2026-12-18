@@ -32,37 +32,36 @@ func sidePaneView(m *Model, s State, acts Actions) {
 		ui.Scroll().Grow(1).FillWidth().Children(func() {
 			ui.Column().FillWidth().Pad(4).Gap(1).Children(func() {
 				for _, item := range side.Rows {
-					row := item
-					ui.Key(row.Path)
+					ui.Key(item.Path)
 					arrow := "  "
-					if row.Dir {
+					if item.Dir {
 						arrow = "▸"
-						if row.Open {
+						if item.Open {
 							arrow = "▾"
 						}
 					}
 					color := t.Foreground
-					if row.Dir {
+					if item.Dir {
 						color = t.MutedForeground
 					}
-					if row.Active {
+					if item.Active {
 						color = t.Primary
 					}
-					pad := 6 + 14*float32(row.Depth)
-					btn := ui.ButtonBase(row.Name).FillWidth().Height(24).Radius(4).
-						PadLeft(pad).PadRight(6).Label(row.Name).Children(func() {
+					pad := 6 + 14*float32(item.Depth)
+					btn := ui.ButtonBase(item.Name).FillWidth().Height(24).Radius(4).
+						PadLeft(pad).PadRight(6).Label(item.Name).Children(func() {
 						ui.Row().FillWidth().Items(ui.Center).Gap(4).Children(func() {
 							ui.Text(arrow).FontSize(10).Width(12).Color(t.MutedForeground)
-							ui.Text(row.Name).FontSize(12).Color(color).Ellipsis()
+							ui.Text(item.Name).FontSize(12).Color(color).Ellipsis()
 						})
 					})
-					if row.Active {
+					if item.Active {
 						btn = btn.Background(t.Accent)
 					} else {
 						btn = btn.Hover(ui.Look{}.Background(t.Hover))
 					}
 					if btn.Clicked() {
-						acts.Do("sideRow:" + row.Path)
+						acts.Do("sideRow:" + item.Path)
 					}
 				}
 			})

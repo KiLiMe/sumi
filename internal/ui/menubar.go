@@ -28,27 +28,20 @@ func menuBar(m *Model, s State, acts Actions) {
 	x := menuBarPadX
 	ui.Row().FillWidth().Height(menuBarHeight).PadX(menuBarPadX).Gap(menuBarGap).Items(ui.Center).Background(t.Card).Children(func() {
 		for i, g := range action.Groups {
-			if i >= len(m.menuOpen) {
-				break
-			}
-			index := i
-			group := g
 			label := i18n.T(string(g) + "Menu")
 			width := max(48, measure.TextWidthWeight(label, t.Metrics.FontSizeM, gfx.WeightMedium)+menuTriggerPad)
 			trigger := ui.Button(label).Text().Width(width)
-			if index < len(m.menuRects) {
-				m.menuRects[index] = gfx.Rect{X: x, Y: 0, Width: width, Height: menuBarHeight}
-			}
+			m.menuRects[i] = gfx.Rect{X: x, Y: 0, Width: width, Height: menuBarHeight}
 			x += width + menuBarGap
 			if trigger.Clicked() {
-				if m.menuOpen[index] {
-					m.menuOpen[index] = false
+				if m.menuOpen[i] {
+					m.menuOpen[i] = false
 				} else {
-					m.openMenu(index)
+					m.openMenu(i)
 				}
 			}
-			ui.Menu(trigger, &m.menuOpen[index], func(menu *ui.MenuItems) {
-				groupItems(menu, group, s, acts)
+			ui.Menu(trigger, &m.menuOpen[i], func(menu *ui.MenuItems) {
+				groupItems(menu, g, s, acts)
 			})
 		}
 	})
@@ -65,11 +58,7 @@ func (m *Model) MenuPointer(ev gfx.PointerEvent) gfx.EventResult {
 		return gfx.EventResult{}
 	}
 	index := -1
-	for i := range action.Groups {
-		if i >= len(m.menuRects) {
-			break
-		}
-		r := m.menuRects[i]
+	for i, r := range m.menuRects {
 		if r.Width <= 0 || r.Height <= 0 {
 			continue
 		}

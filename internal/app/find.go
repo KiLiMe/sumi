@@ -28,7 +28,7 @@ func (a *App) openFind(replacing bool) {
 	}
 	t.find.GotoOpen = false
 	t.find.Open = true
-	t.find.Replacing = t.find.Replacing && replacing || replacing
+	t.find.Replacing = replacing
 	if sel := t.doc.Selection(); sel.Start != sel.End && sel.End-sel.Start <= 256 {
 		seed := selectedText(t.doc, sel)
 		if !strings.ContainsAny(seed, "\r\n") {
@@ -71,9 +71,7 @@ func (a *App) findStep(t *tab, forward bool) {
 		a.openFind(false)
 		return
 	}
-	if t.find.Sync(t.doc) && forward {
-		// Sync moved to the first match; Enter then goes to the next one.
-	}
+	t.find.Sync(t.doc)
 	if t.find.Session.Step(t.doc, forward) {
 		t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
 	}

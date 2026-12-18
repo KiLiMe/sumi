@@ -1,8 +1,6 @@
 package app
 
 import (
-	"strconv"
-
 	"sumi/internal/i18n"
 )
 
@@ -30,11 +28,6 @@ type dialogState struct {
 func (a *App) showDialog(title, message string, buttons []dialogButton) {
 	a.dialog = dialogState{open: true, active: true, title: title, message: message, buttons: buttons}
 	a.redraw()
-}
-
-// closeDialog takes the question down without answering it.
-func (a *App) closeDialog() {
-	a.dialog = dialogState{}
 }
 
 // reconcileDialog notices a dismissal the drawing side made by setting the
@@ -80,27 +73,11 @@ func (a *App) showAbout() {
 	})
 }
 
-// confirmChanges asks whether a tab with changes is saved, discarded or kept
-// open, and runs save, discard or nothing on the answer.
-func (a *App) confirmChanges(titleKey, questionKey, saveKey string, args map[string]any, save func() bool, discard func()) {
-	a.showDialog(i18n.T(titleKey), i18n.F(questionKey, args), []dialogButton{
-		{label: i18n.T("discard"), danger: true, run: discard},
-		{label: i18n.T("cancel")},
-		{label: i18n.T(saveKey), primary: true, run: func() {
-			if save() && discard != nil {
-				discard()
-			}
-		}},
-	})
-}
-
 // checked reports whether a menu item carries a check mark.
 func (a *App) checked(id string) bool {
 	switch id {
 	case "toggleWrap":
 		return a.settings.Wrap
-	case "toggleSide":
-		return false
 	case "toggleLineNumbers":
 		return a.settings.LineNumbers
 	case "toggleWhitespace":
@@ -110,5 +87,3 @@ func (a *App) checked(id string) bool {
 	}
 	return false
 }
-
-func itoa(n int) string { return strconv.Itoa(n) }

@@ -113,16 +113,6 @@ var All = []Action{
 	{ID: "aboutApp", Group: GroupHelp, Separator: true},
 }
 
-// ByID is the action of id, if the catalog has it.
-func ByID(id string) (Action, bool) {
-	for _, a := range All {
-		if a.ID == id {
-			return a, true
-		}
-	}
-	return Action{}, false
-}
-
 // In is the actions of one group, in catalog order.
 func In(g Group) []Action {
 	var out []Action

@@ -145,7 +145,7 @@ func (a *App) open(path string) {
 	for i, t := range a.tabs {
 		if t.path != "" && samePath(t.path, path) {
 			a.activate(i)
-			a.refresh()
+			a.redraw()
 			return
 		}
 	}
@@ -166,13 +166,13 @@ func (a *App) open(path string) {
 			map[string]any{"name": filepath.Base(path)}, func() {
 				a.message = ""
 				a.place(path, codec.Decode(data))
-				a.refresh()
+				a.redraw()
 			})
 		return
 	}
 	a.message = ""
 	a.place(path, codec.Decode(data))
-	a.refresh()
+	a.redraw()
 }
 
 // place puts a tab of doc in front, in place of the empty untitled tab when
@@ -187,15 +187,31 @@ func (a *App) place(path string, doc codec.Decoded) *tab {
 	if len(a.tabs) == 1 && a.tabs[0].path == "" && !a.tabs[0].modified() {
 		a.tabs[0] = t
 		a.activate(0)
-		a.followSide(t)
-		a.takeFocus()
-		return t
+	} else {
+		a.tabs = append(a.tabs, t)
+		a.activate(len(a.tabs) - 1)
 	}
-	a.tabs = append(a.tabs, t)
-	a.activate(len(a.tabs) - 1)
 	a.followSide(t)
 	a.takeFocus()
 	return t
+}
+
+// newEditor makes the text of a tab with edit tracking on.
+func newEditor(textValue string) *text.Editor {
+	d := text.NewEditor(textValue)
+	d.TrackEdits()
+	d.SetSelection(text.Range{})
+	return d
+}
+
+// setDoc gives the tab a new text and keeps its editor view over it.
+func (a *App) setDoc(t *tab, d *text.Editor) {
+	t.doc = d
+	if t.view == nil {
+		t.view = a.makeEditorView(t)
+	} else {
+		t.view.Document = d
+	}
 }
 
 // newTab makes a tab of a text, with the options of the settings.
@@ -208,18 +224,15 @@ func (a *App) newTab(path, title string, doc codec.Decoded) *tab {
 		// A new file on Windows is written the way Notepad writes it.
 		ending = "\r\n"
 	}
-	d := text.NewEditor(textValue)
-	d.TrackEdits()
-	d.SetSelection(text.Range{})
 	t := &tab{
-		key: a.newKey(), path: path, title: title, doc: d,
+		key: a.newKey(), path: path, title: title,
 		enc: doc.Encoding, ending: ending, savedEnding: ending,
 	}
 	t.find.Bar = &codeeditor.FindBar{}
 	t.find.Bar.Key = a.findBarKey(t)
 	t.find.Bar.Pointer = a.findBarPointer(t)
 	t.find.Bar.Text = a.findBarText(t)
-	t.view = a.makeEditorView(t)
+	a.setDoc(t, newEditor(textValue))
 	t.surface = uiw.NewEditorSurface(t.view)
 	a.longLine(t, textValue)
 	t.markSaved()
@@ -324,7 +337,7 @@ func (a *App) saveAs(t *tab) bool {
 	if !t.langChosen {
 		a.longLine(t, t.doc.String())
 	}
-	a.refresh()
+	a.redraw()
 	return true
 }
 
@@ -465,7 +478,7 @@ func (a *App) removeTab(t *tab) {
 	}
 	a.activate(min(a.active, len(a.tabs)-1))
 	a.takeFocus()
-	a.refresh()
+	a.redraw()
 }
 
 // CloseOtherTabs, CloseTabsLeft, CloseTabsRight and CloseAllTabs close the
@@ -487,7 +500,7 @@ func (a *App) closeWhere(keep func(i int) bool) {
 	var next func(list []*tab)
 	next = func(list []*tab) {
 		if len(list) == 0 {
-			a.refresh()
+			a.redraw()
 			return
 		}
 		t := list[0]
@@ -505,7 +518,7 @@ func (a *App) LastTab()  { a.SelectTab(len(a.tabs) - 1) }
 
 // SaveAllFiles writes every tab that has changes, asking where a tab with no
 // file yet goes.
-func (a *App) SaveAllFiles() { a.saveAll(func() { a.refresh() }) }
+func (a *App) SaveAllFiles() { a.saveAll(func() { a.redraw() }) }
 
 // saveAll writes every changed tab, one after another, and calls then when
 // all are written. A cancel stops there.
@@ -513,7 +526,7 @@ func (a *App) saveAll(then func()) {
 	var next func(i int)
 	next = func(i int) {
 		if i >= len(a.tabs) {
-			a.refresh()
+			a.redraw()
 			if then != nil {
 				then()
 			}
@@ -551,7 +564,7 @@ func (a *App) MoveTab(from, to int) {
 	a.tabs = slices.Delete(a.tabs, from, from+1)
 	a.tabs = slices.Insert(a.tabs, to, moving)
 	a.active = slices.Index(a.tabs, front)
-	a.refresh()
+	a.redraw()
 }
 
 // SelectTab brings the tab at index to the front.
@@ -559,7 +572,7 @@ func (a *App) SelectTab(index int) {
 	if index >= 0 && index < len(a.tabs) {
 		a.activate(index)
 		a.takeFocus()
-		a.refresh()
+		a.redraw()
 	}
 }
 
@@ -573,7 +586,7 @@ func (a *App) stepTab(delta int) {
 	}
 	a.activate((a.active + delta + len(a.tabs)) % len(a.tabs))
 	a.takeFocus()
-	a.refresh()
+	a.redraw()
 }
 
 // current is the tab in front, nil when there is none.
@@ -686,7 +699,7 @@ func (a *App) reload(t *tab) bool {
 		return false
 	}
 	a.put(t, codec.Decode(data))
-	a.refresh()
+	a.redraw()
 	return true
 }
 
@@ -722,5 +735,5 @@ func (a *App) reopenTab() {
 	path := a.closedPaths[i]
 	a.closedPaths = a.closedPaths[:i]
 	a.open(path)
-	a.refresh()
+	a.redraw()
 }

@@ -16,7 +16,6 @@ import (
 	"sumi/internal/action"
 	"sumi/internal/i18n"
 	"sumi/internal/languages"
-	"sumi/internal/store"
 )
 
 // Tab is one file the window shows.
@@ -112,6 +111,10 @@ type SettingRow struct {
 	Kind  SettingKind
 	// Value is what is set now, as the line shows it.
 	Value string
+	// Bool and Text point at the settings field a switch or a choice writes
+	// through: the app owns the field, the page writes it directly.
+	Bool *bool
+	Text *string
 	// Options are the values a choice takes, and OptionLabels what each is
 	// called: both align by index.
 	Options      []string
@@ -152,9 +155,7 @@ type State struct {
 	// as the menus and the status bar mark them.
 	ActiveLanguage string
 	ActiveEncoding string
-	// Settings points at the settings the page edits, and SettingsOpen at
-	// whether the page is shown: both are the app's and survive frames.
-	Settings     *store.Settings
+	// SettingsOpen says whether the settings page is shown.
 	SettingsOpen *bool
 	SettingsRows []SettingRow
 	SettingsFile string
@@ -193,23 +194,24 @@ type Actions interface {
 // Model is the view state kept across frames: which menu is open and whether
 // the editor should take the keyboard.
 type Model struct {
-	menuOpen       [8]bool
-	menuRects      [8]gfx.Rect
+	menuOpen       []bool
+	menuRects      []gfx.Rect
 	menuWasOpen    bool
 	lastFocusToken int
 	hasFocusToken  bool
 	focusPending   bool
 	palette        codePalette
-	statusOpen     [4]bool
+	statusOpen     [statusChoiceCount]bool
 }
 
 // Draw declares the whole window for one frame.
 func (m *Model) Draw(s State, acts Actions) {
+	if len(m.menuOpen) != len(action.Groups) {
+		m.menuOpen = make([]bool, len(action.Groups))
+		m.menuRects = make([]gfx.Rect, len(action.Groups))
+	}
 	m.palette = paletteFor(s.Dark)
 	t := *ui.PageTheme()
-	for i := range m.menuOpen {
-		_ = i
-	}
 	m.shortcuts(s, acts)
 	ui.Column().Fill().Background(t.Background).Children(func() {
 		menuBar(m, s, acts)
@@ -244,7 +246,7 @@ func (m *Model) Draw(s State, acts Actions) {
 				if tab.Find.Open {
 					ui.Row().FillWidth().PadX(8).PadTop(6).Children(func() {
 						ui.Row().Grow(1)
-						findBar(tab.Find, tab, acts)
+						findBar(tab.Find, tab)
 					})
 				}
 			}
@@ -262,7 +264,7 @@ func (m *Model) Draw(s State, acts Actions) {
 		if tab, ok := activeTab(s); ok && !tab.Loading {
 			statusBar(m, s, tab, acts)
 		}
-		if s.Settings != nil && s.SettingsOpen != nil {
+		if s.SettingsOpen != nil {
 			settingsPage(s, acts)
 		}
 		if s.Dialog != nil && s.DialogOpen != nil {
@@ -301,7 +303,7 @@ func (m *Model) shortcuts(s State, acts Actions) {
 	if s.Dialog != nil && s.DialogOpen != nil && *s.DialogOpen {
 		return
 	}
-	if s.Settings != nil && s.SettingsOpen != nil && *s.SettingsOpen {
+	if s.SettingsOpen != nil && *s.SettingsOpen {
 		return
 	}
 	for _, act := range action.All {
@@ -342,13 +344,7 @@ func chord(text string) (gfx.Modifiers, string, bool) {
 	case "PageUp":
 		key = "page_up"
 	default:
-		if len(key) == 1 {
-			if key[0] >= 'A' && key[0] <= 'Z' {
-				key = strings.ToLower(key)
-			}
-		} else {
-			key = strings.ToLower(key)
-		}
+		key = strings.ToLower(key)
 	}
 	return mods, key, true
 }
@@ -363,10 +359,7 @@ func displayChord(text string) string {
 		return text
 	}
 	var parts []string
-	if mods&ui.Primary != 0 {
-		parts = append(parts, "Ctrl")
-	}
-	if mods&ui.Ctrl != 0 {
+	if mods&(ui.Primary|ui.Ctrl) != 0 {
 		parts = append(parts, "Ctrl")
 	}
 	if mods&ui.Shift != 0 {
@@ -375,14 +368,15 @@ func displayChord(text string) string {
 	if mods&ui.Alt != 0 {
 		parts = append(parts, "Alt")
 	}
-	if strings.HasPrefix(key, "f") && len(key) <= 3 {
-		key = strings.ToUpper(key)
-	} else if key == "page_down" {
+	switch {
+	case key == "page_down":
 		key = "PageDown"
-	} else if key == "page_up" {
+	case key == "page_up":
 		key = "PageUp"
-	} else if key == "tab" {
+	case key == "tab":
 		key = "Tab"
+	case len(key) <= 3 && key[0] == 'f':
+		key = strings.ToUpper(key)
 	}
 	parts = append(parts, key)
 	return strings.Join(parts, "+")

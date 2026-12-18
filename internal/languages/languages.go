@@ -51,6 +51,8 @@ type Language struct {
 	HardTabs     bool
 	// Comment is the prefix ToggleLineComment adds for this scheme.
 	Comment string
+	// ColonIndent indents after a colon, as Python and YAML do.
+	ColonIndent bool
 
 	keywords  []string
 	types     []string
@@ -106,7 +108,7 @@ func build() []*Language {
 			constants: lit("true false null"),
 		},
 		{
-			Name: "Python", Aliases: []string{"py"}, Extensions: []string{".py", ".pyi", ".pyw"}, Filenames: []string{"SConstruct", "SConscript"}, Interpreters: []string{"python", "pypy"}, LineComment: "#", Comment: "#", TabSize: 4, shape: shapePython,
+			Name: "Python", Aliases: []string{"py"}, Extensions: []string{".py", ".pyi", ".pyw"}, Filenames: []string{"SConstruct", "SConscript"}, Interpreters: []string{"python", "pypy"}, LineComment: "#", Comment: "#", TabSize: 4, shape: shapePython, ColonIndent: true,
 			keywords:  lit("and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case"),
 			types:     lit("int float str bytes bool list dict set tuple object type complex frozenset bytearray range Exception"),
 			constants: lit("True False None NotImplemented Ellipsis __name__ __file__"),
@@ -172,7 +174,7 @@ func build() []*Language {
 			functions: lit("echo printf cd pwd test read mkdir rm cp mv ls cat grep sed awk find xargs sudo chmod chown curl git go bun npm"),
 		},
 		{
-			Name: "YAML", Extensions: []string{".yaml", ".yml"}, Filenames: []string{".clang-format"}, LineComment: "#", Comment: "#", TabSize: 2, shape: shapeYAML,
+			Name: "YAML", Extensions: []string{".yaml", ".yml"}, Filenames: []string{".clang-format"}, LineComment: "#", Comment: "#", TabSize: 2, shape: shapeYAML, ColonIndent: true,
 			constants: lit("true false null yes no on off True False Null ~"),
 		},
 		{
@@ -260,16 +262,12 @@ func build() []*Language {
 	}
 }
 
-// all returns the languages in the order the menu lists them, sorted by name.
-func all() []*Language {
-	list := registry()
-	out := slices.Clone(list)
+// All lists the languages, sorted by name.
+func All() []*Language {
+	out := slices.Clone(registry())
 	slices.SortFunc(out, func(a, b *Language) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }
-
-// All lists the languages, sorted by name.
-func All() []*Language { return all() }
 
 // For returns the language of a file by its name, nil when sumi knows none.
 func For(filename string) *Language {
@@ -370,12 +368,4 @@ func (l *Language) CommentPrefix() string {
 		return l.Comment
 	}
 	return l.LineComment
-}
-
-// Tab is the scheme's indentation width.
-func (l *Language) Tab() int {
-	if l == nil || l.TabSize <= 0 {
-		return 4
-	}
-	return l.TabSize
 }

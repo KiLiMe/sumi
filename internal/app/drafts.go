@@ -8,8 +8,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/vivaui/viva/text"
-
 	"sumi/internal/codec"
 	"sumi/internal/draft"
 	"sumi/internal/fault"
@@ -138,15 +136,7 @@ func (a *App) putDraft(t *tab, e draft.Entry, value string) {
 	gone := !t.stamp.Known()
 	// The file this text belongs to may be gone: then there is nothing on disk
 	// for the ending or the encoding to differ from.
-	d := text.NewEditor(value)
-	d.TrackEdits()
-	d.SetSelection(text.Range{})
-	t.doc = d
-	if t.view == nil {
-		t.view = a.makeEditorView(t)
-	} else {
-		t.view.Document = d
-	}
+	a.setDoc(t, newEditor(value))
 	a.longLine(t, value)
 	if e.Language != "" {
 		a.setTabLanguage(t, languages.Named(e.Language))
@@ -170,7 +160,7 @@ func (a *App) putDraft(t *tab, e draft.Entry, value string) {
 	version := t.doc.TrackEdits()
 	t.draftCopy = version
 	t.draftSeen = version
-	t.draftIdleAt, t.draftFirstAt = time.Time{}, time.Time{}
+	t.resetDraftClock()
 }
 
 // trackDrafts keeps a copy of the text that is not saved: a text that changed
@@ -196,7 +186,7 @@ func (a *App) trackDrafts() {
 			}
 		}
 		if t.draftCopy == version {
-			t.draftIdleAt, t.draftFirstAt = time.Time{}, time.Time{}
+			t.resetDraftClock()
 			continue
 		}
 		if now.Sub(t.draftIdleAt) >= draftIdle || now.Sub(t.draftFirstAt) >= draftMax {
@@ -247,7 +237,7 @@ func (a *App) armDraftTimer() {
 			a.draftsTimer = nil
 			a.trackDrafts()
 			if a.win != nil {
-				a.refresh()
+				a.redraw()
 			}
 		})
 	})
@@ -274,7 +264,7 @@ func (a *App) writeDraftBody(t *tab) bool {
 	a.drafts.Put(entry)
 	t.draftID = entry.ID
 	t.draftCopy = version
-	t.draftIdleAt, t.draftFirstAt = time.Time{}, time.Time{}
+	t.resetDraftClock()
 	return true
 }
 
@@ -324,6 +314,11 @@ func (a *App) writeDraftIndex() error {
 	return sys.WriteWhole(filepath.Join(dir, draftIndexName), data, fault.DraftWrite)
 }
 
+// resetDraftClock clears the wait before the next copy is written.
+func (t *tab) resetDraftClock() {
+	t.draftIdleAt, t.draftFirstAt = time.Time{}, time.Time{}
+}
+
 // forgetDraft drops the copy of a tab whose text is not unsaved any more.
 func (a *App) forgetDraft(t *tab) {
 	if t.draftID == "" {
@@ -331,7 +326,7 @@ func (a *App) forgetDraft(t *tab) {
 	}
 	id := t.draftID
 	t.draftID, t.draftCopy = "", 0
-	t.draftIdleAt, t.draftFirstAt = time.Time{}, time.Time{}
+	t.resetDraftClock()
 	if !a.drafts.Remove(id) {
 		return
 	}
@@ -351,7 +346,7 @@ func (a *App) forgetDraft(t *tab) {
 func (a *App) clearDrafts() {
 	for _, t := range a.tabs {
 		t.draftID, t.draftCopy = "", 0
-		t.draftIdleAt, t.draftFirstAt = time.Time{}, time.Time{}
+		t.resetDraftClock()
 	}
 	a.draftIndexRetry = time.Time{}
 	a.drafts = draft.Index{}

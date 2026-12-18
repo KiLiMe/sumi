@@ -1,10 +1,9 @@
 package app
 
 import (
+	"errors"
 	"log"
-	"os"
 	"path/filepath"
-	"strings"
 
 	vapp "github.com/vivaui/viva/app"
 
@@ -66,7 +65,7 @@ func (a *App) SaveSession() {
 		},
 	})
 	if err != nil {
-		if !isCanceled(err) {
+		if !errors.Is(err, vapp.ErrCanceled) {
 			a.say(err.Error())
 		}
 		return
@@ -90,7 +89,7 @@ func (a *App) OpenSession() {
 		},
 	})
 	if err != nil {
-		if !isCanceled(err) {
+		if !errors.Is(err, vapp.ErrCanceled) {
 			a.say(err.Error())
 		}
 		return
@@ -114,7 +113,7 @@ func (a *App) openSession(path string) {
 	default:
 		a.say(i18n.F("sessionOpened", map[string]any{"count": opened}))
 	}
-	a.refresh()
+	a.redraw()
 }
 
 // loadSession reads one session file and opens its tabs, and gives how many
@@ -141,7 +140,7 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 		if !filepath.IsAbs(file) {
 			file = filepath.Join(dir, file)
 		}
-		if info, err := os.Stat(file); err != nil || info.IsDir() {
+		if info, err := sys.Inspect(file); err != nil || info.IsDir() {
 			gone++
 			continue
 		}
@@ -191,8 +190,4 @@ func (a *App) tabIndex(path string) int {
 		}
 	}
 	return -1
-}
-
-func isCanceled(err error) bool {
-	return err != nil && (strings.Contains(err.Error(), "canceled") || strings.Contains(err.Error(), "cancelled"))
 }

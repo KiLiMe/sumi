@@ -14,66 +14,61 @@ func tabStrip(m *Model, s State, acts Actions) {
 	t := *ui.PageTheme()
 	ui.Row().FillWidth().Height(36).PadX(6).Gap(2).Items(ui.Center).Background(t.Card).Children(func() {
 		for i, tab := range s.Tabs {
-			index, item := i, tab
-			ui.Key(item.Key)
-			front := index == s.Active
+			ui.Key(tab.Key)
+			front := i == s.Active
 			row := ui.Row().Height(32).Radius(4).Items(ui.Center).Gap(2).PadLeft(6).PadRight(4).
 				Hover(ui.Look{}.Background(t.Hover))
 			if front {
 				row = row.Background(t.Background)
 			}
 			row.Children(func() {
-				title := item.Title
-				if item.Modified {
+				title := tab.Title
+				if tab.Modified {
 					title = "• " + title
 				}
-				btn := ui.Button(item.Title).Text().Label(item.Title).Children(func() {
+				btn := ui.Button(tab.Title).Text().Label(tab.Title).Children(func() {
 					ui.Text(title).FontSize(12).Color(t.Foreground)
 				})
 				if btn.Clicked() {
-					acts.SelectTab(index)
+					acts.SelectTab(i)
 				}
 				if btn.Shortcut(0, "mouse_middle") {
-					acts.CloseTab(index)
+					acts.CloseTab(i)
 				}
 				ui.ContextMenu(btn, func(menu *ui.MenuItems) {
-					for _, id := range []string{"closeTab", "closeOtherTabs", "closeTabsLeft", "closeTabsRight", "closeAllTabs", "copyName", "copyPath", "revealFile"} {
-						if id == "copyName" {
-							menu.Separator()
-						}
-						disabled := false
-						switch id {
-						case "closeOtherTabs":
-							disabled = len(s.Tabs) < 2
-						case "closeTabsLeft":
-							disabled = index == 0
-						case "closeTabsRight":
-							disabled = index == len(s.Tabs)-1
-						case "copyName", "copyPath", "revealFile":
-							disabled = item.Path == ""
-						}
+					item := func(id string, disabled bool) {
 						it := menu.Item(i18n.T(id))
 						if disabled {
 							it = it.Disabled(true)
 						}
-						if it.Clicked() {
-							if id == "closeTab" {
-								acts.CloseTab(index)
-								return
-							}
-							if index != s.Active {
-								acts.SelectTab(index)
-							}
-							acts.Do(id)
+						if !it.Clicked() {
 							return
 						}
+						if id == "closeTab" {
+							acts.CloseTab(i)
+							return
+						}
+						if i != s.Active {
+							acts.SelectTab(i)
+						}
+						acts.Do(id)
 					}
+					noPath := tab.Path == ""
+					item("closeTab", false)
+					item("closeOtherTabs", len(s.Tabs) < 2)
+					item("closeTabsLeft", i == 0)
+					item("closeTabsRight", i == len(s.Tabs)-1)
+					item("closeAllTabs", false)
+					menu.Separator()
+					item("copyName", noPath)
+					item("copyPath", noPath)
+					item("revealFile", noPath)
 				})
 				closeBtn := ui.Button(i18n.T("closeTab")).Ghost().IconOnly().Tooltip(i18n.T("closeTab")).Children(func() {
 					ui.Text("×").FontSize(14).Color(t.MutedForeground)
 				})
 				if closeBtn.Clicked() {
-					acts.CloseTab(index)
+					acts.CloseTab(i)
 				}
 			})
 		}

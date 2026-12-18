@@ -43,7 +43,7 @@ func CountText(text string) *TextStats {
 			i += size
 			continue
 		}
-		letter := unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+		letter := isWordRune(r)
 		if letter && !inWord {
 			words++
 		}
@@ -58,14 +58,13 @@ func CountText(text string) *TextStats {
 // line is the line the byte offset off falls on: the last one that starts at
 // or before it.
 func (s *TextStats) line(off int) int {
-	i := sort.SearchInts(s.Starts, off+1) - 1
-	if i < 0 {
-		return 0
-	}
-	if i >= len(s.Starts) {
-		return len(s.Starts) - 1
-	}
-	return i
+	return max(sort.SearchInts(s.Starts, off+1)-1, 0)
+}
+
+// isWordRune says whether r is part of a word, as the counts of the bar read
+// a text.
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
 }
 
 // CharsTo is the caret's place in characters at the byte offset off,

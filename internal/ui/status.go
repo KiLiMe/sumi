@@ -3,7 +3,6 @@ package ui
 import (
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/vivaui/viva/ui"
@@ -14,6 +13,15 @@ import (
 
 // unknownNumber stands in for a count that is not known yet.
 const unknownNumber = "…"
+
+// The fields of the status bar that open a choice, indexed in statusOpen.
+const (
+	statusLanguage = iota
+	statusEncoding
+	statusEnding
+	statusZoom
+	statusChoiceCount
+)
 
 // statusBar is the line under the editor, in two clusters: where the caret
 // is and how much is selected on the left, the file's format on the right.
@@ -71,14 +79,14 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 			cell(i18n.T("statusWrap"), t.MutedForeground)
 			rule(t)
 		}
-		choiceCell(m, 0, language, acts, func(menu *ui.MenuItems) {
+		choiceCell(m, statusLanguage, language, func(menu *ui.MenuItems) {
 			if it := menu.Item(i18n.T("statusNoLanguage")).Chosen(tab.Language == ""); it.Clicked() {
-				m.statusOpen[0] = false
+				m.statusOpen[statusLanguage] = false
 				acts.Do("language:")
 			}
 			for _, l := range languages.All() {
 				if it := menu.Item(l.Name).Chosen(tab.Language == l.Name); it.Clicked() {
-					m.statusOpen[0] = false
+					m.statusOpen[statusLanguage] = false
 					acts.Do("language:" + l.Name)
 				}
 			}
@@ -89,31 +97,31 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 			rule(t)
 			cell(lineEndingName(tab.Ending), t.MutedForeground)
 		} else {
-			choiceCell(m, 1, tab.Encoding, acts, func(menu *ui.MenuItems) {
+			choiceCell(m, statusEncoding, tab.Encoding, func(menu *ui.MenuItems) {
 				for _, name := range s.Encodings {
 					if it := menu.Item(name).Chosen(tab.Encoding == name); it.Clicked() {
-						m.statusOpen[1] = false
+						m.statusOpen[statusEncoding] = false
 						acts.Do("encoding:" + name)
 					}
 				}
 			})
 			rule(t)
-			choiceCell(m, 2, lineEndingName(tab.Ending), acts, func(menu *ui.MenuItems) {
+			choiceCell(m, statusEnding, lineEndingName(tab.Ending), func(menu *ui.MenuItems) {
 				if it := menu.Item(lineEndingName("\r\n")).Chosen(tab.Ending == "\r\n"); it.Clicked() {
-					m.statusOpen[2] = false
+					m.statusOpen[statusEnding] = false
 					acts.Do("lineEndingCrLf")
 				}
 				if it := menu.Item(lineEndingName("\n")).Chosen(tab.Ending != "\r\n"); it.Clicked() {
-					m.statusOpen[2] = false
+					m.statusOpen[statusEnding] = false
 					acts.Do("lineEndingLf")
 				}
 			})
 		}
 		rule(t)
-		choiceCell(m, 3, i18n.F("statusZoom", map[string]any{"percent": tab.Zoom}), acts, func(menu *ui.MenuItems) {
+		choiceCell(m, statusZoom, i18n.F("statusZoom", map[string]any{"percent": tab.Zoom}), func(menu *ui.MenuItems) {
 			for _, step := range []int{80, 100, 125, 150} {
 				if it := menu.Item(strconv.Itoa(step) + "%").Chosen(tab.Zoom == step); it.Clicked() {
-					m.statusOpen[3] = false
+					m.statusOpen[statusZoom] = false
 					acts.Do("zoom:" + strconv.Itoa(step))
 				}
 			}
@@ -123,7 +131,6 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 			cell(i18n.F("statusBytes", map[string]any{"count": number(len(text), !tab.Loading)}), t.MutedForeground)
 		}
 	})
-	_ = acts
 }
 
 func cell(text string, color ui.Color) ui.Box {
@@ -140,18 +147,11 @@ func position(text string, off int) (line, col, lines int) {
 	if off > len(text) {
 		off = len(text)
 	}
-	line, col, lines = 1, 1, 1
-	lineStart := 0
-	for i := 0; i < len(text); i++ {
-		if text[i] == '\n' {
-			lines++
-			if i < off {
-				line++
-				lineStart = i + 1
-			}
-		}
-	}
-	col = utf8.RuneCountInString(text[lineStart:off]) + 1
+	before := text[:off]
+	line = strings.Count(before, "\n") + 1
+	lineStart := strings.LastIndexByte(before, '\n') + 1
+	col = utf8.RuneCountInString(before[lineStart:]) + 1
+	lines = strings.Count(text, "\n") + 1
 	return line, col, lines
 }
 
@@ -201,7 +201,7 @@ func caretStatsOf(tab Tab, text string, caret int) caretStats {
 func countWords(text string) int {
 	words, inWord := 0, false
 	for _, r := range text {
-		letter := unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+		letter := isWordRune(r)
 		if letter && !inWord {
 			words++
 		}
@@ -231,13 +231,9 @@ func languageLabel(name string) string {
 	return name
 }
 
-func i18nAppName() string  { return i18n.T("appName") }
-func i18nOpenFile() string { return i18n.T("openFile") }
-
 // choiceCell is a status bar field that opens the list of what it can say, so
 // the encoding or the scheme of a file changes where it is read.
-func choiceCell(m *Model, index int, text string, acts Actions, build func(*ui.MenuItems)) {
-	t := *ui.PageTheme()
+func choiceCell(m *Model, index int, text string, build func(*ui.MenuItems)) {
 	btn := ui.Button(text).Text().Small().Height(22).MinHeight(0).PadX(8).
 		Label(text).Tooltip(text)
 	if btn.Clicked() {
@@ -248,6 +244,5 @@ func choiceCell(m *Model, index int, text string, acts Actions, build func(*ui.M
 		}
 		m.statusOpen[index] = !m.statusOpen[index]
 	}
-	_ = t
 	ui.Menu(btn, &m.statusOpen[index], build)
 }

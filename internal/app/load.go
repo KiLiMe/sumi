@@ -6,7 +6,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/vivaui/viva/text"
-	"github.com/vivaui/viva/ui/codeeditor"
 
 	"sumi/internal/codec"
 	"sumi/internal/i18n"
@@ -71,7 +70,7 @@ func (a *App) openLater(path string) {
 	t.loading = true
 	t.readOnly = true
 	a.message = ""
-	a.refresh()
+	a.redraw()
 	a.queueRead(pendingRead{tab: t, path: t.path, version: t.doc.TrackEdits()})
 }
 
@@ -129,7 +128,7 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 			return
 		}
 		a.put(t, doc)
-		a.refresh()
+		a.redraw()
 		a.say(i18n.F("reloaded", map[string]any{"path": r.path}))
 		return
 	}
@@ -145,13 +144,13 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 		t.loading = false
 		a.longLine(t, t.doc.String())
 		a.takeFocus()
-		a.refresh()
+		a.redraw()
 		return
 	}
 	a.put(t, doc)
 	t.loading = false
 	a.takeFocus()
-	a.refresh()
+	a.redraw()
 }
 
 // put puts a text read from the file of t into the tab: the text, the scheme,
@@ -159,15 +158,7 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 func (a *App) put(t *tab, doc codec.Decoded) {
 	a.forgetDraft(t)
 	textValue, ending := normalizeText(doc.Text)
-	d := text.NewEditor(textValue)
-	d.TrackEdits()
-	d.SetSelection(text.Range{})
-	t.doc = d
-	if t.view == nil {
-		t.view = codeeditor.New(d)
-	} else {
-		t.view.Document = d
-	}
+	a.setDoc(t, newEditor(textValue))
 	t.enc = doc.Encoding
 	if t.enc == "" {
 		t.enc = codec.UTF8
@@ -182,18 +173,15 @@ func (a *App) put(t *tab, doc codec.Decoded) {
 
 // longestLine is the length in bytes of the longest line of text.
 func longestLine(text string) int {
-	longest, current := 0, 0
+	longest := 0
 	for {
-		nl := strings.IndexByte(text, '\n')
-		if nl < 0 {
-			current += len(text)
-			break
+		line, rest, more := strings.Cut(text, "\n")
+		longest = max(longest, len(line))
+		if !more {
+			return longest
 		}
-		longest = max(longest, current+nl)
-		current = 0
-		text = text[nl+1:]
+		text = rest
 	}
-	return max(longest, current)
 }
 
 // longLine gives the tab what follows from the longest line of its text: a
@@ -240,7 +228,7 @@ func (a *App) applyCode(t *tab) {
 		if c := l.CommentPrefix(); c != "" {
 			comment = c
 		}
-		if l.Name == "Python" || l.Name == "YAML" {
+		if l.ColonIndent {
 			indentAfter += ":"
 		}
 	}

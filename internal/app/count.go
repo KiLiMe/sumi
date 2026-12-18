@@ -12,14 +12,8 @@ const countDelay = 250 * time.Millisecond
 
 // countDelayFor is how long a text of size bytes has to hold still.
 func countDelayFor(size int) time.Duration {
-	if size <= 0 {
-		return countDelay
-	}
-	d := countDelay + time.Duration((size-1)/(4<<20))*500*time.Millisecond
-	if d > 3*time.Second {
-		return 3 * time.Second
-	}
-	return d
+	d := countDelay + time.Duration(max(size-1, 0)/(4<<20))*500*time.Millisecond
+	return min(d, 3*time.Second)
 }
 
 // countStats starts the counts the bar cannot take itself. A text small

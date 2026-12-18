@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"strconv"
 	"sync"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
 	"sumi/internal/store"
+	"sumi/internal/sys"
 	uiw "sumi/internal/ui"
 )
 
@@ -98,7 +100,6 @@ type App struct {
 	// the window thread is ready to open them.
 	launchMu   sync.Mutex
 	launchArgs []string
-	launchDir  string
 }
 
 // Run starts the editor and blocks until its window closes.
@@ -148,7 +149,7 @@ func Run() {
 		if err != nil {
 			return err
 		}
-		a.attach(win)
+		a.win = win
 		a.start()
 		return nil
 	})
@@ -157,32 +158,24 @@ func Run() {
 	}
 }
 
-func (a *App) attach(win *vapp.Window) {
-	a.win = win
-}
-
 func (a *App) start() {
 	if a.app != nil {
 		a.app.OnOpenFile(func(path string) {
 			a.post(func() {
 				a.open(path)
-				a.refresh()
+				a.redraw()
 			})
 		})
 	}
-	a.settingsFile = settingsFilePath()
+	if path, err := sys.SettingsFile(); err == nil {
+		a.settingsFile = path
+	}
 	// The files the command line names, then the last session's tabs.
-	opened := len(a.openLaunch(os.Args[1:], "")) > 0
+	opened := a.openLaunch(os.Args[1:])
 	// A second launch may have handed files over while the window was being
 	// made.
-	a.launchMu.Lock()
-	args, dir := a.launchArgs, a.launchDir
-	a.launchArgs, a.launchDir = nil, ""
-	a.launchMu.Unlock()
-	if len(args) > 0 {
-		if len(a.openLaunch(args, dir)) > 0 {
-			opened = true
-		}
+	if args := a.takeLaunch(); len(args) > 0 && a.openLaunch(args) {
+		opened = true
 	}
 	if !opened && !a.restoreLastSession() {
 		a.NewFile()
@@ -193,7 +186,7 @@ func (a *App) start() {
 	a.restoreDrafts()
 	a.armAutoSave()
 	a.takeFocus()
-	a.refresh()
+	a.redraw()
 }
 
 // page declares the window for one frame.
@@ -205,9 +198,7 @@ func (a *App) page() {
 	}
 	a.hadSettings = a.settingsOpen
 	if a.palette.wasOpen && !a.palette.open {
-		a.palette.wasOpen = false
-		a.palette.kept = nil
-		a.palette.all = nil
+		a.clearPalette()
 		a.restoreEditorFocus()
 	}
 	a.palette.wasOpen = a.palette.open
@@ -282,7 +273,6 @@ func (a *App) state() uiw.State {
 		Checked:         a.checked,
 		ActiveLanguage:  lang,
 		ActiveEncoding:  enc,
-		Settings:        &a.settings,
 		SettingsOpen:    &a.settingsOpen,
 		SettingsRows:    a.settingRows(),
 		SettingsFile:    a.settingsFile,
@@ -336,11 +326,6 @@ func (a *App) post(fn func()) {
 	fn()
 }
 
-// refresh draws the window again.
-func (a *App) refresh() {
-	a.redraw()
-}
-
 // NewFile opens an empty tab.
 func (a *App) NewFile() {
 	base := i18n.T("untitled")
@@ -350,13 +335,13 @@ func (a *App) NewFile() {
 	}
 	name := base
 	for n := 2; used[name]; n++ {
-		name = base + " " + itoa(n)
+		name = base + " " + strconv.Itoa(n)
 	}
 	a.tabs = append(a.tabs, a.newTab("", name, codec.Decoded{}))
 	a.activate(len(a.tabs) - 1)
 	a.message = ""
 	a.takeFocus()
-	a.refresh()
+	a.redraw()
 }
 
 // Close asks the window to close, as the Quit item and the window's close
@@ -386,7 +371,7 @@ func (a *App) takeFocus() {
 // newKey names a tab across frames.
 func (a *App) newKey() string {
 	a.nextKey++
-	return "tab-" + itoa(a.nextKey)
+	return "tab-" + strconv.Itoa(a.nextKey)
 }
 
 // syncWindowTitle names the document in the window title, and marks it when

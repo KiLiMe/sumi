@@ -68,7 +68,7 @@ func (f *FindState) Requery(ed *text.Editor) bool {
 
 // findBar declares the find and replace bar at the top right of the editor
 // when it is open.
-func findBar(f *FindState, tab Tab, acts Actions) {
+func findBar(f *FindState, tab Tab) {
 	if f == nil || f.Bar == nil || !f.Open {
 		return
 	}
@@ -76,8 +76,8 @@ func findBar(f *FindState, tab Tab, acts Actions) {
 	parts := f.Bar.Parts()
 	focused := ui.Canvas().Focused()
 	snap.Replacing = f.Replacing
-	snap.Find = barInput(&f.Session.Query, i18n.T("searchText"), focused == parts.At(codeeditor.PartFind), false, true)
-	snap.Replacement = barInput(&f.Session.Replacement, i18n.T("searchReplacementText"), focused == parts.At(codeeditor.PartReplacement), !f.Replacing || tab.ReadOnly, true)
+	snap.Find = barInput(&f.Session.Query, i18n.T("searchText"), focused == parts.At(codeeditor.PartFind), false)
+	snap.Replacement = barInput(&f.Session.Replacement, i18n.T("searchReplacementText"), focused == parts.At(codeeditor.PartReplacement), !f.Replacing || tab.ReadOnly)
 	snap.MatchCase = f.Session.Options.CaseSensitive
 	snap.WholeWord = f.Session.Options.WholeWord
 	snap.Regexp = f.Session.Options.Regexp
@@ -112,8 +112,6 @@ func findBar(f *FindState, tab Tab, acts Actions) {
 			snap.ReplaceOneID = shown
 			snap.ReplaceAllID = shown
 		}
-	} else {
-		snap.Replacing = false
 	}
 	current, total := 0, 0
 	if tab.Doc != nil {
@@ -134,32 +132,26 @@ func findBar(f *FindState, tab Tab, acts Actions) {
 		snap.Status = f.Notice
 	}
 
-	barView := codeeditor.FindBarView("Find", f.Bar).Width(520)
-	_ = barView
+	codeeditor.FindBarView("Find", f.Bar).Width(520)
 	if f.FocusQuery {
 		if id := parts.At(codeeditor.PartFind); !id.IsZero() {
 			ui.Canvas().RequestFocus(id)
 			f.FocusQuery = false
 		}
 	}
-	_ = acts
 }
 
 // barInput is the InputSnapshot of one field of the bar: the component paints
 // its text, caret and selection, and the platform supplies only typing and
 // the input method.
-func barInput(ed *text.Editor, label string, focused, readOnly, shown bool) components.InputSnapshot {
-	id := gfx.ID{}
-	if shown {
-		id = codeeditor.Shown
-	}
+func barInput(ed *text.Editor, label string, focused, readOnly bool) components.InputSnapshot {
 	if ed == nil {
-		return components.InputSnapshot{ID: id, Label: label, ReadOnly: readOnly}
+		return components.InputSnapshot{ID: codeeditor.Shown, Label: label, ReadOnly: readOnly}
 	}
 	value := ed.String()
 	sel := ed.Selection()
 	return components.InputSnapshot{
-		ID: id, Label: label, Placeholder: label, Value: value,
+		ID: codeeditor.Shown, Label: label, Placeholder: label, Value: value,
 		ReadOnly: readOnly, Focused: focused, HideEditorText: true,
 		ShowCaret:      focused && !readOnly && sel.Start == sel.End,
 		Caret:          ed.ByteOffset(ed.Caret()),
@@ -192,7 +184,6 @@ func gotoBar(f *FindState, acts Actions) {
 			field = field.RequestFocus()
 			f.FocusGoto = false
 		}
-		_ = field
 		if f.GotoInvalid {
 			ui.Text(i18n.T("goToLineInvalid")).FontSize(11).Color(t.Danger)
 		}

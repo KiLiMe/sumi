@@ -1,8 +1,8 @@
 package app
 
 import (
+	"errors"
 	"math"
-	"os"
 	"path/filepath"
 	"slices"
 
@@ -73,6 +73,15 @@ func (a *App) showSide(dir string) {
 	a.redraw()
 }
 
+// revealSide shows the pane at the width of the settings and gives the
+// divider that width.
+func (a *App) revealSide() {
+	a.side.reveal(a.settings.SideWidth)
+	if a.side.width > 0 {
+		a.sideSplit.Pos = a.side.width
+	}
+}
+
 // readSide lists dir into the pane, or says why it cannot.
 func (a *App) readSide(dir string) {
 	entries, err := sys.ListDir(dir)
@@ -92,10 +101,7 @@ func (a *App) ToggleSide() {
 		a.redraw()
 		return
 	}
-	a.side.reveal(a.settings.SideWidth)
-	if a.side.width > 0 {
-		a.sideSplit.Pos = a.side.width
-	}
+	a.revealSide()
 	a.followSide(a.current())
 	a.redraw()
 }
@@ -104,7 +110,7 @@ func (a *App) ToggleSide() {
 func (a *App) OpenFolder() {
 	dir, err := openDirPicker(vapp.OpenDirectoryOptions{Title: i18n.T("openFolder")})
 	if err != nil {
-		if !isCanceled(err) {
+		if !errors.Is(err, vapp.ErrCanceled) {
 			a.say(err.Error())
 		}
 		return
@@ -112,10 +118,7 @@ func (a *App) OpenFolder() {
 	if dir == "" {
 		return
 	}
-	a.side.reveal(a.settings.SideWidth)
-	if a.side.width > 0 {
-		a.sideSplit.Pos = a.side.width
-	}
+	a.revealSide()
 	a.showSide(dir)
 }
 
@@ -125,7 +128,7 @@ func (a *App) SideRow(path string) {
 	if path == "" {
 		return
 	}
-	info, err := os.Stat(path)
+	info, err := sys.Inspect(path)
 	if err != nil {
 		a.say(err.Error())
 		return
@@ -143,7 +146,7 @@ func (a *App) SideRow(path string) {
 		return
 	}
 	a.open(path)
-	a.refresh()
+	a.redraw()
 }
 
 // RefreshSide reads the folders of the tree again.

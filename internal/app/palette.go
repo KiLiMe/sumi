@@ -20,7 +20,6 @@ type paletteState struct {
 	wasOpen   bool
 	query     string
 	lastQuery string
-	lastSet   bool
 	selected  int
 	all       []palette.Item
 	kept      []palette.Item
@@ -36,10 +35,17 @@ func (a *App) TogglePalette() {
 	a.palette.all = a.paletteItems()
 	a.palette.query = ""
 	a.palette.lastQuery = ""
-	a.palette.lastSet = true
 	a.palette.selected = 0
 	a.filterPalette("")
-	a.refresh()
+	a.redraw()
+}
+
+// clearPalette drops what the open palette holds.
+func (a *App) clearPalette() {
+	a.palette.open = false
+	a.palette.kept = nil
+	a.palette.all = nil
+	a.palette.wasOpen = false
 }
 
 // ClosePalette closes the palette, leaving what it ran behind it.
@@ -47,10 +53,7 @@ func (a *App) ClosePalette() {
 	if !a.palette.open {
 		return
 	}
-	a.palette.open = false
-	a.palette.kept = nil
-	a.palette.all = nil
-	a.palette.lastSet = false
+	a.clearPalette()
 	a.restoreEditorFocus()
 	a.redraw()
 }
@@ -61,9 +64,8 @@ func (a *App) reconcilePalette() {
 	if !p.open {
 		return
 	}
-	if !p.lastSet || p.query != p.lastQuery {
+	if p.query != p.lastQuery {
 		p.lastQuery = p.query
-		p.lastSet = true
 		a.filterPalette(p.query)
 		p.selected = 0
 	}
@@ -134,14 +136,10 @@ func (a *App) PickPalette(index int) {
 		return
 	}
 	item := a.palette.kept[index]
-	if !strings.HasPrefix(item.ID, "symbol:") && !a.documentEnabled(item.ID) {
+	if !strings.HasPrefix(item.ID, "symbol:") && !a.enabled(item.ID) {
 		return
 	}
-	a.palette.open = false
-	a.palette.kept = nil
-	a.palette.all = nil
-	a.palette.lastSet = false
-	a.palette.wasOpen = false
+	a.clearPalette()
 	a.runPaletteItem(item)
 	a.restoreEditorFocus()
 	a.redraw()
@@ -180,7 +178,7 @@ func (a *App) palettePage() (items []uiw.PaletteItem, selected int, empty, hint 
 		items[i] = uiw.PaletteItem{
 			Title:    it.Title,
 			Detail:   it.Detail,
-			Disabled: !strings.HasPrefix(it.ID, "symbol:") && !a.documentEnabled(it.ID),
+			Disabled: !strings.HasPrefix(it.ID, "symbol:") && !a.enabled(it.ID),
 		}
 	}
 	return items, min(max(a.palette.selected, 0), len(items)-1), "", i18n.T("paletteHint")

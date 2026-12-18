@@ -64,29 +64,24 @@ func paletteModal(s State, acts Actions) {
 				ui.Text(i18n.T("paletteEmpty")).FontSize(13).Color(t.MutedForeground).Pad(8)
 			} else {
 				ui.Scroll().Height(360).Children(func() {
-					for i, it := range s.PaletteItems {
-						index, item := i, it
+					for i, item := range s.PaletteItems {
 						ui.Key(item.Title)
 						row := ui.ButtonBase(item.Title).FillWidth().Height(30).PadX(8).Radius(4).
 							Disabled(item.Disabled).Children(func() {
 							ui.Row().FillWidth().Items(ui.Center).Children(func() {
-								title := item.Title
-								if item.Disabled {
-									title += ""
-								}
-								ui.Text(title).FontSize(13).Color(t.Foreground).Grow(1).Ellipsis()
+								ui.Text(item.Title).FontSize(13).Color(t.Foreground).Grow(1).Ellipsis()
 								if item.Detail != "" {
 									ui.Text(item.Detail).FontSize(11).Color(t.MutedForeground)
 								}
 							})
 						})
-						if index == s.PaletteSelected {
+						if i == s.PaletteSelected {
 							row = row.Background(t.Accent)
 						} else {
 							row = row.Hover(ui.Look{}.Background(t.Hover))
 						}
 						if row.Clicked() {
-							acts.Do("palettePick:" + fmt.Sprint(index))
+							acts.Do("palettePick:" + fmt.Sprint(i))
 						}
 					}
 				})

@@ -25,7 +25,6 @@ func newApp() *App {
 // loadSettings reads settings.json. A file that cannot be read or is not
 // settings is logged and the defaults stand: the editor starts either way.
 func (a *App) loadSettings() {
-	a.settingsFile = settingsFilePath()
 	data, exists, err := sys.ReadSettings()
 	if err != nil {
 		log.Print(fault.Line(fault.NoSettings, err.Error()))
@@ -45,13 +44,6 @@ func (a *App) loadSettings() {
 	}
 	a.settings = s
 	a.lastSettings = s
-}
-
-func settingsFilePath() string {
-	if path, err := sys.SettingsFile(); err == nil {
-		return path
-	}
-	return ""
 }
 
 // writeSettings is the one door to the settings file, a variable so that a
@@ -86,6 +78,10 @@ type pref struct {
 	change func(s *store.Settings, dir int) bool
 	// options are the raw values and display labels of a choice.
 	options func(s store.Settings) ([]string, []string)
+	// bindBool and bindText return the field a switch or a choice writes
+	// through directly, so the page needs no name mapping.
+	bindBool func(*store.Settings) *bool
+	bindText func(*store.Settings) *string
 }
 
 // prefs are the fields of settings.json, in the order the page lists them.
@@ -98,7 +94,8 @@ var prefs = []pref{
 			raw, _ := fontFamilyChoices(*s)
 			return stepChoice(&s.FontFamily, raw, dir)
 		},
-		options: fontFamilyChoices,
+		options:  fontFamilyChoices,
+		bindText: func(s *store.Settings) *string { return &s.FontFamily },
 	},
 	{
 		name: "fontSize", kind: uiw.SettingNumber, label: "settingFontSize",
@@ -114,30 +111,21 @@ var prefs = []pref{
 		name: "theme", kind: uiw.SettingChoice, label: "settingTheme",
 		value: func(s store.Settings) string { return themeName(s.Theme) },
 		change: func(s *store.Settings, dir int) bool {
-			return stepChoice(&s.Theme, themes, dir)
+			raw, _ := themeChoices()
+			return stepChoice(&s.Theme, raw, dir)
 		},
-		options: func(store.Settings) ([]string, []string) {
-			labels := make([]string, len(themes))
-			for i, v := range themes {
-				labels[i] = themeName(v)
-			}
-			return themes, labels
-		},
+		options:  func(store.Settings) ([]string, []string) { return themeChoices() },
+		bindText: func(s *store.Settings) *string { return &s.Theme },
 	},
 	{
 		name: "language", kind: uiw.SettingChoice, label: "settingLanguage",
 		value: func(s store.Settings) string { return languageTagName(s.Language) },
 		change: func(s *store.Settings, dir int) bool {
-			return stepChoice(&s.Language, append([]string{""}, i18n.Languages()...), dir)
+			raw, _ := languageChoices()
+			return stepChoice(&s.Language, raw, dir)
 		},
-		options: func(store.Settings) ([]string, []string) {
-			raw := append([]string{""}, i18n.Languages()...)
-			labels := make([]string, len(raw))
-			for i, v := range raw {
-				labels[i] = languageTagName(v)
-			}
-			return raw, labels
-		},
+		options:  func(store.Settings) ([]string, []string) { return languageChoices() },
+		bindText: func(s *store.Settings) *string { return &s.Language },
 	},
 	{
 		name: "tabSize", kind: uiw.SettingNumber, label: "settingTabSize",
@@ -154,34 +142,40 @@ var prefs = []pref{
 	},
 	{
 		name: "wrap", kind: uiw.SettingSwitch, label: "settingWrap",
-		value:  func(s store.Settings) string { return onOff(s.Wrap) },
-		change: func(s *store.Settings, _ int) bool { s.Wrap = !s.Wrap; return true },
+		value:    func(s store.Settings) string { return onOff(s.Wrap) },
+		change:   func(s *store.Settings, _ int) bool { s.Wrap = !s.Wrap; return true },
+		bindBool: func(s *store.Settings) *bool { return &s.Wrap },
 	},
 	{
 		name: "lineNumbers", kind: uiw.SettingSwitch, label: "settingLineNumbers",
-		value:  func(s store.Settings) string { return onOff(s.LineNumbers) },
-		change: func(s *store.Settings, _ int) bool { s.LineNumbers = !s.LineNumbers; return true },
+		value:    func(s store.Settings) string { return onOff(s.LineNumbers) },
+		change:   func(s *store.Settings, _ int) bool { s.LineNumbers = !s.LineNumbers; return true },
+		bindBool: func(s *store.Settings) *bool { return &s.LineNumbers },
 	},
 	{
 		name: "showWhitespace", kind: uiw.SettingSwitch, label: "settingWhitespace",
-		value:  func(s store.Settings) string { return onOff(s.ShowWhitespace) },
-		change: func(s *store.Settings, _ int) bool { s.ShowWhitespace = !s.ShowWhitespace; return true },
+		value:    func(s store.Settings) string { return onOff(s.ShowWhitespace) },
+		change:   func(s *store.Settings, _ int) bool { s.ShowWhitespace = !s.ShowWhitespace; return true },
+		bindBool: func(s *store.Settings) *bool { return &s.ShowWhitespace },
 	},
 	{
 		name: "resumeSession", kind: uiw.SettingSwitch, label: "settingResume",
-		group:  "settingsFiles",
-		value:  func(s store.Settings) string { return onOff(s.ResumeSession) },
-		change: func(s *store.Settings, _ int) bool { s.ResumeSession = !s.ResumeSession; return true },
+		group:    "settingsFiles",
+		value:    func(s store.Settings) string { return onOff(s.ResumeSession) },
+		change:   func(s *store.Settings, _ int) bool { s.ResumeSession = !s.ResumeSession; return true },
+		bindBool: func(s *store.Settings) *bool { return &s.ResumeSession },
 	},
 	{
 		name: "keepUnsaved", kind: uiw.SettingSwitch, label: "settingKeepUnsaved",
-		value:  func(s store.Settings) string { return onOff(s.KeepUnsaved) },
-		change: func(s *store.Settings, _ int) bool { s.KeepUnsaved = !s.KeepUnsaved; return true },
+		value:    func(s store.Settings) string { return onOff(s.KeepUnsaved) },
+		change:   func(s *store.Settings, _ int) bool { s.KeepUnsaved = !s.KeepUnsaved; return true },
+		bindBool: func(s *store.Settings) *bool { return &s.KeepUnsaved },
 	},
 	{
 		name: "backupOnSave", kind: uiw.SettingSwitch, label: "settingBackup",
-		value:  func(s store.Settings) string { return onOff(s.BackupOnSave) },
-		change: func(s *store.Settings, _ int) bool { s.BackupOnSave = !s.BackupOnSave; return true },
+		value:    func(s store.Settings) string { return onOff(s.BackupOnSave) },
+		change:   func(s *store.Settings, _ int) bool { s.BackupOnSave = !s.BackupOnSave; return true },
+		bindBool: func(s *store.Settings) *bool { return &s.BackupOnSave },
 	},
 	{
 		name: "autoSaveMinutes", kind: uiw.SettingNumber, label: "settingAutoSave",
@@ -211,41 +205,37 @@ func prefByName(name string) *pref {
 	return nil
 }
 
-// themes are the values settings.json takes for the appearance.
-var themes = []string{"", "light", "dark"}
-
-// changeSettings does what a line of the settings page sent: a field turns a
-// switch over, and a field with a direction steps a number or a choice.
-func changeSettings(s store.Settings, msg string) (store.Settings, bool) {
-	name, arg, _ := strings.Cut(msg, ":")
-	p := prefByName(name)
-	if p == nil {
-		return s, false
+// themeChoices are the values settings.json takes for the appearance, and
+// what the page calls each of them.
+func themeChoices() ([]string, []string) {
+	raw := []string{"", "light", "dark"}
+	labels := make([]string, len(raw))
+	for i, v := range raw {
+		labels[i] = themeName(v)
 	}
-	dir, _ := strconv.Atoi(arg)
-	if !p.change(&s, dir) {
-		return s, false
-	}
-	return s, true
+	return raw, labels
 }
 
 // OpenSettings shows the settings page.
 func (a *App) OpenSettings() {
 	a.lastSettings = a.settings
 	a.settingsOpen = true
-	a.refresh()
+	a.redraw()
 }
 
-func (a *App) closeSettings() {
-	a.settingsOpen = false
-}
-
-// changeSetting applies what the page or the menu sent: the settings take
-// the change and settings.json keeps it.
+// changeSetting applies what the page or the menu sent: a field turns a
+// switch over, and a field with a direction steps a number or a choice. The
+// settings take the change and settings.json keeps it.
 func (a *App) changeSetting(msg string) {
+	name, arg, _ := strings.Cut(msg, ":")
+	p := prefByName(name)
+	if p == nil {
+		return
+	}
+	dir, _ := strconv.Atoi(arg)
 	before := a.settings
-	s, changed := changeSettings(before, msg)
-	if !changed {
+	s := before
+	if !p.change(&s, dir) {
 		return
 	}
 	a.settings = s
@@ -287,7 +277,7 @@ func (a *App) settingsChanged(before store.Settings) {
 	}
 	a.lastSettings = a.settings
 	a.saveSettings()
-	a.refresh()
+	a.redraw()
 }
 
 // settingRows is the settings page as the view draws it.
@@ -302,6 +292,12 @@ func (a *App) settingRows() []uiw.SettingRow {
 		}
 		if p.group != "" {
 			r.Group = i18n.T(p.group)
+		}
+		if p.bindBool != nil {
+			r.Bool = p.bindBool(&a.settings)
+		}
+		if p.bindText != nil {
+			r.Text = p.bindText(&a.settings)
 		}
 		if p.options != nil {
 			r.Options, r.OptionLabels = p.options(a.settings)
@@ -357,6 +353,17 @@ func themeName(theme string) string {
 		return i18n.T("themeDark")
 	}
 	return i18n.T("settingSystem")
+}
+
+// languageChoices are the languages the interface can speak, the system's
+// own first, and what the page calls each of them.
+func languageChoices() ([]string, []string) {
+	raw := append([]string{""}, i18n.Languages()...)
+	labels := make([]string, len(raw))
+	for i, v := range raw {
+		labels[i] = languageTagName(v)
+	}
+	return raw, labels
 }
 
 func languageTagName(tag string) string {

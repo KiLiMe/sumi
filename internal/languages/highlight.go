@@ -1,8 +1,8 @@
 package languages
 
 import (
+	"slices"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 )
 
@@ -31,7 +31,7 @@ func Highlight(name, line string) []Span {
 	case shapeDiff:
 		return highlightDiff(line)
 	case shapeShell:
-		return highlightShell(l, line)
+		return highlightGeneric(l, line, true)
 	case shapePython:
 		return highlightPython(l, line)
 	}
@@ -57,41 +57,28 @@ func (s *spanList) add(start, end int, k Kind) {
 
 func (s *spanList) spans() []Span { return s.out }
 
-// wordSet is a language's words by kind, made once per lookup.
+// classify is the kind of a word of a scheme.
 func classify(l *Language, word string, next byte) Kind {
 	if word == "" {
 		return Plain
 	}
-	if slicesContains(l.keywords, word) {
+	if slices.Contains(l.keywords, word) {
 		return Keyword
 	}
-	if slicesContains(l.constants, word) {
+	if slices.Contains(l.constants, word) {
 		return Constant
 	}
-	if slicesContains(l.types, word) {
+	if slices.Contains(l.types, word) {
 		return Type
 	}
-	if slicesContains(l.functions, word) {
+	if slices.Contains(l.functions, word) {
 		return Function
 	}
 	// A word directly before an open parenthesis reads as a call.
 	if next == '(' {
 		return Function
 	}
-	// Capitalized words in languages that name types that way.
-	if word[0] >= 'A' && word[0] <= 'Z' && (l.shape == shapeGeneric && l.Name != "Go" || l.Name == "Go") {
-		return Plain
-	}
 	return Plain
-}
-
-func slicesContains(list []string, word string) bool {
-	for _, w := range list {
-		if w == word {
-			return true
-		}
-	}
-	return false
 }
 
 func isWordStart(b byte) bool {
@@ -148,12 +135,7 @@ func highlightGeneric(l *Language, line string, allowDash bool) []Span {
 			i = j
 			continue
 		}
-		r, size := utf8.DecodeRuneInString(line[i:])
-		if r == utf8.RuneError && size == 1 {
-			i++
-			continue
-		}
-		_ = r
+		_, size := utf8.DecodeRuneInString(line[i:])
 		i += size
 	}
 	return out.spans()
@@ -693,10 +675,6 @@ func highlightDiff(line string) []Span {
 	return nil
 }
 
-func highlightShell(l *Language, line string) []Span {
-	return highlightGeneric(l, line, true)
-}
-
 // highlightPython colors a Python line: # comments, strings including the
 // triple-quoted ones of this line, numbers, and words.
 func highlightPython(l *Language, line string) []Span {
@@ -760,5 +738,3 @@ func stringEndN(line string, start int, quote byte, delim int) int {
 	}
 	return len(line)
 }
-
-var _ = unicode.IsLetter
