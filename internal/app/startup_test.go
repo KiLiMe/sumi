@@ -14,7 +14,7 @@ import (
 func TestSettingsDoNotWaitForFonts(t *testing.T) {
 	a := testApp(t)
 	a.NewFile()
-	if a.settingRows() != nil || a.fonts.ready != nil {
+	if a.fonts.ready != nil {
 		t.Fatal("editor built settings or started font discovery")
 	}
 	a.settings.FontFamily = "Saved"
@@ -23,28 +23,23 @@ func TestSettingsDoNotWaitForFonts(t *testing.T) {
 	defer release()
 	a.fonts.load(func() []string { <-gate; return []string{"Zulu", "alpha"} }, nil)
 	ready := a.fonts.ready
-	a.OpenSettings()
+	a.openFont()
 	check := func(want ...string) {
 		t.Helper()
-		for _, r := range a.settingRows() {
-			if r.Name == "fontFamily" {
-				if !slices.Equal(r.Options, want) || len(r.OptionLabels) != len(want) {
-					t.Fatalf("font choices %v, want %v", r.Options, want)
-				}
-				return
-			}
+		names, labels := a.fontFamilyChoices()
+		if !slices.Equal(names, want) || len(labels) != len(want) {
+			t.Fatal(names, want)
 		}
-		t.Fatal("missing font row")
 	}
 	check("", "Saved")
-	a.settingsOpen = false
+	a.closeFont()
 	release()
 	select {
 	case <-ready:
 	case <-time.After(time.Second):
 		t.Fatal("font scan did not complete")
 	}
-	a.OpenSettings()
+	a.openFont()
 	if a.fonts.ready != ready {
 		t.Fatal("reopening settings restarted font scan")
 	}

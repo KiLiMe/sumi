@@ -10,13 +10,11 @@ import (
 	vapp "github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/text"
-	"github.com/vivaui/viva/ui"
 
 	"sumi/internal/codec"
 	"sumi/internal/draft"
 	"sumi/internal/i18n"
 	"sumi/internal/session"
-	"sumi/internal/store"
 	"sumi/internal/sys"
 )
 
@@ -173,41 +171,6 @@ func TestPendingReadRestoresSessionAndRespectsDraft(t *testing.T) {
 	a.finishRead(pendingRead{tab: tb}, codec.Decoded{Text: "stale"}, nil)
 	if tb.doc.String() != "unsaved" || tb.loading {
 		t.Fatal("draft overwritten")
-	}
-}
-
-func TestSettingsSearchAndNumbers(t *testing.T) {
-	a := testApp(t)
-	a.NewFile()
-	d := openTest(t, a)
-	a.OpenSettings()
-	d = toolDriver(t, a, a.settingsPage, 640, 520)
-	d.Paint()
-	d.Advance(time.Second)
-	if err := d.Type("fontSize"); err != nil {
-		t.Fatal(err)
-	}
-	d.Paint()
-	rows := a.settingRows()
-	if len(rows) != 1 || rows[0].Name != "fontSize" || rows[0].Group == "" {
-		t.Fatalf("filter %q, %d rows", a.settingsQuery, len(rows))
-	}
-	clickRole(t, d, i18n.T("settingFontSize"), gfx.RoleTextField)
-	d.ShortcutChord(ui.Primary, 'a')
-	d.Type("19")
-	d.Key(gfx.KeyEnter, 0)
-	d.Paint()
-	if a.settings.FontSize != 19 {
-		t.Fatalf("size %v, input %s", a.settings.FontSize, *a.numberInputs["fontSize"])
-	}
-	clickButton(t, d, i18n.T("resetSetting"))
-	if a.settings.FontSize != store.Default().FontSize {
-		t.Fatal("reset failed")
-	}
-	*a.numberInputs["fontSize"] = "999"
-	a.Do("settingsDone")
-	if !a.settingsOpen || !a.settingRows()[0].Invalid {
-		t.Fatal("invalid input accepted")
 	}
 }
 

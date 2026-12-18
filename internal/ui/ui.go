@@ -91,37 +91,6 @@ type TreeRow struct {
 	Active bool
 }
 
-// SettingKind says how a line of the settings page is chosen.
-type SettingKind uint8
-
-const (
-	SettingNumber SettingKind = iota
-	SettingChoice
-	SettingSwitch
-)
-
-// SettingRow is one line of the settings page as the app built it: what it
-// binds to in settings.json, how it is named, and what it offers.
-type SettingRow struct {
-	// Name is the field as settings.json spells it.
-	Name             string
-	Invalid, Loading bool
-	Hint             string
-	// Label names the line to the user.
-	Label string
-	// Group is the heading above the line, "" for none.
-	Group string
-	Kind  SettingKind
-	// Bool and Text point at the settings field a switch or a choice writes
-	// through: the app owns the field, the page writes it directly.
-	Bool *bool
-	Text *string
-	// Options are the values a choice takes, and OptionLabels what each is
-	// called: both align by index.
-	Options      []string
-	OptionLabels []string
-}
-
 type SaveChoice struct {
 	Title, Path string
 	Save        bool
@@ -157,8 +126,9 @@ type State struct {
 	Encodings []string
 	// Theme is "light", "dark", or "" for the system's appearance, and Dark
 	// says whether the system's appearance is dark.
-	Theme string
-	Dark  bool
+	InterfaceLanguage string
+	Theme             string
+	Dark              bool
 	// Checked reports whether a menu item carries a check mark.
 	Checked func(string) bool
 	// ActiveLanguage and ActiveEncoding are the choices of the tab in front,

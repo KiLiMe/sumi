@@ -176,7 +176,11 @@ if [ "$install" -eq 1 ]; then
         cp -f -- "$root/resources/data/README.txt" "$data_dir/README.txt"
     fi
     user_config="${XDG_CONFIG_HOME:-$HOME/.config}/sumi"
-    for file in settings.json last.sumisession locale window-state.json recent-documents.json; do
+    config_files=()
+    if [ ! -e "$data_dir/config/settings.json" ] && [ ! -e "$data_dir/config/sumi.toml" ]; then
+        config_files=(settings.json sumi.toml state.json history.json)
+    fi
+    for file in "${config_files[@]}" last.sumisession locale window-state.json recent-documents.json; do
         if [ ! -e "$data_dir/config/$file" ] && [ -f "$user_config/$file" ]; then
             cp -p -- "$user_config/$file" "$data_dir/config/$file"
         fi

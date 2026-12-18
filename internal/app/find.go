@@ -25,7 +25,7 @@ func searchOptionsFromSettings(s store.SearchSettings) search.Options {
 	}
 }
 
-// searchSettingsOf is the dialog's options as settings.json keeps them.
+// searchSettingsOf is the dialog's options as sumi.toml keeps them.
 func searchSettingsOf(f *uiw.FindState) store.SearchSettings {
 	o := f.Session.Options
 	return store.SearchSettings{
@@ -54,9 +54,11 @@ func (a *App) storeFindOptions(t *tab) {
 	if s == a.settings.Search {
 		return
 	}
-	a.settings.Search = s
-	a.lastSettings.Search = s
-	a.saveSettings()
+	next := a.settings
+	next.Search = s
+	if !a.commitPreferences(next) {
+		a.loadFindOptions(t)
+	}
 }
 
 // loadFindOptions puts the remembered options into the tab's dialog state.
@@ -433,7 +435,7 @@ func (a *App) rememberSearch(t *tab, withReplacement bool) {
 		a.settings.SearchReplaceHistory = store.RememberSearch(a.settings.SearchReplaceHistory, t.find.Session.Replacement.String())
 	}
 	if !store.Equal(a.settings, before) {
-		a.settingsChanged(before)
+		a.saveHistory()
 	}
 }
 
@@ -473,7 +475,7 @@ func (a *App) clearFindHistory(which string) {
 		a.settings.SearchReplaceHistory = nil
 	}
 	if !store.Equal(a.settings, before) {
-		a.settingsChanged(before)
+		a.saveHistory()
 	}
 }
 

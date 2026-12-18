@@ -97,22 +97,30 @@ func (m *Model) openMenu(index int) {
 // groupItems declares the menu of one group: the catalog's actions in
 // catalog order, then the choices the catalog cannot carry.
 func groupItems(menu *ui.MenuItems, g action.Group, s State, acts Actions) {
-	for _, act := range action.In(g) {
+	items := action.In(g)
+	for len(items) > 0 {
+		act := items[0]
 		if act.Separator {
 			menu.Separator()
 		}
-		item := menu.Item(i18n.T(act.ID))
-		if mods, key, ok := chord(act.Key); ok {
-			item = item.Keys(mods, key)
+		if act.Submenu != "" {
+			n := 1
+			for n < len(items) && items[n].Submenu == act.Submenu {
+				n++
+			}
+			group := items[:n]
+			items = items[n:]
+			menu.Sub(i18n.T(act.Submenu), func(sub *ui.MenuItems) {
+				for _, entry := range group {
+					menuAction(sub, entry, s, acts)
+				}
+			})
+			continue
 		}
-		if !enabled(s, act.ID) {
-			item = item.Disabled(true)
-		}
-		if s.Checked != nil && s.Checked(act.ID) {
-			item = item.Checked(true)
-		}
-		if item.Clicked() {
-			acts.Do(act.ID)
+		items = items[1:]
+		menuAction(menu, act, s, acts)
+		if act.ID == "chooseFont" {
+			settingsSubmenus(menu, s, acts)
 		}
 	}
 	switch g {
@@ -154,5 +162,42 @@ func encodingSubmenu(menu *ui.MenuItems, s State, acts Actions) {
 	})
 	if !enabled(s, "encoding") {
 		sub.Disabled(true)
+	}
+}
+
+func settingsSubmenus(menu *ui.MenuItems, s State, acts Actions) {
+	menu.Sub(i18n.T("settingTheme"), func(items *ui.MenuItems) {
+		for _, option := range []struct{ value, label string }{{"", "settingSystem"}, {"light", "themeLight"}, {"dark", "themeDark"}} {
+			if items.Item(i18n.T(option.label)).Chosen(s.Theme == option.value).Clicked() {
+				acts.Do("theme:" + option.value)
+			}
+		}
+	})
+	menu.Sub(i18n.T("settingLanguage"), func(items *ui.MenuItems) {
+		for _, tag := range append([]string{""}, i18n.Languages()...) {
+			label := tag
+			if tag == "" {
+				label = i18n.T("settingSystem")
+			}
+			if items.Item(label).Chosen(s.InterfaceLanguage == tag).Clicked() {
+				acts.Do("interfaceLanguage:" + tag)
+			}
+		}
+	})
+}
+
+func menuAction(menu *ui.MenuItems, act action.Action, s State, acts Actions) {
+	item := menu.Item(i18n.T(act.ID))
+	if mods, key, ok := chord(act.Key); ok {
+		item = item.Keys(mods, key)
+	}
+	if !enabled(s, act.ID) {
+		item = item.Disabled(true)
+	}
+	if s.Checked != nil && s.Checked(act.ID) {
+		item = item.Checked(true)
+	}
+	if item.Clicked() {
+		acts.Do(act.ID)
 	}
 }

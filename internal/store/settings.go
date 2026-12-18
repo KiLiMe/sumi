@@ -1,4 +1,4 @@
-// Package store parses, validates and writes settings.json. It is a pure
+// Package store parses and validates preferences and runtime state. It is a pure
 // package: it takes bytes and gives bytes back, and internal/sys does the
 // reading and the writing.
 package store
@@ -12,19 +12,19 @@ import (
 )
 
 // SearchSettings is how the find and replace dialog reads a pattern, as
-// settings.json keeps it between runs. The fields are the dialog's check boxes.
+// the config keeps it between runs. The fields are the dialog's check boxes.
 type SearchSettings struct {
-	CaseSensitive        bool `json:"caseSensitive"`
-	WholeWord            bool `json:"wholeWord"`
-	WordStart            bool `json:"wordStart"`
-	Regexp               bool `json:"regexp"`
-	DotAll               bool `json:"dotAll"`
-	TransformBackslashes bool `json:"transformBackslashes"`
-	Wildcard             bool `json:"wildcard"`
-	NoWrap               bool `json:"noWrap"`
-	CloseAfter           bool `json:"closeAfter"`
-	CloseAfterReplace    bool `json:"closeAfterReplace"`
-	Monospace            bool `json:"monospace"`
+	CaseSensitive        bool `json:"caseSensitive" toml:"case_sensitive"`
+	WholeWord            bool `json:"wholeWord" toml:"whole_word"`
+	WordStart            bool `json:"wordStart" toml:"word_start"`
+	Regexp               bool `json:"regexp" toml:"regexp"`
+	DotAll               bool `json:"dotAll" toml:"dot_all"`
+	TransformBackslashes bool `json:"transformBackslashes" toml:"transform_backslashes"`
+	Wildcard             bool `json:"wildcard" toml:"wildcard"`
+	NoWrap               bool `json:"noWrap" toml:"no_wrap"`
+	CloseAfter           bool `json:"closeAfter" toml:"close_after_find"`
+	CloseAfterReplace    bool `json:"closeAfterReplace" toml:"close_after_replace"`
+	Monospace            bool `json:"monospace" toml:"monospace"`
 }
 
 // Limits of the search and replacement history, matching Notepad4's find
@@ -61,7 +61,7 @@ func (s *SearchSettings) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Settings is what settings.json holds. Zero values are not the defaults:
+// Settings combines preferences and local state. Zero values are not the defaults:
 // Default fills them, and Parse starts from it so a file that names one
 // field keeps the rest.
 type Settings struct {
@@ -176,7 +176,7 @@ const (
 	MaxAutoSaveMinutes = 60
 )
 
-// Parse reads settings.json. A file that is not JSON, or says a field of
+// Parse reads legacy settings.json. A file that is not JSON, or says a field of
 // the wrong type, is an error; a field that is out of range is clamped by
 // Validate.
 func Parse(data []byte) (Settings, error) {

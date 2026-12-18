@@ -97,9 +97,7 @@ func (a *App) dismiss(w *toolWindow, saved *store.WindowBounds) {
 	win := w.win
 	if b := w.bounds; b.Width > 0 && b != *saved {
 		*saved = b
-		a.lastSettings.FindWindow = a.settings.FindWindow
-		a.lastSettings.SettingsWindow = a.settings.SettingsWindow
-		a.saveSettings()
+		a.saveState()
 	}
 	*w = toolWindow{}
 	if win != nil {
@@ -112,8 +110,8 @@ func (a *App) dismiss(w *toolWindow, saved *store.WindowBounds) {
 
 func (a *App) closeTools() {
 	a.closing = true
-	if a.settingsOpen {
-		a.closeSettings()
+	if a.fontDialog != nil {
+		a.closeFont()
 	}
 	if a.findTarget != nil {
 		a.FindClose()

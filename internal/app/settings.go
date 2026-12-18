@@ -1,422 +1,274 @@
 package app
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
 	"log"
-	"slices"
-	"strconv"
-	"strings"
+	"path/filepath"
 
-	vapp "github.com/vivaui/viva/app"
-
-	"sumi/internal/fault"
+	"sumi/internal/codec"
 	"sumi/internal/i18n"
 	"sumi/internal/store"
 	"sumi/internal/sys"
-	uiw "sumi/internal/ui"
 )
 
-func newApp() *App {
-	s := store.Default()
-	return &App{settings: s, lastSettings: s}
+func newApp() *App { return &App{settings: store.Default()} }
+
+func (a *App) configPath(name string) string {
+	return filepath.Join(filepath.Dir(a.settingsFile), name)
 }
 
-// loadSettings reads settings.json. A file that cannot be read or is not
-// settings is logged and the defaults stand: the editor starts either way.
 func (a *App) loadSettings() {
-	data, exists, err := sys.ReadSettings()
+	path, err := sys.SettingsFile()
+	a.settingsFile = path
+	if err == nil {
+		err = a.readPreferences()
+	}
 	if err != nil {
-		log.Print(fault.Line(fault.NoSettings, err.Error()))
-		return
+		a.configError = err
+		log.Print(err)
+	}
+}
+
+func (a *App) readPreferences() error {
+	data, exists, err := sys.ReadConfig(a.settingsFile)
+	if err != nil {
+		return err
 	}
 	if !exists {
-		return
+		legacy, ok, err := sys.ReadConfig(a.configPath("settings.json"))
+		if err != nil {
+			return err
+		}
+		if ok {
+			s, err := store.Parse(legacy)
+			if err != nil {
+				return fmt.Errorf("settings.json: %w", err)
+			}
+			a.settings, _ = store.Validate(s)
+		}
 	}
-	s, err := store.Parse(data)
+	for _, file := range []struct {
+		name  string
+		read  func([]byte) error
+		value func() any
+	}{
+		{"state.json", a.settings.ReadState, func() any { return a.settings.State() }},
+		{"history.json", a.settings.ReadHistory, func() any { return a.settings.History() }},
+	} {
+		b, ok, err := sys.ReadConfig(a.configPath(file.name))
+		if err != nil {
+			if !exists {
+				return err
+			}
+			log.Print(err)
+			continue
+		}
+		if ok {
+			if err := file.read(b); err != nil {
+				log.Printf("%s: %v", file.name, err)
+			}
+		} else if !exists {
+			if err := a.writeRuntime(file.name, file.value()); err != nil {
+				return err
+			}
+		}
+	}
+	if !exists {
+		// Write TOML last. An interrupted migration can safely retry from JSON.
+		data, err = store.ConfigText(a.settings)
+		if err != nil {
+			return err
+		}
+		if err = sys.WriteText(a.settingsFile, string(data), codec.UTF8); err != nil {
+			return err
+		}
+	}
+	s, err := store.ParseConfig(data, a.settings)
 	if err != nil {
-		log.Print(fault.Line(fault.BadSettings, err.Error()))
-		return
-	}
-	s, notes := store.Validate(s)
-	if note := store.Note(notes); note != "" {
-		log.Print(fault.Line(fault.BadSettings, note))
+		return err
 	}
 	a.settings = s
-	a.lastSettings = s
+	a.configSource = data
+	return nil
 }
 
-// writeSettings is the one door to the settings file, a variable so that a
-// test keeps the settings of the machine it runs on.
-var writeSettings = sys.WriteSettings
-
-// saveSettings writes settings.json whole, and says when it could not.
-func (a *App) saveSettings() {
-	data, err := store.Marshal(a.settings)
-	if err != nil {
-		a.say(fault.Line(fault.SettingsWrite, err.Error()))
-		return
+func (a *App) writeRuntime(name string, value any) error {
+	if a.settingsFile == "" {
+		return nil
 	}
-	if err := writeSettings(data); err != nil {
-		a.say(i18n.F("settingsFailed", map[string]any{"detail": err.Error()}))
+	data, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return err
+	}
+	return sys.WriteConfig(a.configPath(name), append(data, '\n'))
+}
+
+func (a *App) saveState() {
+	if err := a.writeRuntime("state.json", a.settings.State()); err != nil {
+		a.sayError(err.Error())
 		return
 	}
 	a.sideWidthDirty = false
 }
 
-// pref is one field of settings.json as the window offers it.
-type pref struct {
-	name  string
-	kind  uiw.SettingKind
-	label string // the i18n key of the line's name
-	// group is the i18n key of the heading above the field, "" for none.
-	group  string
-	number *numberField
-	// options are the raw values and display labels of a choice.
-	options func(*App) ([]string, []string)
-	// bindBool and bindText return the field a switch or a choice writes
-	// through directly, so the page needs no name mapping.
-	bindBool func(*store.Settings) *bool
-	bindText func(*store.Settings) *string
+func (a *App) saveHistory() {
+	if err := a.writeRuntime("history.json", a.settings.History()); err != nil {
+		a.sayError(err.Error())
+	}
+	a.redraw()
 }
 
-// prefs are the fields of settings.json, in the order the page lists them.
-var prefs = []pref{
-	{
-		name: "fontFamily", kind: uiw.SettingChoice, label: "settingFontFamily",
-		group:    "settingsAppearance",
-		options:  (*App).fontFamilyChoices,
-		bindText: func(s *store.Settings) *string { return &s.FontFamily },
-	},
-	{
-		name: "fontSize", kind: uiw.SettingNumber, label: "settingFontSize",
-		number: numeric(1, store.MinFontSize, store.MaxFontSize, func(s *store.Settings) *float32 { return &s.FontSize }),
-	},
-	{
-		name: "lineHeight", kind: uiw.SettingNumber, label: "settingLineHeight",
-		number: numeric(0.1, store.MinLineHeight, store.MaxLineHeight, func(s *store.Settings) *float32 { return &s.LineHeight }),
-	},
-	{
-		name: "theme", kind: uiw.SettingChoice, label: "settingTheme",
-		options:  func(*App) ([]string, []string) { return themeChoices() },
-		bindText: func(s *store.Settings) *string { return &s.Theme },
-	},
-	{
-		name: "language", kind: uiw.SettingChoice, label: "settingLanguage",
-		options:  func(*App) ([]string, []string) { return languageChoices() },
-		bindText: func(s *store.Settings) *string { return &s.Language },
-	},
-	{
-		name: "tabSize", kind: uiw.SettingNumber, label: "settingTabSize",
-		number: numeric(1, store.MinTabSize, store.MaxTabSize, func(s *store.Settings) *int { return &s.TabSize }),
-		group:  "settingsEditor",
-	},
-	{
-		name: "resumeSession", kind: uiw.SettingSwitch, label: "settingResume",
-		group:    "settingsFiles",
-		bindBool: func(s *store.Settings) *bool { return &s.ResumeSession },
-	},
-	{
-		name: "keepUnsaved", kind: uiw.SettingSwitch, label: "settingKeepUnsaved",
-		bindBool: func(s *store.Settings) *bool { return &s.KeepUnsaved },
-	},
-	{
-		name: "backupOnSave", kind: uiw.SettingSwitch, label: "settingBackup",
-		bindBool: func(s *store.Settings) *bool { return &s.BackupOnSave },
-	},
-	{
-		name: "autoSaveMinutes", kind: uiw.SettingNumber, label: "settingAutoSave",
-		number: numeric(1, store.MinAutoSaveMinutes, store.MaxAutoSaveMinutes, func(s *store.Settings) *int { return &s.AutoSaveMinutes }),
-	},
-}
-
-func prefByName(name string) *pref {
-	for i := range prefs {
-		if prefs[i].name == name {
-			return &prefs[i]
+func (a *App) configTab() *tab {
+	if a.settingsFile != "" {
+		if i := a.tabIndex(a.settingsFile); i >= 0 {
+			return a.tabs[i]
 		}
 	}
 	return nil
 }
 
-// themeChoices are the values settings.json takes for the appearance, and
-// what the page calls each of them.
-func themeChoices() ([]string, []string) {
-	raw := []string{"", "light", "dark"}
-	labels := make([]string, len(raw))
-	for i, v := range raw {
-		labels[i] = themeName(v)
-	}
-	return raw, labels
-}
-
-// OpenSettings shows the settings page.
 func (a *App) OpenSettings() {
-	if a.settingsOpen {
-		a.settingsWindow.raise()
-		return
+	if a.settingsFile == "" {
+		a.loadSettings()
 	}
-	a.settingsGroup = "settingsAppearance"
-	a.lastSettings = a.settings
-	a.settingsOpen = true
-	a.settingsQuery = ""
-	a.numberInputs = make(map[string]*string)
-	for _, p := range prefs {
-		if p.number != nil {
-			v := p.number.read(a.settings)
-			a.numberInputs[p.name] = &v
-		}
+	if a.settingsFile != "" {
+		a.open(a.settingsFile)
 	}
-	if !a.showSettingsWindow() {
-		a.settingsOpen = false
-		return
+	if a.configError != nil {
+		a.sayError(a.configError.Error())
 	}
-	a.fonts.load(vapp.MonospaceFamilies, a.settingsWindow.invalid)
-	a.redraw()
 }
 
-// changeSetting applies what the page sent: a field turns a
-// switch over, and a field with a direction steps a number or a choice. The
-// settings take the change and settings.json keeps it.
-func (a *App) changeSetting(msg string) {
-	name, arg, _ := strings.Cut(msg, ":")
-	p := prefByName(name)
-	if p == nil {
-		return
+// Never patch a stale snapshot or overwrite edits in the configuration tab.
+func (a *App) commitPreferences(next store.Settings) bool {
+	if a.settingsFile == "" {
+		if a.configError != nil {
+			a.sayError(a.configError.Error())
+			return false
+		}
+		a.applyPreferences(next)
+		return true
 	}
-	dir, _ := strconv.Atoi(arg)
+	if t := a.configTab(); t != nil && (t.modified() || t.loading || t.reloading) {
+		a.sayError(i18n.T("configDirty"))
+		return false
+	}
+	disk, ok, err := sys.ReadConfig(a.settingsFile)
+	if err != nil {
+		a.sayError(err.Error())
+		return false
+	}
+	if !ok || a.configError != nil || !bytes.Equal(disk, a.configSource) {
+		a.sayError(i18n.T("configChanged"))
+		return false
+	}
+	data, err := store.PatchConfig(disk, a.settings, next)
+	if err == nil {
+		err = sys.WriteText(a.settingsFile, string(data), codec.UTF8)
+	}
+	if err != nil {
+		a.sayError(err.Error())
+		return false
+	}
+	a.acceptConfig(data, next)
+	return true
+}
+
+func (a *App) acceptConfig(data []byte, next store.Settings) {
+	a.configError = nil
+	a.configSource = data
+	if t := a.configTab(); t != nil && !t.modified() && !t.loading {
+		doc := codec.Decode(data)
+		value, _ := normalizeText(doc.Text)
+		if value != t.doc.String() {
+			caret := t.doc.Caret()
+			a.put(t, doc)
+			t.doc.MoveTo(caret, false)
+		} else {
+			a.stamp(t)
+		}
+	}
+	a.applyPreferences(next)
+}
+
+func (a *App) applyPreferences(next store.Settings) {
 	before := a.settings
-	s := before
-	if arg == "default" {
-		defaults := store.Default()
-		switch {
-		case p.number != nil:
-			p.number.write(&s, p.number.read(defaults))
-		case p.bindBool != nil:
-			*p.bindBool(&s) = *p.bindBool(&defaults)
-		case p.bindText != nil:
-			*p.bindText(&s) = *p.bindText(&defaults)
-		}
-	} else if p.number != nil {
-		input := a.numberInputs[name]
-		if input != nil && !p.number.write(&s, *input) && arg == "apply" {
-			return
-		}
-		if dir != 0 {
-			p.number.step(&s, dir)
-		}
-	} else if p.options != nil {
-		raw, _ := p.options(a)
-		if !stepChoice(p.bindText(&s), raw, dir) {
-			return
-		}
-	} else if p.bindBool != nil {
-		b := p.bindBool(&s)
-		*b = !*b
+	a.settings = next
+	if next.Language != before.Language {
+		i18n.SetLocale(next.Language)
 	}
-	if input := a.numberInputs[name]; input != nil {
-		*input = p.number.read(s)
-	}
-	if store.Equal(before, s) {
-		a.redraw()
-		return
-	}
-	a.settings = s
-	a.settingsChanged(before)
-}
-
-// reconcileSettings applies what the settings page wrote directly into the
-// settings: the controls bind to the fields, so a change is seen here on the
-// next frame before the page is drawn.
-func (a *App) reconcileSettings() {
-	if store.Equal(a.settings, a.lastSettings) {
-		return
-	}
-	before := a.lastSettings
-	s, notes := store.Validate(a.settings)
-	if note := store.Note(notes); note != "" {
-		log.Print(fault.Line(fault.BadSettings, note))
-	}
-	a.settings = s
-	a.settingsChanged(before)
-}
-
-// settingsChanged gives the window the new settings, writes them, and draws
-// again: the one way a change of the settings reaches the window.
-func (a *App) settingsChanged(before store.Settings) {
-	if a.settings.Language != before.Language {
-		i18n.SetLocale(a.settings.Language)
-	}
-	if a.settings.TabSize != before.TabSize {
+	if next.TabSize != before.TabSize {
 		for _, t := range a.tabs {
 			a.applyCode(t)
 		}
 	}
-	if a.settings.AutoSaveMinutes != before.AutoSaveMinutes {
+	if next.AutoSaveMinutes != before.AutoSaveMinutes {
 		a.armAutoSave()
 	}
-	if a.settings.KeepUnsaved != before.KeepUnsaved {
+	if next.KeepUnsaved != before.KeepUnsaved {
 		a.keepUnsavedChanged()
 	}
-	a.lastSettings = a.settings
-	a.saveSettings()
+	if next.Search != before.Search && a.findTarget != nil {
+		a.loadFindOptions(a.findTarget)
+	}
 	a.redraw()
 }
 
-// settingRows is the settings page as the view draws it.
-func (a *App) settingRows() []uiw.SettingRow {
-	if !a.settingsOpen {
-		return nil
-	}
-	rows := make([]uiw.SettingRow, 0, len(prefs))
-	query := strings.ToLower(strings.TrimSpace(a.settingsQuery))
-	group, key := "", ""
-	for _, p := range prefs {
-		if p.group != "" {
-			key = p.group
-			group = i18n.T(p.group)
-		}
-		if a.settingsQuery == "" && key != a.settingsGroup {
-			continue
-		}
-		label := i18n.T(p.label)
-		if query != "" && !strings.Contains(strings.ToLower(group+" "+label+" "+p.name), query) {
-			continue
-		}
-		r := uiw.SettingRow{
-			Name:  p.name,
-			Label: label,
-			Group: group,
-			Kind:  p.kind,
-		}
-		if p.number != nil {
-			r.Text = a.numberInputs[p.name]
-			probe := a.settings
-			r.Invalid = r.Text != nil && !p.number.write(&probe, *r.Text)
-			r.Hint = p.number.hint
-		}
-		if p.name == "fontFamily" {
-			select {
-			case <-a.fonts.ready:
-			default:
-				r.Loading = true
-			}
-		}
-		if p.bindBool != nil {
-			r.Bool = p.bindBool(&a.settings)
-		}
-		if p.bindText != nil {
-			r.Text = p.bindText(&a.settings)
-		}
-		if p.options != nil {
-			r.Options, r.OptionLabels = p.options(a)
-		}
-		rows = append(rows, r)
-	}
-	return rows
-}
-
-// stepChoice turns v dir choices along choices, going round.
-func stepChoice(v *string, choices []string, dir int) bool {
-	if len(choices) == 0 || dir == 0 {
-		return false
-	}
-	at := 0
-	for i, c := range choices {
-		if c == *v {
-			at = i
-			break
-		}
-	}
-	n := len(choices)
-	next := choices[((at+dir)%n+n)%n]
-	if next == *v {
-		return false
-	}
-	*v = next
-	return true
-}
-
-func themeName(theme string) string {
-	switch theme {
-	case "light":
-		return i18n.T("themeLight")
-	case "dark":
-		return i18n.T("themeDark")
-	}
-	return i18n.T("settingSystem")
-}
-
-// languageChoices are the languages the interface can speak, the system's
-// own first, and what the page calls each of them.
-func languageChoices() ([]string, []string) {
-	raw := append([]string{""}, i18n.Languages()...)
-	labels := make([]string, len(raw))
-	for i, v := range raw {
-		labels[i] = languageTagName(v)
-	}
-	return raw, labels
-}
-
-func languageTagName(tag string) string {
-	if tag == "" {
-		return i18n.T("settingSystem")
-	}
-	return tag
-}
-
-// Fontconfig may measure every installed family. Only the settings window
-// needs the list, and it can show the current choice while the scan runs.
-type fontList struct {
-	ready chan struct{}
-	names []string
-}
-
-func (f *fontList) load(list func() []string, invalid *vapp.Invalidator) {
-	if f.ready != nil {
-		// Reopening before discovery finishes creates a different invalidator.
-		if invalid != nil {
-			select {
-			case <-f.ready:
-			default:
-				go func() { <-f.ready; invalid.Invalidate() }()
-			}
-		}
+func (a *App) reloadPreferences() {
+	if t := a.configTab(); t != nil && (t.modified() || t.loading || t.reloading) {
+		a.sayError(i18n.T("configDirty"))
 		return
 	}
-	f.ready = make(chan struct{})
-	go func() {
-		names := slices.Clone(list())
-		slices.SortFunc(names, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
-		f.names = names
-		close(f.ready)
-		if invalid != nil {
-			invalid.Invalidate()
+	data, ok, err := sys.ReadConfig(a.settingsFile)
+	if err != nil {
+		a.sayError(err.Error())
+		return
+	}
+	if !ok {
+		a.sayError(i18n.T("configMissing"))
+		return
+	}
+	next, err := store.ParseConfig(data, a.settings)
+	if err != nil {
+		a.configError = err
+		a.sayError(err.Error())
+		return
+	}
+	a.acceptConfig(data, next)
+	a.message = ""
+	a.confirm(i18n.T("configReloaded"))
+}
+
+func (a *App) resetPreferences() {
+	a.ask("resetConfig", "resetConfigAsk", "resetConfigYes", true, nil, func() {
+		if a.settingsFile == "" {
+			return
 		}
-	}()
-}
-
-func (f *fontList) available() []string {
-	select {
-	case <-f.ready:
-		return f.names
-	default:
-		return nil
-	}
-}
-
-// fontFamilyChoices are the values the font family line steps through: the
-// system's monospaced font as "", then the installed ones. A family the
-// settings keep but the machine no longer has stays in the list.
-func (a *App) fontFamilyChoices() ([]string, []string) {
-	s := a.settings
-	raw := []string{""}
-	labels := []string{i18n.T("settingSystemMonospace")}
-	for _, name := range a.fonts.available() {
-		raw = append(raw, name)
-		labels = append(labels, name)
-	}
-	if s.FontFamily != "" && !slices.Contains(raw, s.FontFamily) {
-		raw = append(raw, s.FontFamily)
-		labels = append(labels, s.FontFamily)
-	}
-	return raw, labels
+		if t := a.configTab(); t != nil && (t.modified() || t.loading || t.reloading) {
+			a.sayError(i18n.T("configDirty"))
+			return
+		}
+		old, ok, err := sys.ReadConfig(a.settingsFile)
+		if err == nil && ok {
+			err = sys.WriteConfig(a.settingsFile+".bak", old)
+		}
+		if err != nil {
+			a.sayError(err.Error())
+			return
+		}
+		data, err := store.ConfigText(store.Default())
+		if err == nil {
+			err = sys.WriteText(a.settingsFile, string(data), codec.UTF8)
+		}
+		if err != nil {
+			a.sayError(err.Error())
+			return
+		}
+		next, _ := store.ParseConfig(data, a.settings)
+		a.acceptConfig(data, next)
+		a.message = ""
+		a.confirm(i18n.T("configReloaded"))
+	})
 }

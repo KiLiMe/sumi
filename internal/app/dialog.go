@@ -82,6 +82,12 @@ func (a *App) showAbout() {
 // checked reports whether a menu item carries a check mark.
 func (a *App) checked(id string) bool {
 	switch id {
+	case "settingResume":
+		return a.settings.ResumeSession
+	case "settingBackup":
+		return a.settings.BackupOnSave
+	case "settingKeepUnsaved":
+		return a.settings.KeepUnsaved
 	case "toggleWrap":
 		return a.settings.Wrap
 	case "toggleLineNumbers":

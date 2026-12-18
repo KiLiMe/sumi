@@ -77,13 +77,13 @@ func ClearDrafts() error {
 	return nil
 }
 
-// SettingsFile is the path of settings.json.
+// SettingsFile is the path of sumi.toml.
 func SettingsFile() (string, error) {
 	dir, err := ConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "settings.json"), nil
+	return filepath.Join(dir, "sumi.toml"), nil
 }
 
 // Remove deletes a file the window made for itself. A file that is already
@@ -260,31 +260,18 @@ func writeAtomicWith(path string, code fault.Code, limit os.FileMode, write func
 	return nil
 }
 
-// ReadSettings is the bytes of settings.json, and whether there is one.
-func ReadSettings() ([]byte, bool, error) {
-	path, err := SettingsFile()
-	if err != nil {
-		return nil, false, failed(fault.NoSettings, "", err)
-	}
-	data, err := os.ReadFile(path)
+// ReadConfig distinguishes a missing file from a failed read so startup
+// never replaces an inaccessible configuration with defaults.
+func ReadConfig(path string) ([]byte, bool, error) {
+	data, err := ReadWhole(path, fault.NoSettings)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil
 	}
-	if err != nil {
-		return nil, false, failed(fault.NoSettings, path, err)
-	}
-	return data, true, nil
+	return data, err == nil, err
 }
 
-// WriteSettings writes settings.json whole, the way the files the window
-// edits are written: a temporary file beside it, renamed into place, so a
-// crash mid-write leaves the old settings rather than half of new ones.
-func WriteSettings(data []byte) error {
-	path, err := SettingsFile()
-	if err != nil {
-		return failed(fault.SettingsWrite, "", err)
-	}
-	return writeAtomic(path, data, fault.SettingsWrite)
+func WriteConfig(path string, data []byte) error {
+	return writeAtomicWith(path, fault.SettingsWrite, 0600, func(w io.Writer) error { _, err := w.Write(data); return err })
 }
 
 // DirEntry is one line of a folder the side pane shows: its name, and

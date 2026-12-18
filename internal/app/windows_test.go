@@ -46,43 +46,14 @@ func TestFindWindowChangesDocumentWithoutReusingOffsets(t *testing.T) {
 	}
 }
 
-func TestSettingsWindowGroupsAndEscape(t *testing.T) {
-	a := testApp(t)
-	a.NewFile()
-	editor := openTest(t, a)
-	a.OpenSettings()
-	editor.Paint()
-	if _, ok := findHit(editor, i18n.T("settingsSearch")); ok {
-		t.Fatal("settings rendered in editor")
-	}
-	d := toolDriver(t, a, a.settingsPage, 640, 520)
-	clickButton(t, d, i18n.T("settingsEditor"))
-	d.Paint()
-	if _, ok := roleHit(d, i18n.T("settingTabSize"), gfx.RoleTextField); !ok {
-		t.Fatal("editor group missing")
-	}
-	a.OpenSettings()
-	if a.settingsGroup != "settingsEditor" {
-		t.Fatal("reopening reset the selected group")
-	}
-	clickRole(t, d, i18n.T("settingsSearch"), gfx.RoleTextField)
-	if err := d.Key(gfx.KeyEscape, 0); err != nil {
-		t.Fatal(err)
-	}
-	d.Paint()
-	if a.settingsOpen {
-		t.Fatal("escape left settings open")
-	}
-}
-
 func TestToolWindowRestoration(t *testing.T) {
 	a := testApp(t)
 	a.NewFile()
-	a.OpenSettings()
+	a.openFont()
 	b := store.WindowBounds{X: 120, Y: 85, Width: 700, Height: 480}
-	a.settingsWindow.bounds = b
-	*a.numberInputs["fontSize"] = "17"
-	a.Do("settingsDone")
+	a.fontWindow.bounds = b
+	a.fontDialog.Size = "17"
+	a.Do("fontApply")
 	data, err := store.Marshal(a.settings)
 	if err != nil {
 		t.Fatal(err)
@@ -106,15 +77,15 @@ func TestToolWindowsWaitForExitDecision(t *testing.T) {
 	a.NewFile()
 	a.current().doc.Insert("changed")
 	a.Replace()
-	a.OpenSettings()
+	a.openFont()
 	a.requestClose(func() { t.Fatal("unexpected exit") })
 	a.answerDialog(1)
-	if !a.settingsOpen || !a.current().find.Open {
+	if a.fontDialog == nil || !a.current().find.Open {
 		t.Fatal("cancel closed tools")
 	}
 	a.requestClose(func() {})
 	a.answerDialog(0)
-	if a.settingsOpen || a.findTarget != nil || a.current().find.Open {
+	if a.fontDialog != nil || a.findTarget != nil || a.current().find.Open {
 		t.Fatal("tool survived exit")
 	}
 }
@@ -122,19 +93,11 @@ func TestToolWindowsWaitForExitDecision(t *testing.T) {
 func TestViewTogglesStayOutOfPreferences(t *testing.T) {
 	a := testApp(t)
 	a.NewFile()
-	a.OpenSettings()
-	a.settingsGroup = "settingsEditor"
 	before := a.settings
-	for _, r := range a.settingRows() {
-		switch r.Name {
-		case "wrap", "lineNumbers", "showWhitespace":
-			t.Fatalf("duplicate view toggle %s", r.Name)
-		}
-	}
 	for _, id := range []string{"toggleWrap", "toggleLineNumbers", "toggleWhitespace"} {
 		a.Do(id)
 	}
-	if a.settings.Wrap == before.Wrap || a.settings.LineNumbers == before.LineNumbers || a.settings.ShowWhitespace == before.ShowWhitespace || !store.Equal(a.settings, a.lastSettings) {
+	if a.settings.Wrap == before.Wrap || a.settings.LineNumbers == before.LineNumbers || a.settings.ShowWhitespace == before.ShowWhitespace {
 		t.Fatal("view toggles did not update saved preferences")
 	}
 }

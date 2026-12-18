@@ -9,18 +9,19 @@ type Group string
 
 // The groups, in the order the menus show them.
 const (
-	GroupFile   Group = "file"
-	GroupEdit   Group = "edit"
-	GroupSearch Group = "search"
-	GroupView   Group = "view"
-	GroupFormat Group = "format"
-	GroupTab    Group = "tab"
-	GroupHelp   Group = "help"
+	GroupFile     Group = "file"
+	GroupEdit     Group = "edit"
+	GroupSearch   Group = "search"
+	GroupView     Group = "view"
+	GroupFormat   Group = "format"
+	GroupTab      Group = "tab"
+	GroupSettings Group = "settings"
+	GroupHelp     Group = "help"
 )
 
 // Groups is every group, in the order the menu bar shows them. The title
 // of a group is its locale key with Menu after it (fileMenu, searchMenu).
-var Groups = []Group{GroupFile, GroupEdit, GroupSearch, GroupView, GroupFormat, GroupTab, GroupHelp}
+var Groups = []Group{GroupFile, GroupEdit, GroupSearch, GroupView, GroupFormat, GroupTab, GroupSettings, GroupHelp}
 
 // Action is one thing the editor does.
 type Action struct {
@@ -32,6 +33,7 @@ type Action struct {
 	// Separator puts a line above the action in its menu, so a menu of
 	// two kinds of action reads as two lists.
 	Separator bool
+	Submenu   string
 }
 
 // All is the catalog, in the order the menus show the actions in.
@@ -56,9 +58,6 @@ var All = []Action{
 	{ID: "copy", Group: GroupEdit, Key: "CmdOrCtrl+C"},
 	{ID: "paste", Group: GroupEdit, Key: "CmdOrCtrl+V"},
 	{ID: "selectAll", Group: GroupEdit, Key: "CmdOrCtrl+A"},
-	// The settings are a page rather than a dialog, and the key that opens
-	// it is the one the desktops give to preferences.
-	{ID: "preferences", Group: GroupEdit, Key: "CmdOrCtrl+,", Separator: true},
 	{ID: "find", Group: GroupSearch, Key: "CmdOrCtrl+F"},
 	{ID: "replace", Group: GroupSearch, Key: "CmdOrCtrl+H"},
 	{ID: "findNext", Group: GroupSearch, Key: "F3"},
@@ -113,6 +112,14 @@ var All = []Action{
 	{ID: "zoomIn", Group: GroupView, Key: "CmdOrCtrl+="},
 	{ID: "zoomOut", Group: GroupView, Key: "CmdOrCtrl+-"},
 	{ID: "zoomReset", Group: GroupView, Key: "CmdOrCtrl+0"},
+	{ID: "chooseFont", Group: GroupSettings},
+	{ID: "settingResume", Group: GroupSettings, Submenu: "settingsFiles", Separator: true},
+	{ID: "settingKeepUnsaved", Group: GroupSettings, Submenu: "settingsFiles"},
+	{ID: "settingBackup", Group: GroupSettings, Submenu: "settingsFiles"},
+	{ID: "preferences", Group: GroupSettings, Key: "CmdOrCtrl+,", Separator: true},
+	{ID: "reloadConfig", Group: GroupSettings},
+	{ID: "openConfigDir", Group: GroupSettings},
+	{ID: "resetConfig", Group: GroupSettings, Separator: true},
 	{ID: "projectHome", Group: GroupHelp},
 	{ID: "aboutApp", Group: GroupHelp, Separator: true},
 }

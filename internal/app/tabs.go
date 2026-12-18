@@ -20,6 +20,7 @@ import (
 	"sumi/internal/codec"
 	"sumi/internal/i18n"
 	"sumi/internal/session"
+	"sumi/internal/store"
 	"sumi/internal/sys"
 	uiw "sumi/internal/ui"
 )
@@ -391,8 +392,23 @@ func (a *App) saveAsync(t *tab, path string, done func(bool)) {
 // writeTab writes the text of t to path, and says what went wrong when it
 // could not.
 func (a *App) writeTab(t *tab, path string) bool {
+	value := withEnding(t.doc.String(), t.ending)
+	config := a.settingsFile != "" && samePath(path, a.settingsFile)
+	var next store.Settings
+	if config {
+		if t.enc != codec.UTF8 && t.enc != codec.UTF8BOM {
+			a.sayError(i18n.T("configEncoding"))
+			return false
+		}
+		var err error
+		next, err = store.ParseConfig([]byte(value), a.settings)
+		if err != nil {
+			a.sayError(err.Error())
+			return false
+		}
+	}
 	a.backUp(path)
-	if err := sys.WriteText(path, withEnding(t.doc.String(), t.ending), t.enc); err != nil {
+	if err := sys.WriteText(path, value, t.enc); err != nil {
 		detail := err
 		// A failed atomic rename may contain the temporary filename.
 		for cause := errors.Unwrap(err); cause != nil; cause = errors.Unwrap(cause) {
@@ -408,6 +424,10 @@ func (a *App) writeTab(t *tab, path string) bool {
 	}
 	a.message = ""
 	a.confirm(i18n.T("saved") + " · " + filepath.Base(path))
+	if config {
+		data, _ := codec.Encode(value, t.enc)
+		a.acceptConfig(data, next)
+	}
 	return true
 }
 
@@ -725,6 +745,16 @@ func (a *App) reload(t *tab) bool {
 		return false
 	}
 	a.put(t, codec.Decode(data))
+	if a.settingsFile != "" && samePath(t.path, a.settingsFile) {
+		next, err := store.ParseConfig(data, a.settings)
+		if err != nil {
+			a.configError = err
+			a.sayError(err.Error())
+			return false
+		}
+		a.acceptConfig(data, next)
+	}
+
 	a.redraw()
 	return true
 }

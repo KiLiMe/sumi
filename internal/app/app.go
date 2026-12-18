@@ -25,7 +25,6 @@ import (
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
 	"sumi/internal/store"
-	"sumi/internal/sys"
 	uiw "sumi/internal/ui"
 )
 
@@ -47,13 +46,12 @@ type App struct {
 	windowDoc    string
 	windowEdited bool
 
-	settings      store.Settings
-	lastSettings  store.Settings
-	settingsOpen  bool
-	settingsQuery string
-	numberInputs  map[string]*string
-	settingsFile  string
-	fonts         fontList
+	settings     store.Settings
+	configSource []byte
+	configError  error
+	fontDialog   *uiw.FontDialog
+	settingsFile string
+	fonts        fontList
 
 	tabs    []*tab
 	active  int
@@ -97,12 +95,11 @@ type App struct {
 	// focusToken changes when the editor should take the keyboard.
 	focusToken int
 
-	closing        bool
-	settingsWindow toolWindow
-	findWindow     toolWindow
-	findTarget     *tab
-	settingsGroup  string
-	icon           vapp.WindowIcon
+	closing    bool
+	fontWindow toolWindow
+	findWindow toolWindow
+	findTarget *tab
+	icon       vapp.WindowIcon
 
 	// launchMu guards launchArgs, queued by another process's launch before
 	// the window thread is ready to open them.
@@ -214,9 +211,6 @@ func (a *App) start() {
 			})
 		})
 	}
-	if path, err := sys.SettingsFile(); err == nil {
-		a.settingsFile = path
-	}
 	// The files the command line names, then the last session's tabs.
 	opened := a.openLaunch(os.Args[1:])
 	// A second launch may have handed files over while the window was being
@@ -231,6 +225,9 @@ func (a *App) start() {
 	// belongs to.
 	a.loadDrafts()
 	a.restoreDrafts()
+	if a.configError != nil {
+		a.sayError(a.configError.Error())
+	}
 	a.armAutoSave()
 	a.takeFocus()
 	a.redraw()
@@ -239,7 +236,6 @@ func (a *App) start() {
 // page declares the window for one frame.
 func (a *App) page() {
 	a.reconcileDialog()
-	a.reconcileSettings()
 	if a.palette.wasOpen && !a.palette.open {
 		a.clearPalette()
 		a.restoreEditorFocus()
@@ -310,29 +306,30 @@ func (a *App) state() uiw.State {
 		dlg = d
 	}
 	return uiw.State{
-		Enabled:         a.enabled,
-		Tabs:            tabs,
-		Active:          a.active,
-		Message:         a.message,
-		MessageError:    a.messageError,
-		Confirmation:    a.currentConfirmation(),
-		Encodings:       encodingNames,
-		Theme:           a.settings.Theme,
-		Dark:            a.systemDark(),
-		Checked:         a.checked,
-		ActiveLanguage:  lang,
-		ActiveEncoding:  enc,
-		Dialog:          dlg,
-		DialogOpen:      &a.dialog.open,
-		PaletteOpen:     &a.palette.open,
-		PaletteQuery:    &a.palette.query,
-		PaletteItems:    paletteItems,
-		PaletteSelected: paletteSelected,
-		PaletteEmpty:    paletteEmpty,
-		PaletteHint:     paletteHint,
-		Side:            a.sideState(),
-		FocusToken:      a.focusToken,
-		Version:         version,
+		Enabled:           a.enabled,
+		Tabs:              tabs,
+		Active:            a.active,
+		Message:           a.message,
+		MessageError:      a.messageError,
+		Confirmation:      a.currentConfirmation(),
+		Encodings:         encodingNames,
+		Theme:             a.settings.Theme,
+		InterfaceLanguage: a.settings.Language,
+		Dark:              a.systemDark(),
+		Checked:           a.checked,
+		ActiveLanguage:    lang,
+		ActiveEncoding:    enc,
+		Dialog:            dlg,
+		DialogOpen:        &a.dialog.open,
+		PaletteOpen:       &a.palette.open,
+		PaletteQuery:      &a.palette.query,
+		PaletteItems:      paletteItems,
+		PaletteSelected:   paletteSelected,
+		PaletteEmpty:      paletteEmpty,
+		PaletteHint:       paletteHint,
+		Side:              a.sideState(),
+		FocusToken:        a.focusToken,
+		Version:           version,
 	}
 }
 
@@ -349,7 +346,7 @@ func (a *App) systemDark() bool {
 // redraw asks the window for a frame.
 func (a *App) redraw() {
 	a.findWindow.invalidate()
-	a.settingsWindow.invalidate()
+	a.fontWindow.invalidate()
 	if a.invalid != nil {
 		a.invalid.Invalidate()
 	}
@@ -404,7 +401,7 @@ func (a *App) finishClose(keep bool) {
 		}
 	}
 	if a.sideWidthDirty {
-		a.saveSettings()
+		a.saveState()
 	}
 }
 

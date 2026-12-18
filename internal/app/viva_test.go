@@ -13,7 +13,6 @@ import (
 	"github.com/vivaui/viva/ui/desktop"
 
 	"sumi/internal/i18n"
-	"sumi/internal/store"
 	uiw "sumi/internal/ui"
 )
 
@@ -41,10 +40,11 @@ func testApp(t testing.TB) *App {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	a := newApp()
-	a.settings = store.Default()
-	a.lastSettings = a.settings
-	writeSettings = func([]byte) error { return nil }
-	t.Cleanup(func() { writeSettings = func(b []byte) error { return nil } })
+	a.settingsFile = filepath.Join(t.TempDir(), "sumi.toml")
+	a.configError = a.readPreferences()
+	if a.configError != nil {
+		t.Fatal(a.configError)
+	}
 	return a
 }
 
@@ -103,37 +103,20 @@ func TestCloseTabAsksAndDiscards(t *testing.T) {
 	}
 }
 
-func TestSettingsWindowOpens(t *testing.T) {
+func TestPreferencesOpenConfig(t *testing.T) {
 	a := testApp(t)
 	a.NewFile()
-	driver := openTest(t, a)
+	d := openTest(t, a)
+	if _, err := d.ShortcutChord(vui.Primary, ','); err != nil {
+		t.Fatal(err)
+	}
+	d.Paint()
+	if a.current().path != a.settingsFile || filepath.Base(a.current().path) != "sumi.toml" || !strings.Contains(a.current().doc.String(), "[editor]") {
+		t.Fatal("preferences did not open TOML")
+	}
 	a.Do("preferences")
-	driver = toolDriver(t, a, a.settingsPage, 640, 520)
-	driver.Paint()
-	if !a.settingsOpen {
-		t.Fatal("preferences should open the settings window")
-	}
-	snap := driver.Snapshot()
-	found := false
-	for _, hit := range snap.Hits {
-		if strings.Contains(hit.Label, "Text size") || strings.Contains(hit.Label, "文本大小") || strings.Contains(hit.Label, "文字大小") || strings.Contains(hit.Label, "字号") {
-			found = true
-		}
-	}
-	for _, label := range snap.Labels {
-		if strings.Contains(label.Value, "Text size") || strings.Contains(label.Value, "文本大小") || strings.Contains(label.Value, "文字大小") || strings.Contains(label.Value, "字号") {
-			found = true
-		}
-	}
-	if !found {
-		var got []string
-		for _, hit := range snap.Hits {
-			got = append(got, hit.Label)
-		}
-		for _, label := range snap.Labels {
-			got = append(got, label.Value)
-		}
-		t.Fatalf("the settings page did not draw its rows: %v", got)
+	if len(a.tabs) != 1 {
+		t.Fatal("duplicate config tab")
 	}
 }
 

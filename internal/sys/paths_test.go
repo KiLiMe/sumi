@@ -49,7 +49,7 @@ func TestPortableConfigDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SettingsFile: %v", err)
 	}
-	if want := filepath.Join(dir, "settings.json"); settings != want {
+	if want := filepath.Join(dir, "sumi.toml"); settings != want {
 		t.Errorf("SettingsFile() = %q, want %q", settings, want)
 	}
 }

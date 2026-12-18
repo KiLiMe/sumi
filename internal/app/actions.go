@@ -44,8 +44,14 @@ func (a *App) Do(id string) {
 		a.sideAction(prefix, arg)
 	case "sideRow":
 		a.SideRow(arg)
-	case "setting":
-		a.changeSetting(arg)
+	case "theme", "interfaceLanguage":
+		next := a.settings
+		if prefix == "theme" {
+			next.Theme = arg
+		} else {
+			next.Language = arg
+		}
+		a.commitPreferences(next)
 	case "zoom", "paletteMove", "palettePick":
 		n, err := strconv.Atoi(arg)
 		if err != nil {
@@ -75,8 +81,20 @@ func (a *App) Do(id string) {
 // actions is what the window does by id: the menus, the shortcuts and the
 // command palette all run through this table.
 var actions = map[string]func(*App){
-	"settingsClose": (*App).closeSettings,
-	"settingsDone":  (*App).applySettingsInputs,
+	"fontApply": (*App).applyFont, "fontClose": (*App).closeFont,
+	"chooseFont":         (*App).openFont,
+	"settingResume":      func(a *App) { next := a.settings; next.ResumeSession = !next.ResumeSession; a.commitPreferences(next) },
+	"settingBackup":      func(a *App) { next := a.settings; next.BackupOnSave = !next.BackupOnSave; a.commitPreferences(next) },
+	"settingKeepUnsaved": (*App).toggleRecovery,
+	"reloadConfig":       (*App).reloadPreferences,
+	"resetConfig":        (*App).resetPreferences,
+	"openConfigDir": func(a *App) {
+		if a.settingsFile != "" {
+			if err := openPathInShell(filepath.Dir(a.settingsFile)); err != nil {
+				a.sayError(err.Error())
+			}
+		}
+	},
 	"dismissMessage": func(a *App) {
 		a.message = ""
 		a.redraw()
@@ -148,19 +166,6 @@ var actions = map[string]func(*App){
 			a.revealFile(t.path)
 		}
 	},
-	"openSettingsFile": func(a *App) {
-		if a.settingsFile != "" {
-			if err := openPathInShell(a.settingsFile); err != nil {
-				a.say(err.Error())
-			}
-		}
-	},
-	"copySettingsPath": func(a *App) {
-		if a.settingsFile != "" {
-			a.copyPathText(a.settingsFile)
-		}
-	},
-
 	// View
 	"toggleWrap":        (*App).ToggleWrap,
 	"toggleLineNumbers": (*App).ToggleLineNumbers,
@@ -276,15 +281,26 @@ func (a *App) selectAll() {
 }
 
 // View toggles apply to all tabs and persist even when preferences are closed.
-func (a *App) toggleView(setting *bool) {
-	before := a.settings
-	*setting = !*setting
-	a.settingsChanged(before)
+func (a *App) ToggleWrap() { next := a.settings; next.Wrap = !next.Wrap; a.commitPreferences(next) }
+func (a *App) ToggleLineNumbers() {
+	next := a.settings
+	next.LineNumbers = !next.LineNumbers
+	a.commitPreferences(next)
+}
+func (a *App) ToggleWhitespace() {
+	next := a.settings
+	next.ShowWhitespace = !next.ShowWhitespace
+	a.commitPreferences(next)
 }
 
-func (a *App) ToggleWrap()        { a.toggleView(&a.settings.Wrap) }
-func (a *App) ToggleLineNumbers() { a.toggleView(&a.settings.LineNumbers) }
-func (a *App) ToggleWhitespace()  { a.toggleView(&a.settings.ShowWhitespace) }
+func (a *App) toggleRecovery() {
+	toggle := func() { next := a.settings; next.KeepUnsaved = !next.KeepUnsaved; a.commitPreferences(next) }
+	if a.settings.KeepUnsaved {
+		a.ask("settingKeepUnsaved", "disableDraftsAsk", "disableDrafts", true, nil, toggle)
+		return
+	}
+	toggle()
+}
 
 // ToggleFullScreen takes the window to full screen, or back.
 func (a *App) ToggleFullScreen() {

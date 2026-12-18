@@ -6,7 +6,9 @@ exe 旁边有这个 data 目录，sumi 就是便携版：设置与会话写在 d
 
 data 里的东西由 sumi 自己建：
 
-  config\settings.json       设置
+  config\sumi.toml           设置
+  config\state.json          侧栏与工具窗口
+  config\history.json        查找替换历史
   config\last.sumisession    上次打开的标签与光标
   config\locale              mygo 记住的界面语言
   config\window-state.json   mygo 记住的窗口位置与大小
