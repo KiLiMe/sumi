@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/pelletier/go-toml/v2 v2.4.3
-	github.com/vivaui/viva v0.7.1
+	github.com/vivaui/viva v0.7.2-0.20261218124725-f8c10b80ae88
 	golang.org/x/text v0.44.0
 )
 

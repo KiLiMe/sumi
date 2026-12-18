@@ -27,7 +27,7 @@ usage() {
 
 平台取自 go env GOOS / GOARCH。
 Linux 上可用 SUMI_LINUX_BACKEND=gtk 或 xcb 指定窗口后端。
-默认仅在 Wayland 桌面本机安装且检测到 GTK 3 时选用 gtk。
+默认仅在 Wayland 桌面本机安装且检测到 GTK 3 时选用 gtk，菜单启动优先使用 X11。
 EOF
 }
 
@@ -222,13 +222,19 @@ if [ "$install" -eq 1 ]; then
         printf '  [ERR] locales/zh-Hans.json 里找不到 mygo.appDescription。\n' >&2
         exit 1
     fi
+    # GTK on XWayland handled live resizing better in our KWin tests.
+    # Let GDK fall back when the session has no X server.
+    launcher=''
+    if [ "$backend" = gtk ]; then
+        launcher='/usr/bin/env GDK_BACKEND=x11,wayland '
+    fi
     cat >"$app_dir/sumi.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=sumi
 Comment=A lightweight native text editor with tabs, syntax highlighting, and a file tree
 Comment[zh_CN]=$comment_zh
-Exec="$app_dir/sumi" %U
+Exec=${launcher}"$app_dir/sumi" %U
 Icon=$app_dir/icon.png
 Terminal=false
 Categories=Utility;TextEditor;

@@ -19,7 +19,7 @@ Windows 把后两步换成 `pwsh ./Scripts/build.ps1` 与 `.\build\windows-amd64
 | 依赖 | 版本 |
 | --- | --- |
 | Go | 1.27.3（`go.mod`） |
-| github.com/vivaui/viva | v0.7.1（`go.mod`；构建打包用 `go tool viva`） |
+| github.com/vivaui/viva | v0.7.2-0.20261218124725-f8c10b80ae88（`go.mod`；构建打包用 `go tool viva`） |
 | golang.org/x/text | v0.44.0 |
 | PowerShell（Windows 构建脚本） | 7.0+（`Scripts/build.ps1` 的 `#Requires`） |
 
