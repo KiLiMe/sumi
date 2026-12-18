@@ -58,6 +58,8 @@ type pendingRead struct {
 	version        uint64
 	path           string
 	reload         bool
+	as             codec.Encoding
+	explicit       bool
 	disk, original sys.Stamp
 	enc            codec.Encoding
 	ending         string
@@ -65,13 +67,13 @@ type pendingRead struct {
 
 // openLater shows the tab at once and hands its file to the reader, so that
 // the window stays alive while a large file comes in.
-func (a *App) openLater(path string) {
+func (a *App) openLater(path string, preferred codec.Encoding) {
 	t := a.place(path, codec.Decoded{})
 	t.loading = true
 	t.readOnly = true
 	a.message = ""
 	a.redraw()
-	a.queueRead(pendingRead{tab: t, path: t.path, version: t.doc.TrackEdits()})
+	a.queueRead(pendingRead{tab: t, path: t.path, as: preferred, version: t.doc.TrackEdits()})
 }
 
 func (a *App) queueRead(r pendingRead) {
@@ -102,7 +104,14 @@ func (a *App) nextRead() (pendingRead, bool) {
 // text back to the window thread.
 func (a *App) readFile(head pendingRead) {
 	go func() {
-		doc, err := sys.ReadText(head.path)
+		data, err := sys.ReadBytes(head.path)
+		var doc codec.Decoded
+		if err == nil {
+			doc, err = codec.DecodeAs(data, head.as)
+			if err != nil && !head.reload {
+				doc, err = codec.Decode(data), nil
+			}
+		}
 		a.post(func() { a.finishRead(head, doc, err) })
 	}()
 }
@@ -126,11 +135,18 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 		if t.path != r.path || t.doc.TrackEdits() != version || t.stamp != r.original || t.enc != r.enc || t.ending != r.ending {
 			return
 		}
+		if err == codec.ErrLossy {
+			a.encodingError(r.as)
+			return
+		}
 		if st, statErr := sys.Stat(r.path); err != nil || statErr != nil || st != r.disk {
 			a.say(i18n.F("openFailed", map[string]any{"path": r.path}))
 			return
 		}
 		a.put(t, doc)
+		if r.explicit {
+			a.rememberEncoding(r.as)
+		}
 		a.redraw()
 		a.say(i18n.F("reloaded", map[string]any{"path": r.path}))
 		return

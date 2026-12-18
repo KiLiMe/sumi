@@ -113,6 +113,7 @@ func (a *App) dismiss(w *toolWindow, saved *store.WindowBounds) {
 
 func (a *App) closeTools() {
 	a.closing = true
+	a.closeEncoding()
 	a.closeSyntax()
 	if a.fontDialog != nil {
 		a.closeFont()

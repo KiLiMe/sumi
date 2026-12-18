@@ -124,14 +124,6 @@ func ReadBytes(path string) ([]byte, error) {
 	return data, nil
 }
 
-func ReadText(path string) (codec.Decoded, error) {
-	data, err := ReadBytes(path)
-	if err != nil {
-		return codec.Decoded{}, err
-	}
-	return codec.Decode(data), nil
-}
-
 // WriteText writes text to a file the window edits, in enc. It writes a
 // temporary file beside the target and renames it into place, so a crash
 // mid-write leaves the old file rather than half of a new one; the bytes

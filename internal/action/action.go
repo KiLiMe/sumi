@@ -107,6 +107,7 @@ var All = []Action{
 	{ID: "toggleComment", Group: GroupFormat, Separator: true},
 	{ID: "lineEndingCrLf", Group: GroupFormat},
 	{ID: "lineEndingLf", Group: GroupFormat},
+	{ID: "encoding", Group: GroupFormat, Separator: true},
 	// The two zoom keys are spelled as the characters they type, so the
 	// catalog and the window agree on them.
 	{ID: "zoomIn", Group: GroupView, Key: "CmdOrCtrl+="},

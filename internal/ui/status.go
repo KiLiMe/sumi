@@ -15,8 +15,7 @@ const unknownNumber = "…"
 
 // The fields of the status bar that open a choice, indexed in statusOpen.
 const (
-	statusEncoding = iota
-	statusEnding
+	statusEnding = iota
 	statusZoom
 	statusChoiceCount
 )
@@ -102,14 +101,9 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 			rule(t)
 			cell(lineEndingName(tab.Ending), t.MutedForeground)
 		} else {
-			choiceCell(m, statusEncoding, tab.Encoding, func(menu *ui.MenuItems) {
-				for _, name := range s.Encodings {
-					if it := menu.Item(name).Chosen(tab.Encoding == name); it.Clicked() {
-						m.statusOpen[statusEncoding] = false
-						acts.Do("encoding:" + name)
-					}
-				}
-			})
+			if ui.Button(tab.Encoding).Text().Small().Height(22).MinHeight(0).PadX(8).Label(tab.Encoding).Tooltip(i18n.T("encodingTitle")).Clicked() {
+				acts.Do("encoding")
+			}
 			rule(t)
 			choiceCell(m, statusEnding, lineEndingName(tab.Ending), func(menu *ui.MenuItems) {
 				if it := menu.Item(lineEndingName("\r\n")).Chosen(tab.Ending == "\r\n"); it.Clicked() {

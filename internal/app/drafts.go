@@ -122,7 +122,11 @@ func (a *App) attachDraft(dir string, e draft.Entry) *tab {
 	if t == nil {
 		return nil
 	}
-	value, _ := normalizeText(codec.DecodeSaved(data, codec.Encoding(e.Encoding)))
+	enc := codec.Encoding(e.Encoding)
+	if e.UTF8Body {
+		enc = codec.UTF8
+	}
+	value, _ := normalizeText(codec.DecodeSaved(data, enc))
 	a.putDraft(t, e, value)
 	return t
 }
@@ -165,7 +169,7 @@ func (a *App) putDraft(t *tab, e draft.Entry, value string) {
 		a.setTabLanguage(t, languages.Named(e.Language))
 		t.langChosen = true
 	}
-	if enc, ok := encodingNamed(e.Encoding); ok {
+	if enc, ok := codec.Named(e.Encoding); ok {
 		t.encDirty = t.encDirty || enc != t.enc
 		t.enc = enc
 	}
@@ -183,6 +187,7 @@ func (a *App) putDraft(t *tab, e draft.Entry, value string) {
 	t.draftID = e.ID
 	version := t.doc.TrackEdits()
 	t.draftCopy = version
+	t.draftEncoding = t.enc
 	t.draftSeen = version
 	t.resetDraftClock()
 }
@@ -209,7 +214,7 @@ func (a *App) trackDrafts() {
 				t.draftFirstAt = now
 			}
 		}
-		if t.draftCopy == version {
+		if t.draftID != "" && t.draftCopy == version && t.draftEncoding == t.enc {
 			t.resetDraftClock()
 			continue
 		}
@@ -244,7 +249,7 @@ func (a *App) draftsPending() bool {
 		return true
 	}
 	for _, t := range a.tabs {
-		if a.draftWanted(t) && t.draftCopy != t.doc.TrackEdits() {
+		if a.draftWanted(t) && (t.draftID == "" || t.draftCopy != t.doc.TrackEdits() || t.draftEncoding != t.enc) {
 			return true
 		}
 	}
@@ -275,11 +280,9 @@ func (a *App) writeDraftBody(t *tab) bool {
 		return false
 	}
 	entry := a.draftEntry(t)
-	data, err := codec.Encode(withEnding(t.doc.String(), t.ending), t.enc)
-	if err != nil {
-		log.Print(fault.Line(fault.DraftWrite, t.path+": "+err.Error()))
-		return false
-	}
+	// Edits may include characters the selected output encoding cannot represent.
+	entry.UTF8Body = true
+	data := []byte(withEnding(t.doc.String(), t.ending))
 	version := t.doc.TrackEdits()
 	if err := sys.WriteWhole(filepath.Join(dir, entry.ID), data, fault.DraftWrite); err != nil {
 		log.Print(err.Error())
@@ -288,6 +291,7 @@ func (a *App) writeDraftBody(t *tab) bool {
 	a.drafts.Put(entry)
 	t.draftID = entry.ID
 	t.draftCopy = version
+	t.draftEncoding = t.enc
 	t.resetDraftClock()
 	return true
 }

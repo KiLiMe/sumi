@@ -8,6 +8,7 @@ import (
 	vapp "github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/text"
 
+	"sumi/internal/codec"
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
 	"sumi/internal/languages"
@@ -35,7 +36,7 @@ func (a *App) sessionFiles() (files []session.File, active int) {
 			files = append(files, f)
 			continue
 		}
-		f := session.File{Path: t.path, Caret: t.doc.Caret(), View: t.sessionView(), Encoding: string(t.enc)}
+		f := session.File{Path: t.path, Caret: t.doc.Caret(), View: t.sessionView(), Encoding: string(t.savedEnc)}
 		if t.langChosen {
 			f.Language = t.savedSyntax()
 		}
@@ -159,7 +160,7 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 			gone++
 			continue
 		}
-		if at := a.openInspected(file, info, nil); at >= 0 {
+		if at := a.openInspected(file, info, nil, codec.Encoding(f.Encoding).Preferred()); at >= 0 {
 			a.restoreTab(a.tabs[at], f)
 			if i == s.Active {
 				selected = at
@@ -174,18 +175,11 @@ func (a *App) loadSession(path string, quiet bool) (opened, gone int, ok bool) {
 }
 
 // restoreTab gives a tab of a session what the file itself does not say:
-// where the caret was, the encoding the window was told to write, and a
-// scheme the user picked.
+// where the caret was and the scheme the user picked.
 func (a *App) restoreTab(t *tab, f session.File) {
 	if t.loading {
 		t.pendingSession = &f
 		return
-	}
-	if f.Encoding != "" {
-		if enc, ok := encodingNamed(f.Encoding); ok && enc != t.enc {
-			t.enc = enc
-			t.encDirty = true
-		}
 	}
 	if f.Language != "" {
 		a.setTabLanguage(t, languages.Named(f.Language))

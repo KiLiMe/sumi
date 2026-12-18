@@ -95,14 +95,17 @@ type App struct {
 	// focusToken changes when the editor should take the keyboard.
 	focusToken int
 
-	closing      bool
-	syntaxWindow toolWindow
-	syntaxDialog *uiw.SyntaxDialog
-	syntaxTarget *tab
-	fontWindow   toolWindow
-	findWindow   toolWindow
-	findTarget   *tab
-	icon         vapp.WindowIcon
+	closing        bool
+	encodingWindow toolWindow
+	encodingDialog *uiw.EncodingDialog
+	encodingTarget *tab
+	syntaxWindow   toolWindow
+	syntaxDialog   *uiw.SyntaxDialog
+	syntaxTarget   *tab
+	fontWindow     toolWindow
+	findWindow     toolWindow
+	findTarget     *tab
+	icon           vapp.WindowIcon
 
 	// launchMu guards launchArgs, queued by another process's launch before
 	// the window thread is ready to open them.
@@ -280,7 +283,7 @@ func (a *App) state() uiw.State {
 			TabSize:        a.settings.TabSize,
 			Language:       t.lang,
 			Unlit:          t.unlit && t.lang != "",
-			Encoding:       string(t.enc),
+			Encoding:       t.enc.Label(),
 			Ending:         t.ending,
 			Zoom:           t.zoomOf(),
 			Loading:        t.loading,
@@ -295,10 +298,6 @@ func (a *App) state() uiw.State {
 	if len(tabs) > 1 {
 		distinguishTabs(tabs)
 	}
-	enc := string(codec.UTF8)
-	if t := a.current(); t != nil {
-		enc = string(t.enc)
-	}
 	paletteItems, paletteSelected, paletteEmpty, paletteHint := a.palettePage()
 	var dlg *uiw.Dialog
 	if a.dialog.active {
@@ -309,19 +308,18 @@ func (a *App) state() uiw.State {
 		dlg = d
 	}
 	return uiw.State{
-		Enabled:           a.enabled,
-		Tabs:              tabs,
-		Active:            a.active,
-		Message:           a.message,
-		MessageError:      a.messageError,
-		Confirmation:      a.currentConfirmation(),
-		Encodings:         encodingNames,
+		Enabled:      a.enabled,
+		Tabs:         tabs,
+		Active:       a.active,
+		Message:      a.message,
+		MessageError: a.messageError,
+		Confirmation: a.currentConfirmation(),
+
 		Theme:             a.settings.Theme,
 		InterfaceLanguage: a.settings.Language,
 		Dark:              a.systemDark(),
 		Checked:           a.checked,
 
-		ActiveEncoding:  enc,
 		Dialog:          dlg,
 		DialogOpen:      &a.dialog.open,
 		PaletteOpen:     &a.palette.open,
@@ -349,6 +347,7 @@ func (a *App) systemDark() bool {
 // redraw asks the window for a frame.
 func (a *App) redraw() {
 	a.findWindow.invalidate()
+	a.encodingWindow.invalidate()
 	a.syntaxWindow.invalidate()
 	a.fontWindow.invalidate()
 	if a.invalid != nil {

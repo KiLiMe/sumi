@@ -93,6 +93,8 @@ type Settings struct {
 	ShowWhitespace bool           `json:"showWhitespace"`
 	DefaultSyntax  string         `json:"defaultSyntax,omitempty"`
 	AutoSyntax     bool           `json:"autoSyntax"`
+	EncodingWindow WindowBounds   `json:"-"`
+	EncodingUses   map[string]int `json:"-"`
 	SyntaxWindow   WindowBounds   `json:"-"`
 	SyntaxUses     map[string]int `json:"-"`
 	// SideWidth is the width of the file tree, in DIPs: the divider keeps it

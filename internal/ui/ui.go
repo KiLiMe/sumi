@@ -122,8 +122,6 @@ type State struct {
 	Message      string
 	MessageError bool
 	Confirmation string
-	// Encodings are the encodings the bar offers.
-	Encodings []string
 	// Theme is "light", "dark", or "" for the system's appearance, and Dark
 	// says whether the system's appearance is dark.
 	InterfaceLanguage string
@@ -131,8 +129,6 @@ type State struct {
 	Dark              bool
 	// Checked reports whether a menu item carries a check mark.
 	Checked func(string) bool
-	// ActiveEncoding is the encoding of the current tab.
-	ActiveEncoding string
 	// Side is the file tree beside the editor, nil when the window has none.
 	Side *Side
 	// Dialog is the question in front, nil when there is none, and DialogOpen

@@ -113,16 +113,19 @@ var actions = map[string]func(*App){
 	"quit":         (*App).Close,
 
 	// Edit
-	"undo":         func(a *App) { a.edit(func(t *tab) { t.doc.Undo() }) },
-	"redo":         func(a *App) { a.edit(func(t *tab) { t.doc.Redo() }) },
-	"cut":          func(a *App) { a.edit(func(t *tab) { a.cutText(t) }) },
-	"copy":         (*App).copyText,
-	"paste":        func(a *App) { a.edit(func(t *tab) { a.pasteText(t) }) },
-	"selectAll":    (*App).selectAll,
-	"preferences":  (*App).OpenSettings,
-	"language":     (*App).openSyntax,
-	"syntaxCancel": (*App).closeSyntax,
-	"syntaxApply":  (*App).applySyntax,
+	"undo":           func(a *App) { a.edit(func(t *tab) { t.doc.Undo() }) },
+	"redo":           func(a *App) { a.edit(func(t *tab) { t.doc.Redo() }) },
+	"cut":            func(a *App) { a.edit(func(t *tab) { a.cutText(t) }) },
+	"copy":           (*App).copyText,
+	"paste":          func(a *App) { a.edit(func(t *tab) { a.pasteText(t) }) },
+	"selectAll":      (*App).selectAll,
+	"preferences":    (*App).OpenSettings,
+	"encoding":       (*App).openEncoding,
+	"encodingCancel": (*App).closeEncoding,
+	"encodingApply":  (*App).applyEncoding,
+	"language":       (*App).openSyntax,
+	"syntaxCancel":   (*App).closeSyntax,
+	"syntaxApply":    (*App).applySyntax,
 
 	// Search
 	"find":                   (*App).Find,
@@ -321,44 +324,6 @@ func (a *App) openProjectHome() {
 	}
 }
 
-// encodings are what the menus and the status bar offer.
-var encodings = []codec.Encoding{
-	codec.UTF8,
-	codec.UTF8BOM,
-	codec.UTF16LE,
-	codec.UTF16BE,
-	codec.GB18030,
-}
-
-var encodingNames = func() []string {
-	out := make([]string, len(encodings))
-	for i, enc := range encodings {
-		out[i] = string(enc)
-	}
-	return out
-}()
-
-func encodingNamed(name string) (codec.Encoding, bool) {
-	for _, enc := range encodings {
-		if string(enc) == name {
-			return enc, true
-		}
-	}
-	return "", false
-}
-
-// SetEncoding writes the file with another encoding from now on. The text
-// does not change, the bytes on disk do, so the tab counts as changed.
-func (a *App) SetEncoding(enc codec.Encoding) {
-	t := a.current()
-	if t == nil || t.loading || t.readOnly || t.enc == enc {
-		return
-	}
-	t.enc = enc
-	t.encDirty = true
-	a.redraw()
-}
-
 // SetLineEnding writes the tab in front with ending, CR+LF or LF.
 func (a *App) SetLineEnding(ending string) {
 	t := a.current()
@@ -429,6 +394,9 @@ func (t *tab) fontSize(s store.Settings) float32 {
 func (a *App) activate(index int) {
 	defer a.followFindTarget()
 	defer func() {
+		if a.encodingTarget != nil && a.current() != a.encodingTarget {
+			a.closeEncoding()
+		}
 		if a.syntaxTarget != nil && a.current() != a.syntaxTarget {
 			a.closeSyntax()
 		}

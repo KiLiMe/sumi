@@ -122,25 +122,6 @@ func groupItems(menu *ui.MenuItems, g action.Group, s State, acts Actions) {
 			settingsSubmenus(menu, s, acts)
 		}
 	}
-	switch g {
-	case action.GroupFormat:
-		menu.Separator()
-		encodingSubmenu(menu, s, acts)
-	}
-}
-
-// encodingSubmenu lists the encodings a file can be written with.
-func encodingSubmenu(menu *ui.MenuItems, s State, acts Actions) {
-	sub := menu.Sub(i18n.T("encodingMenu"), func(items *ui.MenuItems) {
-		for _, name := range s.Encodings {
-			if items.Item(name).Chosen(s.ActiveEncoding == name).Clicked() {
-				acts.Do("encoding:" + name)
-			}
-		}
-	})
-	if !enabled(s, "encoding") {
-		sub.Disabled(true)
-	}
 }
 
 func settingsSubmenus(menu *ui.MenuItems, s State, acts Actions) {

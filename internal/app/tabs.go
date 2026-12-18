@@ -56,6 +56,7 @@ type tab struct {
 	// encDirty marks a change that is not in the text: the encoding the file
 	// is written with.
 	encDirty bool
+	savedEnc codec.Encoding
 	// ending is the line ending saving writes and savedEnding the one the
 	// file on disk has; the text is kept with \n breaks.
 	ending      string
@@ -91,11 +92,12 @@ type tab struct {
 	// while it has none. draftCopy is the version of the text the copy holds,
 	// draftSeen the last one looked at, and draftIdleAt/draftFirstAt when the
 	// text last changed and when this run of changes began.
-	draftID      string
-	draftCopy    uint64
-	draftSeen    uint64
-	draftIdleAt  time.Time
-	draftFirstAt time.Time
+	draftID       string
+	draftCopy     uint64
+	draftEncoding codec.Encoding
+	draftSeen     uint64
+	draftIdleAt   time.Time
+	draftFirstAt  time.Time
 }
 
 // modified tells whether the tab differs from its file, in the text or in
@@ -115,6 +117,7 @@ func (t *tab) markSaved() {
 	textValue := t.doc.String()
 	t.savedEnding = t.ending
 	t.recovered = false
+	t.savedEnc = t.enc
 	t.encDirty = false
 	t.trackText = len(textValue) > uiw.CountLimit
 	if t.trackText {
@@ -148,12 +151,12 @@ func (a *App) OpenFile() {
 // the thread that draws.
 func (a *App) open(path string) {
 	info, statErr := sys.Inspect(path)
-	a.openInspected(path, info, statErr)
+	a.openInspected(path, info, statErr, "")
 }
 
 // Session restoration already inspected the path and needs the tab index
 // immediately. A deferred read already has a placeholder tab.
-func (a *App) openInspected(path string, info fs.FileInfo, statErr error) int {
+func (a *App) openInspected(path string, info fs.FileInfo, statErr error, preferred codec.Encoding) int {
 	if statErr == nil && info.IsDir() {
 		a.say(i18n.F("droppedFolder", map[string]any{"path": path}))
 		return -1
@@ -174,8 +177,14 @@ func (a *App) openInspected(path string, info fs.FileInfo, statErr error) int {
 		return -1
 	}
 	if large {
-		a.openLater(path)
+		a.openLater(path, preferred)
 		return a.active
+	}
+	if preferred != "" {
+		if doc, err := codec.DecodeAs(data, preferred); err == nil {
+			a.place(path, doc)
+			return a.active
+		}
 	}
 	if codec.LooksBinary(data[:min(len(data), codec.SniffBytes)]) {
 		a.ask("binaryFileTitle", "binaryFileAsk", "openAnyway", false,
@@ -519,6 +528,9 @@ func (a *App) removeTab(t *tab) {
 	if i < 0 {
 		return
 	}
+	if a.encodingTarget == t {
+		a.closeEncoding()
+	}
 	if a.syntaxTarget == t {
 		a.closeSyntax()
 	}
@@ -725,7 +737,8 @@ func (a *App) reloadSaid(t *tab) {
 
 // reload reads the file of t again and puts it in the tab. The caller has
 // asked about unsaved changes first.
-func (a *App) reload(t *tab) bool {
+func (a *App) reload(t *tab) bool { return a.reloadAs(t, t.savedEnc.Preferred(), false) }
+func (a *App) reloadAs(t *tab, as codec.Encoding, explicit bool) bool {
 	if t.path == "" || t.reloading || !a.isOpen(t) {
 		return false
 	}
@@ -742,12 +755,17 @@ func (a *App) reload(t *tab) bool {
 	if large {
 		t.reloading = true
 		a.queueRead(pendingRead{
-			tab: t, path: t.path, version: version, reload: true,
+			tab: t, path: t.path, version: version, reload: true, as: as, explicit: explicit,
 			disk: st, original: t.stamp, enc: t.enc, ending: t.ending,
 		})
 		return false
 	}
-	a.put(t, codec.Decode(data))
+	doc, err := codec.DecodeAs(data, as)
+	if err != nil {
+		a.encodingError(as)
+		return false
+	}
+	a.put(t, doc)
 	if a.settingsFile != "" && samePath(t.path, a.settingsFile) {
 		next, err := store.ParseConfig(data, a.settings)
 		if err != nil {

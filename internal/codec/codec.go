@@ -6,10 +6,10 @@ package codec
 import (
 	"bytes"
 	"errors"
+	"io"
 	"strings"
 	"unicode/utf8"
 
-	"golang.org/x/text/encoding/simplifiedchinese"
 	textunicode "golang.org/x/text/encoding/unicode"
 	"golang.org/x/text/transform"
 )
@@ -75,9 +75,8 @@ const SniffBytes = 8 << 10
 
 // LooksBinary tells whether head, the first bytes of a file, are not text.
 // A binary format marks itself with a zero byte, and text has none. UTF-16
-// and UTF-32 are made of them, but say so with a mark first; without one
-// this editor cannot read them anyway (Decode guesses from the mark alone),
-// so they are asked about like any other file.
+// can contain them too. Without a mark the user must confirm opening
+// the file before selecting its byte order manually.
 func LooksBinary(head []byte) bool {
 	if _, _, marked := splitMark(head); marked {
 		return false
@@ -102,7 +101,74 @@ func Encode(text string, enc Encoding) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Some legacy encoders accept aliases that decode to different characters.
+	if !enc.unicode() {
+		if !matches(transform.NewReader(bytes.NewReader(out), decoderFor(enc)), text) {
+			return nil, ErrLossy
+		}
+	}
 	return out, nil
+}
+
+var ErrLossy = errors.New("encoding would change the text or bytes")
+
+func (enc Encoding) unicode() bool {
+	switch enc {
+	case UTF8, UTF8BOM, UTF16LE, UTF16BE, UTF16LERaw, UTF16BERaw:
+		return true
+	}
+	return false
+}
+
+// Compare incrementally so checking a conversion never needs a second
+// document-sized buffer. Both directions must consume the entire input.
+func matches[T string | []byte](r io.Reader, want T) bool {
+	var buf [16384]byte
+	for {
+		n, err := r.Read(buf[:])
+		if n > len(want) || string(buf[:n]) != string(want[:n]) {
+			return false
+		}
+		want = want[n:]
+		if err != nil {
+			return err == io.EOF && len(want) == 0
+		}
+	}
+}
+
+func Check(text string, enc Encoding) error {
+	if enc.unicode() {
+		return nil
+	}
+	encoder := encoderFor(enc)
+	if encoder == nil {
+		return ErrUnknownEncoding
+	}
+	encoded := transform.NewReader(strings.NewReader(text), encoder)
+	if !matches(transform.NewReader(encoded, decoderFor(enc)), text) {
+		return ErrLossy
+	}
+	return nil
+}
+
+// DecodeAs rejects replacement characters introduced by permissive decoders.
+// A mismatched BOM is never removed implicitly.
+func DecodeAs(data []byte, enc Encoding) (Decoded, error) {
+	if enc == "" {
+		return Decode(data), nil
+	}
+	if lookup(enc) == nil {
+		return Decoded{}, ErrUnknownEncoding
+	}
+	body := data
+	if marked, rest, ok := splitMark(data); ok && marked == enc {
+		body = rest
+	}
+	text, err := decode(body, enc)
+	if err != nil || !utf8.ValidString(text) || !roundTrips(text, enc, data) {
+		return Decoded{}, ErrLossy
+	}
+	return Decoded{Text: text, Encoding: enc}, nil
 }
 
 // splitMark takes the byte order mark off data, if it has one.
@@ -133,8 +199,13 @@ func decode(data []byte, enc Encoding) (string, error) {
 
 // roundTrips tells whether enc writes text back as exactly data.
 func roundTrips(text string, enc Encoding, data []byte) bool {
-	out, err := Encode(text, enc)
-	return err == nil && bytes.Equal(out, data)
+	switch enc {
+	case UTF8:
+		return text == string(data)
+	case UTF8BOM:
+		return bytes.HasPrefix(data, markUTF8) && text == string(data[len(markUTF8):])
+	}
+	return matches(transform.NewReader(strings.NewReader(text), encoderFor(enc)), data)
 }
 
 // decoderFor is the decoder of enc, nil for the encodings Go reads itself.
@@ -145,8 +216,9 @@ func decoderFor(enc Encoding) transform.Transformer {
 		return textunicode.UTF16(textunicode.LittleEndian, textunicode.IgnoreBOM).NewDecoder()
 	case UTF16BE:
 		return textunicode.UTF16(textunicode.BigEndian, textunicode.IgnoreBOM).NewDecoder()
-	case GB18030:
-		return simplifiedchinese.GB18030.NewDecoder()
+	}
+	if f := lookup(enc); f != nil && f.codec != nil {
+		return f.codec.NewDecoder()
 	}
 	return nil
 }
@@ -158,8 +230,9 @@ func encoderFor(enc Encoding) transform.Transformer {
 		return textunicode.UTF16(textunicode.LittleEndian, textunicode.UseBOM).NewEncoder()
 	case UTF16BE:
 		return textunicode.UTF16(textunicode.BigEndian, textunicode.UseBOM).NewEncoder()
-	case GB18030:
-		return simplifiedchinese.GB18030.NewEncoder()
+	}
+	if f := lookup(enc); f != nil && f.codec != nil {
+		return f.codec.NewEncoder()
 	}
 	return nil
 }
@@ -167,13 +240,11 @@ func encoderFor(enc Encoding) transform.Transformer {
 // DecodeSaved uses the recorded encoding when the same bytes could be read
 // two ways. Older copies without a known encoding still use detection.
 func DecodeSaved(data []byte, enc Encoding) string {
-	switch enc {
-	case UTF8:
+	if enc == UTF8 && utf8.Valid(data) {
 		return string(data)
-	case GB18030:
-		if text, err := decode(data, enc); err == nil {
-			return text
-		}
+	}
+	if doc, err := DecodeAs(data, enc); err == nil {
+		return doc.Text
 	}
 	return Decode(data).Text
 }

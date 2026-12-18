@@ -33,6 +33,7 @@ type Entry struct {
 	// already written so: a reader of the copy needs neither, and the tab that
 	// gets the text back needs both.
 	Encoding string `json:"encoding,omitempty"`
+	UTF8Body bool   `json:"utf8Body,omitempty"`
 	Ending   string `json:"ending,omitempty"`
 	// Language is the scheme the tab was read with, when the user picked one:
 	// it cannot be found again from a file that does not say it.
