@@ -1,5 +1,4 @@
-# One workflow: every push and pull request must pass the code's shape and the
-# tests; a vX.Y.Z tag additionally packages the Windows build and publishes it.
+# Check every push and publish both portable builds for version tags.
 name: ci
 
 on:
@@ -46,48 +45,68 @@ jobs:
         run: go test -race -count=1 ./...
 
   package:
-    name: package windows/amd64
-    runs-on: windows-latest
-    timeout-minutes: 30
     needs: check
-    # The top-level permissions are read-only; creating a release needs write,
-    # and only this job asks for it.
-    permissions:
-      contents: write
+    strategy:
+      matrix:
+        os: [windows, linux]
+    runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
-      - name: version
-        id: version
+      - name: Prepare portable directory and check version
+        run: |
+          version=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' viva.toml)
+          test -n "$version"
+          grep -Fx "var version = \"$version\"" internal/app/app.go
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          echo "ARCHIVE=sumi_${version}_${{ matrix.os }}-amd64_portable" >> "$GITHUB_ENV"
+          mkdir -p portable/sumi out
+          cp -r resources/data resources/icon.png LICENSE portable/sumi/
+      - name: Windows portable ZIP
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $json = Get-Content mygo.json -Raw | ConvertFrom-Json
-          "version=$($json.version)" >> $env:GITHUB_OUTPUT
-          "tagged=$($env:GITHUB_REF_TYPE -eq 'tag')" >> $env:GITHUB_OUTPUT
-      - name: build
-        run: go tool mygo build -platform windows/amd64 -skip-installer -skip-dmg -o dist
-      - name: zip
-        shell: pwsh
+          ./Scripts/build.ps1
+          Copy-Item build/windows-amd64/sumi.exe portable/sumi/
+          Compress-Archive -Path portable/sumi -DestinationPath "out/$env:ARCHIVE.zip"
+      - name: Linux GTK portable tarball
+        if: runner.os == 'Linux'
         run: |
-          $v = "${{ steps.version.outputs.version }}"
-          New-Item -ItemType Directory -Force out | Out-Null
-          Compress-Archive -Path dist/windows-amd64/sumi.exe -DestinationPath "out/sumi_${v}_windows-amd64_portable.zip"
-          Get-FileHash "out/sumi_${v}_windows-amd64_portable.zip" -Algorithm SHA256 |
-            ForEach-Object { "$($_.Hash.ToLower())  sumi_${v}_windows-amd64_portable.zip" } |
-            Set-Content out/SHA256SUMS
+          SUMI_LINUX_BACKEND=gtk bash Scripts/build.sh
+          cp build/linux-amd64/sumi portable/sumi/
+          tar -C portable -czf "out/$ARCHIVE.tar.gz" sumi
       - uses: actions/upload-artifact@v4
         with:
-          name: sumi_${{ steps.version.outputs.version }}_windows-amd64
+          name: portable-${{ matrix.os }}
           path: out/*
           if-no-files-found: error
-      - name: release
-        if: steps.version.outputs.tagged == 'true'
-        uses: softprops/action-gh-release@v2
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          files: out/*
-          fail_on_unmatched_files: true
+          pattern: portable-*
+          merge-multiple: true
+          path: out
+      - name: Verify and publish
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          unzip -t *.zip
+          tar -tzf *.tar.gz
+          sha256sum *.zip *.tar.gz > SHA256SUMS
+          notes=(--generate-notes)
+          file="../docs/releases/$GITHUB_REF_NAME.md"
+          if [[ -f "$file" ]]; then notes=(--notes-file "$file"); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "sumi $GITHUB_REF_NAME" "${notes[@]}" ./*

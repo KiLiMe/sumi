@@ -2,7 +2,7 @@
 [app]
 name = "sumi"
 id = "com.sumi.desktop"
-version = "0.1.0"
+version = "0.2.0"
 executable = "sumi"
 package = "."
 icon = "resources/icon.png"
