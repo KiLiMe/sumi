@@ -27,6 +27,7 @@ type FindState struct {
 	GotoColumn  string
 	GotoLines   int
 	GotoInvalid bool
+	GotoInline  bool
 	// Notice is the line the dialog says after an action, "" for none.
 	Notice string
 	// Session holds the query, replacement, options, scope and matches.
@@ -470,11 +471,7 @@ func findButtons(f *FindState, tab Tab, acts Actions) {
 	})
 }
 
-// gotoBar declares the go-to-line field at the top right of the editor.
-func gotoBar(f *FindState, acts Actions) {
-	if f == nil || !f.GotoOpen {
-		return
-	}
+func gotoFields(f *FindState, acts Actions) {
 	t := *ui.PageTheme()
 	gotoKey := func(ev gfx.KeyEvent) gfx.EventResult {
 		switch ev.Key {
@@ -487,19 +484,40 @@ func gotoBar(f *FindState, acts Actions) {
 		}
 		return gfx.EventResult{}
 	}
+	ui.Text(i18n.T("goToLineLabel")).FontSize(11).Color(t.MutedForeground)
+	field := ui.TextField(&f.Goto, i18n.T("goToLineNumber"), i18n.T("goToLinePlaceholder")).Width(130).OnKey(gotoKey)
+	if f.FocusGoto {
+		field = field.RequestFocus()
+		f.FocusGoto = false
+	}
+	ui.TextField(&f.GotoColumn, i18n.T("goToColumnNumber"), i18n.T("goToColumnPlaceholder")).Width(130).OnKey(gotoKey)
+	if f.GotoInvalid {
+		ui.Text(i18n.T("goToLineInvalid")).FontSize(11).Color(t.Danger)
+	} else if f.GotoLines > 0 {
+		ui.Text(i18n.F("goToLineRange", map[string]any{"max": f.GotoLines})).FontSize(11).Color(t.MutedForeground)
+	}
+}
+
+// GotoPage draws the independent go-to-line window, matching the compact
+// utility-window interaction used by the find dialog.
+func GotoPage(f *FindState, acts Actions) {
+	if f == nil || !f.GotoOpen {
+		return
+	}
+	ui.Column().Fill().Pad(16).Gap(12).Children(func() {
+		ui.Text(i18n.T("goToLineLabel")).FontSize(16)
+		ui.Row().Items(ui.Center).Gap(8).Children(func() { gotoFields(f, acts) })
+	})
+}
+
+// gotoBar keeps the headless driver and embedded test page useful when no
+// application window exists. Native runs use GotoPage in a separate window.
+func gotoBar(f *FindState, acts Actions) {
+	if f == nil || !f.GotoOpen || !f.GotoInline {
+		return
+	}
 	ui.Row().FillWidth().PadX(8).PadTop(6).Items(ui.Center).Gap(8).Children(func() {
 		ui.Row().Grow(1)
-		ui.Text(i18n.T("goToLineLabel")).FontSize(11).Color(t.MutedForeground)
-		field := ui.TextField(&f.Goto, i18n.T("goToLineNumber"), i18n.T("goToLinePlaceholder")).Width(130).OnKey(gotoKey)
-		if f.FocusGoto {
-			field = field.RequestFocus()
-			f.FocusGoto = false
-		}
-		ui.TextField(&f.GotoColumn, i18n.T("goToColumnNumber"), i18n.T("goToColumnPlaceholder")).Width(130).OnKey(gotoKey)
-		if f.GotoInvalid {
-			ui.Text(i18n.T("goToLineInvalid")).FontSize(11).Color(t.Danger)
-		} else if f.GotoLines > 0 {
-			ui.Text(i18n.F("goToLineRange", map[string]any{"max": f.GotoLines})).FontSize(11).Color(t.MutedForeground)
-		}
+		gotoFields(f, acts)
 	})
 }

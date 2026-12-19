@@ -112,6 +112,7 @@ type App struct {
 	syntaxTarget   *tab
 	fontWindow     toolWindow
 	findWindow     toolWindow
+	gotoWindow     toolWindow
 	findTarget     *tab
 	icon           vapp.WindowIcon
 
@@ -403,6 +404,7 @@ func (a *App) systemDark() bool {
 // redraw asks the window for a frame.
 func (a *App) redraw() {
 	a.findWindow.invalidate()
+	a.gotoWindow.invalidate()
 	a.encodingWindow.invalidate()
 	a.syntaxWindow.invalidate()
 	a.fontWindow.invalidate()

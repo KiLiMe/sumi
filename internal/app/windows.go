@@ -149,6 +149,9 @@ func (a *App) closeTools() {
 	if a.findTarget != nil {
 		a.FindClose()
 	}
+	if a.gotoWindow.win != nil {
+		a.closeGotoDialog()
+	}
 }
 
 func toolTitle(key string) string { return i18n.T(key) + " — " + i18n.T("appName") }

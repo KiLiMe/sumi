@@ -242,7 +242,7 @@ func (m *Model) Draw(s State, acts Actions) {
 				})
 				return
 			}
-			if tab.Find != nil && tab.Find.GotoOpen {
+			if tab.Find != nil && tab.Find.GotoOpen && tab.Find.GotoInline {
 				gotoBar(tab.Find, acts)
 			}
 			editorView(m, s, tab, acts)

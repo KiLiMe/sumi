@@ -500,6 +500,7 @@ func (a *App) GoToLine() {
 	value := t.doc.String()
 	position := text.PositionAt(value, t.doc.ByteOffset(t.doc.Caret()))
 	t.find.GotoOpen = true
+	t.find.GotoInline = a.app == nil
 	t.find.Goto = strconv.Itoa(position.Line + 1)
 	t.find.GotoColumn = strconv.Itoa(position.Column + 1)
 	t.find.GotoLines = t.view.Code.LineCount()
@@ -508,7 +509,11 @@ func (a *App) GoToLine() {
 	}
 	t.find.GotoInvalid = false
 	t.find.FocusGoto = true
-	a.redraw()
+	if a.app != nil {
+		a.showGotoWindow(t)
+	} else {
+		a.redraw()
+	}
 }
 
 // GoToLineApply jumps to the line, or line and column, the field holds.
@@ -536,17 +541,27 @@ func (a *App) GoToLineApply() {
 	offset := gotoOffset(value, line-1, column-1, starts)
 	t.doc.MoveTo(t.doc.RuneIndex(offset), false)
 	t.view.Code.Reveal(offset)
-	t.find.GotoOpen = false
 	t.find.GotoInvalid = false
-	a.takeFocus()
-	a.redraw()
+	if a.gotoWindow.win != nil {
+		a.closeGotoDialog()
+	} else {
+		t.find.GotoOpen = false
+		t.find.GotoInline = false
+		a.takeFocus()
+		a.redraw()
+	}
 }
 
 // GoToLineClose takes the go-to-line field down.
 func (a *App) GoToLineClose() {
+	if a.gotoWindow.win != nil {
+		a.closeGotoDialog()
+		return
+	}
 	if t := a.current(); t != nil {
 		t.find.GotoOpen = false
 		t.find.GotoInvalid = false
+		t.find.GotoInline = false
 	}
 	a.takeFocus()
 	a.redraw()
