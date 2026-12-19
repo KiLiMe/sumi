@@ -5,10 +5,14 @@ import (
 
 	vapp "github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/text"
+	vui "github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 
 	"sumi/internal/i18n"
 	"sumi/internal/store"
+	uiw "sumi/internal/ui"
 )
 
 func TestFindWindowChangesDocumentWithoutReusingOffsets(t *testing.T) {
@@ -117,5 +121,27 @@ func TestToolWithoutGlobalPosition(t *testing.T) {
 	saved.Width, saved.Height = 720, 480
 	if w.bounds != saved {
 		t.Fatalf("unexpected geometry: %+v", w.bounds)
+	}
+}
+
+func TestInitialWindowBackgroundMatchesTheme(t *testing.T) {
+	for _, mode := range []string{"light", "dark"} {
+		t.Run(mode, func(t *testing.T) {
+			a := testApp(t)
+			a.settings.Theme = mode
+			a.theme = uiw.Theme(mode, a.systemDark())
+			a.invalid = new(vapp.Invalidator)
+			page := vui.NewPage(vui.PageConfig{View: a.page, Theme: &a.theme})
+			s, err := headless.Open(desktop.Configure(page, a.mainWindowConfig()), nil, headless.Options{Scale: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			got := s.Snapshot().Clear
+			bg := a.theme.Background
+			if got.Alpha != 1 || float32(got.Red) != bg.Red || float32(got.Green) != bg.Green || float32(got.Blue) != bg.Blue {
+				t.Fatalf("clear %+v, page background %+v", got, bg)
+			}
+		})
 	}
 }

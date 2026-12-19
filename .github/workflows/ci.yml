@@ -73,10 +73,10 @@ jobs:
           ./Scripts/build.ps1
           Copy-Item build/windows-amd64/sumi.exe portable/sumi/
           Compress-Archive -Path portable/sumi -DestinationPath "out/$env:ARCHIVE.zip"
-      - name: Linux GTK portable tarball
+      - name: Linux XCB portable tarball
         if: runner.os == 'Linux'
         run: |
-          SUMI_LINUX_BACKEND=gtk bash Scripts/build.sh
+          SUMI_LINUX_BACKEND=xcb bash Scripts/build.sh
           cp build/linux-amd64/sumi portable/sumi/
           tar -C portable -czf "out/$ARCHIVE.tar.gz" sumi
       - uses: actions/upload-artifact@v4

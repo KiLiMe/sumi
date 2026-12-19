@@ -193,7 +193,7 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	}
 	textStart := len(d.Canvas.Texts())
 	bounds := d.Rect
-	if len(snapshot.Value) > CountLimit {
+	if snapshot.Wrap && len(snapshot.Value) > CountLimit {
 		width, wait := s.resize.layoutWidth(bounds.Width, d.Canvas.Now())
 		if wait > 0 {
 			d.Canvas.RequestFrameIn(wait)
@@ -249,7 +249,7 @@ func printableASCII(s string) bool {
 	return len(s) > 0
 }
 
-// Viva refits every line when the column count changes, even without wrap.
+// Only wrapped rows need a full reflow when the viewport width changes.
 // During a drag keep the previous grid clipped to the live viewport. Only
 // width changes extend the deadline, never a caret blink or a timer paint.
 type editorResize struct {

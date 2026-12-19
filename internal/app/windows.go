@@ -10,6 +10,12 @@ import (
 	"sumi/internal/store"
 )
 
+// X11 may expose the window background before the compositor sees our first frame.
+func (a *App) windowBackground() vapp.Color {
+	c := a.theme.Background
+	return vapp.Color{Red: float64(c.Red), Green: float64(c.Green), Blue: float64(c.Blue), Alpha: float64(c.Alpha)}
+}
+
 // Each tool has its own page and invalidator, but shares the application's
 // window thread. A window being torn down must not close a newer instance.
 type toolWindow struct {
@@ -89,6 +95,7 @@ func (a *App) openTool(w *toolWindow, saved store.WindowBounds, c vapp.Config, d
 	}
 	c.Class = "com.sumi.desktop"
 	c.Icon = a.icon
+	c.ClearColor = a.windowBackground()
 	invalid := new(vapp.Invalidator)
 	c.Invalidator = invalid
 	*w = toolWindow{invalid: invalid, title: c.Title, bounds: saved}

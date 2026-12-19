@@ -163,7 +163,6 @@ func Run() {
 		defer claim.Close()
 	}
 	a.invalid = new(vapp.Invalidator)
-	a.theme = uiw.Theme(a.settings.Theme, false)
 	err := vapp.RunApplication(func(application *vapp.Application) error {
 		a.app = application
 		a.setDelivery(application.Delivery())
@@ -172,25 +171,8 @@ func Run() {
 			log.Printf("load window icon: %v", iconErr)
 		}
 		a.icon = icon
-		win, err := desktop.OpenWindow(application, vapp.Config{
-			Title:          i18n.T("appName"),
-			Class:          "com.sumi.desktop",
-			Icon:           icon,
-			Width:          1100,
-			Height:         760,
-			MinWidth:       520,
-			MinHeight:      320,
-			Invalidator:    a.invalid,
-			OnCloseRequest: a.requestClose,
-			OnClosed:       a.closeTools,
-			// A file another program wrote while the window was in the
-			// background is looked at again when it comes back to the front.
-			OnActivate: func() {
-				a.post(a.CheckDisk)
-			},
-			OnPointer:  a.view.MenuPointer,
-			OnFileDrop: a.fileDrop,
-		}, vui.PageConfig{View: a.page, Theme: &a.theme})
+		a.theme = uiw.Theme(a.settings.Theme, a.systemDark())
+		win, err := desktop.OpenWindow(application, a.mainWindowConfig(), vui.PageConfig{View: a.page, Theme: &a.theme})
 		if err != nil {
 			return err
 		}
@@ -200,6 +182,29 @@ func Run() {
 	})
 	if err != nil {
 		log.Print(fault.Line(fault.WindowStart, err.Error()))
+	}
+}
+
+func (a *App) mainWindowConfig() vapp.Config {
+	return vapp.Config{
+		Title:          i18n.T("appName"),
+		ClearColor:     a.windowBackground(),
+		Class:          "com.sumi.desktop",
+		Icon:           a.icon,
+		Width:          1100,
+		Height:         760,
+		MinWidth:       520,
+		MinHeight:      320,
+		Invalidator:    a.invalid,
+		OnCloseRequest: a.requestClose,
+		OnClosed:       a.closeTools,
+		// A file another program wrote while the window was in the
+		// background is looked at again when it comes back to the front.
+		OnActivate: func() {
+			a.post(a.CheckDisk)
+		},
+		OnPointer:  a.view.MenuPointer,
+		OnFileDrop: a.fileDrop,
 	}
 }
 

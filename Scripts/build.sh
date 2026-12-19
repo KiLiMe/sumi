@@ -27,7 +27,7 @@ usage() {
 
 平台取自 go env GOOS / GOARCH。
 Linux 上可用 SUMI_LINUX_BACKEND=gtk 或 xcb 指定窗口后端。
-默认仅在 Wayland 桌面本机安装且检测到 GTK 3 时选用 gtk，菜单启动优先使用 X11。
+默认使用 XCB + Vulkan，Wayland 桌面通过 XWayland 运行。
 EOF
 }
 
@@ -106,18 +106,10 @@ if [ "$goos" = "windows" ]; then
     exe="$exe.exe"
 fi
 
-# Only a local install knows its desktop. Keep distribution builds independent
-# of the display server and shared libraries on the build machine.
 build_flags=()
 if [ "$goos" = linux ]; then
-    backend=${SUMI_LINUX_BACKEND:-auto}
-    if [ "$backend" = auto ]; then
-        backend=xcb
-        if [ "$install" -eq 1 ] && [ -n "${WAYLAND_DISPLAY:-}" ] &&
-            { ldconfig -p 2>/dev/null | grep -F 'libgtk-3.so.0 ' >/dev/null || pkg-config --exists gtk+-3.0 2>/dev/null; }; then
-            backend=gtk
-        fi
-    fi
+    backend=${SUMI_LINUX_BACKEND:-xcb}
+    if [ "$backend" = auto ]; then backend=xcb; fi
     case "$backend" in
         gtk) build_flags=(-tags vivagtk) ;;
         xcb) ;;
