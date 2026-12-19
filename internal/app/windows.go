@@ -55,11 +55,11 @@ func (w *toolWindow) configureGeometry(c *vapp.Config, main *vapp.Window) {
 	// Wayland leaves placement to the compositor and only reports sizes.
 	_, positioned := main.Frame()
 	if saved.Width >= c.MinWidth && saved.Height >= c.MinHeight && saved.Width <= 8192 && saved.Height <= 8192 {
-		if positioned && restoreToolOrigin {
+		if positioned {
 			monitors, _ := main.Monitors()
 			c.Origin = toolOrigin(saved, monitors)
 		}
-		if !positioned || !restoreToolOrigin || c.Origin != nil {
+		if !positioned || c.Origin != nil {
 			c.Width = saved.Width
 			c.Height = saved.Height
 		}

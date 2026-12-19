@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/pelletier/go-toml/v2 v2.4.3
-	github.com/vivaui/viva v0.7.2-0.20261218124725-f8c10b80ae88
+	github.com/vivaui/viva v0.7.2-0.20261219014726-e46c6ecf8dc7
 	golang.org/x/text v0.44.0
 )
 
@@ -17,3 +17,5 @@ require (
 )
 
 tool github.com/vivaui/viva/cmd/viva
+
+replace github.com/vivaui/viva => github.com/KiLiMe/viva v0.0.0-20261219021008-5ee93615b883

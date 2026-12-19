@@ -131,20 +131,6 @@ if [ "$clean" -eq 1 ] && [ -d "$build_dir" ]; then
 fi
 
 cd -- "$root"
-# Keep the pinned module cache immutable. Drop this workaround once Viva
-# computes individual Pango caret positions without building the whole table.
-if [ "$goos" = linux ]; then
-    viva_src=$(go list -m -f '{{.Dir}}' github.com/vivaui/viva)
-    scratch=$(mktemp -d)
-    trap 'chmod -R u+w "$scratch" && rm -rf -- "$scratch"' EXIT
-    cp -R "$viva_src" "$scratch/viva"
-    chmod u+w "$scratch/viva/internal/platform/linux"{,/text_engine_linux.go}
-    patch -s --batch --fuzz=0 -d "$scratch/viva" -p1 < Scripts/viva-linux-caret.patch
-    cp go.mod "$scratch/sumi.mod"
-    cp go.sum "$scratch/sumi.sum"
-    go mod edit -modfile="$scratch/sumi.mod" -replace="github.com/vivaui/viva=$scratch/viva"
-    export GOFLAGS="${GOFLAGS:-} -modfile=$scratch/sumi.mod"
-fi
 
 if [ "$test" -eq 1 ]; then
     unformatted=$(git ls-files -z -- '*.go' | while IFS= read -r -d '' file; do
