@@ -169,6 +169,20 @@ func (s *EditorSurface) prepare() {
 	s.drawFn = s.draw
 }
 
+// declareEditorMarkerIDs gives the component's gutter hits the editor's
+// existing event target. The app handles their clicks through the editor
+// surface, while Viva uses the later hit regions to expose a hand pointer.
+func (s *EditorSurface) declareEditorMarkerIDs(snapshot *components.CodeEditorSnapshot) {
+	for i := range snapshot.GutterMarkers {
+		snapshot.GutterMarkers[i].ID = snapshot.ID
+	}
+	for i := range snapshot.FoldMarkers {
+		marker := &snapshot.FoldMarkers[i]
+		marker.ID = snapshot.ID
+		marker.PlaceholderID = snapshot.ID
+	}
+}
+
 // An inactive tab may be saved again before its first paint.
 func (s *EditorSurface) ScrollPosition() (float32, float32) {
 	if p := s.pendingScroll; p != nil {
@@ -219,6 +233,7 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	}
 	snapshot.ID = d.Node.ID
 	snapshot.Label = d.Label
+	s.declareEditorMarkerIDs(&snapshot)
 	parts := s.handlers.Parts()
 	if !snapshot.ScrollbarID.IsZero() {
 		snapshot.ScrollbarID = parts.At(0)
