@@ -21,7 +21,10 @@ func (a *App) Do(id string) {
 		return
 	}
 	if !ok {
-		if run, ok := actions[id]; ok {
+		if kind := transformKind(id); kind != 0 {
+			a.runTransform(id, kind)
+			a.restoreEditorFocus()
+		} else if run, ok := actions[id]; ok {
 			run(a)
 			a.restoreEditorFocus()
 		}
@@ -39,7 +42,7 @@ func (a *App) Do(id string) {
 	case "encoding":
 		a.SetEncoding(codec.Encoding(arg))
 	case "language":
-		a.SetLanguage(arg)
+		a.SelectSyntax(arg)
 	case "sideCopyName", "sideCopyPath", "sideCopyRelative", "sideReveal", "sideShowFolder":
 		a.sideAction(prefix, arg)
 	case "sideRow":
@@ -82,12 +85,28 @@ func (a *App) Do(id string) {
 // command palette all run through this table.
 var actions = map[string]func(*App){
 	"fontApply": (*App).applyFont, "fontClose": (*App).closeFont,
-	"chooseFont":         (*App).openFont,
-	"settingResume":      func(a *App) { next := a.settings; next.ResumeSession = !next.ResumeSession; a.commitPreferences(next) },
-	"settingBackup":      func(a *App) { next := a.settings; next.BackupOnSave = !next.BackupOnSave; a.commitPreferences(next) },
-	"settingKeepUnsaved": (*App).toggleRecovery,
-	"reloadConfig":       (*App).reloadPreferences,
-	"resetConfig":        (*App).resetPreferences,
+	"chooseFont":             (*App).openFont,
+	"settingDefaultEncoding": (*App).openDefaultEncoding,
+	"settingHardTabs":        func(a *App) { next := a.settings; next.HardTabs = !next.HardTabs; a.commitPreferences(next) },
+	"settingDetectIndent":    func(a *App) { next := a.settings; next.DetectIndent = !next.DetectIndent; a.commitPreferences(next) },
+	"settingTrimTrailing": func(a *App) {
+		next := a.settings
+		next.TrimTrailingWhitespace = !next.TrimTrailingWhitespace
+		a.commitPreferences(next)
+	},
+	"settingFinalNewline": func(a *App) {
+		next := a.settings
+		next.InsertFinalNewline = !next.InsertFinalNewline
+		a.commitPreferences(next)
+	},
+	"defaultEndingSystem": func(a *App) { a.setDefaultEnding("system") },
+	"defaultEndingLF":     func(a *App) { a.setDefaultEnding("lf") },
+	"defaultEndingCRLF":   func(a *App) { a.setDefaultEnding("crlf") },
+	"settingResume":       func(a *App) { next := a.settings; next.ResumeSession = !next.ResumeSession; a.commitPreferences(next) },
+	"settingBackup":       func(a *App) { next := a.settings; next.BackupOnSave = !next.BackupOnSave; a.commitPreferences(next) },
+	"settingKeepUnsaved":  (*App).toggleRecovery,
+	"reloadConfig":        (*App).reloadPreferences,
+	"resetConfig":         (*App).resetPreferences,
 	"openConfigDir": func(a *App) {
 		if a.settingsFile != "" {
 			if err := openPathInShell(filepath.Dir(a.settingsFile)); err != nil {
@@ -101,6 +120,24 @@ var actions = map[string]func(*App){
 	},
 
 	// File
+	"openNewWindow":    (*App).openNewWindow,
+	"saveCopy":         (*App).saveCopy,
+	"toggleMonitor":    (*App).toggleMonitor,
+	"toggleAutoReload": (*App).toggleAutoReload,
+	"toggleFollow":     (*App).toggleFollow,
+	"toggleFavorite":   (*App).toggleFavorite,
+	"removeListedFile": (*App).removeListedFile,
+	"recentFiles":      func(a *App) { a.filePalette("recentFiles") },
+	"favoriteFiles":    func(a *App) { a.filePalette("favoriteFiles") },
+	"clearRecentFiles": func(a *App) { a.settings.RecentFiles = nil; a.saveHistory() },
+	"toggleReadOnly": func(a *App) {
+		t := a.current()
+		if a.encodingTarget == t {
+			a.closeEncoding()
+		}
+		t.locked = !t.locked
+		a.redraw()
+	},
 	"newFile":      (*App).NewFile,
 	"openFile":     (*App).OpenFile,
 	"openFolder":   (*App).OpenFolder,
@@ -113,21 +150,31 @@ var actions = map[string]func(*App){
 	"quit":         (*App).Close,
 
 	// Edit
-	"undo":           func(a *App) { a.edit(func(t *tab) { t.doc.Undo() }) },
-	"redo":           func(a *App) { a.edit(func(t *tab) { t.doc.Redo() }) },
-	"cut":            func(a *App) { a.edit(func(t *tab) { a.cutText(t) }) },
-	"copy":           (*App).copyText,
-	"paste":          func(a *App) { a.edit(func(t *tab) { a.pasteText(t) }) },
-	"selectAll":      (*App).selectAll,
-	"preferences":    (*App).OpenSettings,
-	"encoding":       (*App).openEncoding,
-	"encodingCancel": (*App).closeEncoding,
-	"encodingApply":  (*App).applyEncoding,
-	"language":       (*App).openSyntax,
-	"syntaxCancel":   (*App).closeSyntax,
-	"syntaxApply":    (*App).applySyntax,
+	"openSelection":        (*App).openSelection,
+	"selectNextOccurrence": (*App).selectNextOccurrence,
+	"completeWord":         (*App).completeWord,
+	"autoComplete":         func(a *App) { next := a.settings; next.AutoComplete = !next.AutoComplete; a.commitPreferences(next) },
+	"undo":                 func(a *App) { a.edit(func(t *tab) { t.doc.Undo() }) },
+	"redo":                 func(a *App) { a.edit(func(t *tab) { t.doc.Redo() }) },
+	"cut":                  func(a *App) { a.edit(func(t *tab) { a.cutText(t) }) },
+	"copy":                 (*App).copyText,
+	"paste":                func(a *App) { a.edit(func(t *tab) { a.pasteText(t) }) },
+	"selectAll":            (*App).selectAll,
+	"preferences":          (*App).OpenSettings,
+	"encoding":             (*App).openEncoding,
+	"encodingCancel":       (*App).closeEncoding,
+	"encodingApply":        (*App).applyEncoding,
+	"language":             (*App).openSyntax,
+	"syntaxCancel":         (*App).closeSyntax,
+	"syntaxApply":          (*App).applySyntax,
 
 	// Search
+	"jumpBracket":            (*App).jumpBracket,
+	"selectBracket":          (*App).selectBracket,
+	"toggleBookmark":         (*App).toggleBookmark,
+	"nextBookmark":           func(a *App) { a.gotoBookmark(false) },
+	"previousBookmark":       func(a *App) { a.gotoBookmark(true) },
+	"clearBookmarks":         (*App).clearBookmarks,
 	"find":                   (*App).Find,
 	"replace":                (*App).Replace,
 	"findNext":               (*App).FindNext,
@@ -173,26 +220,35 @@ var actions = map[string]func(*App){
 		}
 	},
 	// View
-	"toggleWrap":        (*App).ToggleWrap,
-	"toggleLineNumbers": (*App).ToggleLineNumbers,
-	"toggleWhitespace":  (*App).ToggleWhitespace,
-	"toggleSide":        (*App).ToggleSide,
-	"collapseSide":      (*App).collapseSide,
-	"refreshSide":       (*App).RefreshSide,
-	"toggleFullScreen":  (*App).ToggleFullScreen,
-	"commandPalette":    (*App).TogglePalette,
-	"zoomIn":            (*App).ZoomIn,
-	"zoomOut":           (*App).ZoomOut,
-	"zoomReset":         (*App).ResetZoom,
-	"paletteClose":      (*App).ClosePalette,
+	"toggleFold":          (*App).toggleFold,
+	"foldAll":             (*App).foldAll,
+	"unfoldAll":           (*App).unfoldAll,
+	"toggleIndentGuides":  func(a *App) { next := a.settings; next.IndentGuides = !next.IndentGuides; a.commitPreferences(next) },
+	"toggleEOL":           func(a *App) { next := a.settings; next.ShowEOL = !next.ShowEOL; a.commitPreferences(next) },
+	"toggleWrapSymbols":   func(a *App) { next := a.settings; next.WrapSymbols = !next.WrapSymbols; a.commitPreferences(next) },
+	"toggleColumnGuide":   func(a *App) { next := a.settings; next.ColumnGuide = !next.ColumnGuide; a.commitPreferences(next) },
+	"toggleChangeHistory": func(a *App) { next := a.settings; next.ChangeHistory = !next.ChangeHistory; a.commitPreferences(next) },
+	"toggleWrap":          (*App).ToggleWrap,
+	"toggleLineNumbers":   (*App).ToggleLineNumbers,
+	"toggleWhitespace":    (*App).ToggleWhitespace,
+	"toggleSide":          (*App).ToggleSide,
+	"collapseSide":        (*App).collapseSide,
+	"refreshSide":         (*App).RefreshSide,
+	"toggleFullScreen":    (*App).ToggleFullScreen,
+	"commandPalette":      (*App).TogglePalette,
+	"zoomIn":              (*App).ZoomIn,
+	"zoomOut":             (*App).ZoomOut,
+	"zoomReset":           (*App).ResetZoom,
+	"paletteClose":        (*App).ClosePalette,
 
 	// Format
-	"moveLineUp":     func(a *App) { a.edit(func(t *tab) { t.doc.MoveLines(true) }) },
-	"moveLineDown":   func(a *App) { a.edit(func(t *tab) { t.doc.MoveLines(false) }) },
-	"duplicateLine":  func(a *App) { a.edit(func(t *tab) { t.doc.DuplicateLines(false) }) },
-	"toggleComment":  func(a *App) { a.edit(func(t *tab) { a.toggleComment(t) }) },
-	"lineEndingCrLf": func(a *App) { a.SetLineEnding("\r\n") },
-	"lineEndingLf":   func(a *App) { a.SetLineEnding("\n") },
+	"toggleBlockComment": (*App).toggleBlockComment,
+	"moveLineUp":         func(a *App) { a.edit(func(t *tab) { t.doc.MoveLines(true) }) },
+	"moveLineDown":       func(a *App) { a.edit(func(t *tab) { t.doc.MoveLines(false) }) },
+	"duplicateLine":      func(a *App) { a.edit(func(t *tab) { t.doc.DuplicateLines(false) }) },
+	"toggleComment":      func(a *App) { a.edit(func(t *tab) { a.toggleComment(t) }) },
+	"lineEndingCrLf":     func(a *App) { a.SetLineEnding("\r\n") },
+	"lineEndingLf":       func(a *App) { a.SetLineEnding("\n") },
 
 	// Help
 	"projectHome": (*App).openProjectHome,
@@ -221,7 +277,7 @@ func (a *App) restoreEditorFocus() {
 // edit runs an editor command on the tab in front when it can be edited.
 func (a *App) edit(fn func(t *tab)) {
 	t := a.current()
-	if t == nil || t.loading || t.readOnly {
+	if t == nil || t.loading || t.isReadOnly() {
 		return
 	}
 	fn(t)
@@ -250,13 +306,15 @@ func selectedText(doc *text.Editor, sel text.Range) string {
 }
 
 func (a *App) cutText(t *tab) {
-	sel := t.doc.Selection()
-	value := selectedText(t.doc, sel)
-	if value == "" {
+	value := selectionClipboard(t.doc)
+	if value == "" || clipboardWrite(value) != nil {
 		return
 	}
-	_ = clipboardWrite(value)
-	t.doc.ReplaceRange(sel, "")
+	if t.doc.SelectionCount() > 1 {
+		t.doc.Insert("")
+	} else {
+		t.doc.ReplaceRange(t.doc.Selection(), "")
+	}
 }
 
 func (a *App) copyText() {
@@ -264,7 +322,7 @@ func (a *App) copyText() {
 	if t == nil || t.loading {
 		return
 	}
-	if value := selectedText(t.doc, t.doc.Selection()); value != "" {
+	if value := selectionClipboard(t.doc); value != "" {
 		_ = clipboardWrite(value)
 	}
 }
@@ -272,6 +330,9 @@ func (a *App) copyText() {
 func (a *App) pasteText(t *tab) {
 	value, err := clipboardRead()
 	if err != nil || value == "" {
+		return
+	}
+	if t.doc.SelectionCount() > 1 && pasteSelectionLines(t.doc, value) {
 		return
 	}
 	t.doc.Paste(value)
@@ -327,7 +388,7 @@ func (a *App) openProjectHome() {
 // SetLineEnding writes the tab in front with ending, CR+LF or LF.
 func (a *App) SetLineEnding(ending string) {
 	t := a.current()
-	if t == nil || t.loading || t.readOnly || t.ending == ending {
+	if t == nil || t.loading || t.isReadOnly() || t.ending == ending {
 		return
 	}
 	t.ending = ending
@@ -425,8 +486,44 @@ func (a *App) recentTab() {
 func (a *App) enabled(id string) bool {
 	t := a.current()
 	ready := t != nil && !t.loading
-	editable := ready && !t.readOnly
+	editable := ready && !t.isReadOnly()
+	if extraTools[id] != nil {
+		return a.extraEnabled(id)
+	}
+	if transformKind(id) != 0 {
+		return editable && !a.dialog.active
+	}
 	switch id {
+	case "delete", "clearDocument":
+		return editable && t.doc.RuneCount() > 0
+	case "selectWord", "selectLine", "goToSymbol", "copyAll", "syntaxAuto", "syntaxPlain", "customizeSyntax":
+		return ready
+	case "rectangle", "copyAppend":
+		return ready && t.doc.Selection().Start != t.doc.Selection().End
+	case "toggleMonitor", "toggleFollow", "toggleAutoReload":
+		return a.monitorTarget() != nil
+	case "saveCopy", "printFile":
+		return ready && !t.preview && !t.reloading
+	case "openNewWindow", "toggleFavorite", "launchFile", "fileProperties", "copyDirectory":
+		return ready && t.path != "" && !t.preview
+	case "openSelection":
+		return ready && t.doc.Selection().Start != t.doc.Selection().End
+	case "selectNextOccurrence":
+		return ready && !t.readOnly
+	case "completeWord":
+		return t.canComplete()
+	case "toggleFold", "foldAll", "unfoldAll":
+		return ready && !t.preview
+	case "clearRecentFiles":
+		return len(a.settings.RecentFiles) > 0
+	case "toggleReadOnly":
+		return ready && !t.readOnly && !t.reloading
+	case "toggleBlockComment":
+		return canBlockComment(t)
+	case "jumpBracket", "selectBracket", "toggleBookmark":
+		return ready
+	case "clearBookmarks", "nextBookmark", "previousBookmark":
+		return ready && len(t.bookmarkLines()) != 0
 	case "undo":
 		return editable && t.doc.CanUndo()
 	case "redo":
@@ -459,4 +556,10 @@ func (a *App) enabled(id string) bool {
 
 	}
 	return true
+}
+
+func (a *App) setDefaultEnding(ending string) {
+	next := a.settings
+	next.DefaultLineEnding = ending
+	a.commitPreferences(next)
 }

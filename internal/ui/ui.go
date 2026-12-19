@@ -16,10 +16,13 @@ import (
 	"sumi/internal/action"
 	"sumi/internal/i18n"
 	"sumi/internal/languages"
+	"sumi/internal/store"
 )
 
 // Tab is one file the window shows.
 type Tab struct {
+	Guides     Guides
+	Suggestion string
 	// Key names the tab across frames, so its place keeps its identity as
 	// other tabs open and close around it.
 	Key string
@@ -39,6 +42,9 @@ type Tab struct {
 	// Editor options, from the settings and the tab's own state.
 	Wrap           bool
 	LineNumbers    bool
+	Bookmarks      []int
+	FoldedLines    []components.CodeEditorFoldRange
+	FoldMarkers    []components.CodeEditorFoldMarker
 	ShowWhitespace bool
 	FontFamily     string
 	FontSize       float32
@@ -98,11 +104,16 @@ type SaveChoice struct {
 
 // Dialog is a question over the window, answered by one of its buttons.
 type Dialog struct {
+	Fields        []DialogField
 	Title         string
 	Message       string
 	Buttons       []DialogButton
 	Choices       []SaveChoice
 	CanKeepDrafts bool
+}
+
+type DialogField struct {
+	Label, Value string
 }
 
 // DialogButton is one answer of a Dialog.
@@ -115,9 +126,14 @@ type DialogButton struct {
 // State is what the window shows, as the app has it: the view reads it
 // afresh every frame.
 type State struct {
-	Enabled func(string) bool
-	Tabs    []Tab
-	Active  int
+	Toolbar                               store.Toolbar
+	HideMenu, HideStatus, HideOccurrences bool
+	SyntaxStyles                          *SyntaxStyles
+	SyntaxGroups                          func() ([]string, []string)
+	PaletteTitle                          string
+	Enabled                               func(string) bool
+	Tabs                                  []Tab
+	Active                                int
 	// Message is the line the app has to say, "" for none.
 	Message      string
 	MessageError bool
@@ -137,6 +153,7 @@ type State struct {
 	DialogOpen *bool
 	// PaletteOpen is whether the command palette is in front; PaletteQuery is
 	// the text in its query field, bound by the drawing side.
+	PaletteFileList string
 	PaletteOpen     *bool
 	PaletteQuery    *string
 	PaletteItems    []PaletteItem
@@ -182,16 +199,20 @@ type Model struct {
 
 // Draw declares the whole window for one frame.
 func (m *Model) Draw(s State, acts Actions) {
-	if len(m.menuOpen) != len(action.Groups) {
-		m.menuOpen = make([]bool, len(action.Groups))
-		m.menuRects = make([]gfx.Rect, len(action.Groups))
+	if len(m.menuOpen) != len(action.Groups)+1 {
+		m.menuOpen = make([]bool, len(action.Groups)+1)
+		m.menuRects = make([]gfx.Rect, len(action.Groups)+1)
 	}
 	m.palette = paletteFor(s.Dark)
 	t := *ui.PageTheme()
 	m.shortcuts(s, acts)
 	// Viva already fills the page with the theme background before drawing the view.
 	ui.Column().Fill().Children(func() {
-		menuBar(m, s, acts)
+		if !s.HideMenu {
+			menuBar(m, s, acts)
+		} else {
+			clear(m.menuOpen)
+		}
 		if anyMenuOpen(m) {
 			m.menuWasOpen = true
 		} else {
@@ -200,14 +221,16 @@ func (m *Model) Draw(s State, acts Actions) {
 			}
 			m.menuWasOpen = false
 		}
-		m.toolbar(s, acts)
-		if len(s.Tabs) > 1 {
-			tabStrip(m, s, acts)
-		} else {
-			m.tabFront = ""
-			m.tabMenuOpen = false
+		if s.Toolbar.Visible {
+			m.toolbar(s, acts)
 		}
 		body := func() {
+			if len(s.Tabs) > 1 {
+				tabStrip(m, s, acts)
+			} else {
+				m.tabFront = ""
+				m.tabMenuOpen = false
+			}
 			tab, ok := activeTab(s)
 			if !ok {
 				emptyHint(acts)
@@ -233,7 +256,7 @@ func (m *Model) Draw(s State, acts Actions) {
 		} else {
 			body()
 		}
-		if tab, ok := activeTab(s); ok && !tab.Loading {
+		if tab, ok := activeTab(s); ok && !tab.Loading && (!s.HideStatus || s.Message != "") {
 			statusBar(m, s, tab, acts)
 		}
 		if s.Dialog != nil && s.DialogOpen != nil {

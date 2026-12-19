@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -24,6 +25,32 @@ func pathOf(n *unstable.Node) string {
 	return strings.Join(keys, ".")
 }
 
+func stringArraySpan(data []byte, n *unstable.Node) span {
+	v := n.Value()
+	// The parser supplies raw ranges for strings but not the enclosing array.
+	var offset int
+	for it := n.Key(); it.Next(); {
+		r := it.Node().Raw
+		offset = int(r.Offset + r.Length)
+	}
+	start := offset + bytes.IndexByte(data[offset:], '[')
+	offset = start + 1
+	for it := v.Children(); it.Next(); {
+		r := it.Node().Raw
+		offset = int(r.Offset + r.Length)
+	}
+	for offset < len(data) && data[offset] != ']' {
+		if data[offset] == '#' {
+			for offset < len(data) && data[offset] != '\n' {
+				offset++
+			}
+		} else {
+			offset++
+		}
+	}
+	return span{start, min(len(data), offset+1)}
+}
+
 func layout(data []byte) (configLayout, error) {
 	l := configLayout{make(map[string]span), make(map[string]int)}
 	var parser unstable.Parser
@@ -39,6 +66,10 @@ func layout(data []byte) (configLayout, error) {
 					field(key+".", it.Node())
 				}
 			}
+			return
+		}
+		if key == "toolbar.buttons" && v.Kind == unstable.Array {
+			l.values[key] = stringArraySpan(data, n)
 			return
 		}
 		l.values[key] = span{int(v.Raw.Offset), int(v.Raw.Offset + v.Raw.Length)}
@@ -64,7 +95,7 @@ func layout(data []byte) (configLayout, error) {
 	return l, parser.Error()
 }
 
-// PatchConfig compares canonical values, then edits only the changed scalars
+// PatchConfig compares canonical values, then edits only the changed values
 // in the user's source. Missing keys go into their table or above all tables.
 func PatchConfig(data []byte, before, after Settings) ([]byte, error) {
 	original, err := layout(data)
@@ -137,7 +168,7 @@ func PatchConfig(data []byte, before, after Settings) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if preferences(got) != preferences(after) {
+	if !reflect.DeepEqual(preferences(got), preferences(after)) {
 		return nil, fmt.Errorf("sumi.toml: unable to preserve configuration")
 	}
 	return out.Bytes(), nil

@@ -119,20 +119,13 @@ func TestSyntaxPlainSession(t *testing.T) {
 
 func TestSyntaxMenuAndGroups(t *testing.T) {
 	a := testApp(t)
+	a.settings.Toolbar.Visible = false
 	a.NewFile()
 	main := openTest(t, a)
-	for _, key := range []string{"viewMenu", "language"} {
-		r, ok := findHit(main, i18n.T(key))
-		if !ok {
-			t.Fatal(key)
-		}
-		if err := main.Click(r.X+r.Width/2, r.Y+r.Height/2); err != nil {
-			t.Fatal(err)
-		}
-		main.Paint()
-	}
+	clickButton(t, main, i18n.T("syntaxMenu"))
+	clickRole(t, main, i18n.T("language"), gfx.RoleMenuItem)
 	if a.syntaxDialog == nil {
-		t.Fatal("view menu")
+		t.Fatal("syntax menu")
 	}
 	d := toolDriver(t, a, a.syntaxPage, 340, 440)
 	clickButton(t, d, i18n.T("syntaxCommon"))

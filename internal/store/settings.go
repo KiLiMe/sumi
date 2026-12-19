@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"strings"
 	"unicode/utf8"
+
+	"sumi/internal/codec"
 )
 
 // SearchSettings is how the find and replace dialog reads a pattern, as
@@ -65,6 +67,21 @@ func (s *SearchSettings) UnmarshalJSON(data []byte) error {
 // Default fills them, and Parse starts from it so a file that names one
 // field keeps the rest.
 type Settings struct {
+	HideOccurrences bool    `json:"hideOccurrences"`
+	Toolbar         Toolbar `json:"toolbar"`
+	HideMenu        bool    `json:"hideMenu"`
+	HideStatus      bool    `json:"hideStatus"`
+
+	IndentGuides  bool `json:"indentGuides"`
+	ShowEOL       bool `json:"showEOL"`
+	WrapSymbols   bool `json:"wrapSymbols"`
+	ColumnGuide   bool `json:"columnGuide"`
+	ChangeHistory bool `json:"changeHistory"`
+	AutoComplete  bool `json:"autoComplete"`
+	GuideColumn   int  `json:"guideColumn"`
+
+	RecentFiles    []string     `json:"-"`
+	Favorites      []string     `json:"-"`
 	SettingsWindow WindowBounds `json:"settingsWindow,omitzero"`
 	FindWindow     WindowBounds `json:"findWindow,omitzero"`
 	// Wrap wraps long lines at the window's width.
@@ -77,7 +94,13 @@ type Settings struct {
 	// LineHeight is the height of a line as a multiple of the font's size.
 	LineHeight float32 `json:"lineHeight"`
 	// TabSize is how many columns a tab and a level of indentation take.
-	TabSize int `json:"tabSize"`
+	TabSize                int    `json:"tabSize"`
+	HardTabs               bool   `json:"hardTabs"`
+	DetectIndent           bool   `json:"detectIndent"`
+	DefaultEncoding        string `json:"defaultEncoding"`
+	DefaultLineEnding      string `json:"defaultLineEnding"`
+	TrimTrailingWhitespace bool   `json:"trimTrailingWhitespace"`
+	InsertFinalNewline     bool   `json:"insertFinalNewline"`
 	// Theme is "light", "dark", or "" for the system's appearance.
 	Theme string `json:"theme"`
 	// Language is the language of the interface, "" for the system's.
@@ -160,7 +183,7 @@ func RememberSearch(history []string, value string) []string {
 func Default() Settings {
 	// The tabs of the last window come back by default, as FeatherPad's do:
 	// the window the user left is the one they expect to find.
-	return Settings{AutoSyntax: true, FontSize: 13, LineHeight: 1.5, TabSize: 4, ResumeSession: true, LineNumbers: true, SideWidth: 220, KeepUnsaved: true}
+	return Settings{Toolbar: DefaultToolbar(), GuideColumn: 80, DefaultEncoding: "UTF-8", DefaultLineEnding: "system", AutoSyntax: true, FontSize: 13, LineHeight: 1.5, TabSize: 4, ResumeSession: true, LineNumbers: true, SideWidth: 220, KeepUnsaved: true}
 }
 
 // Limits the numbers of the settings are kept within: a hand-edited file
@@ -223,6 +246,28 @@ func Validate(s Settings) (Settings, []string) {
 		notes = append(notes, fmt.Sprintf("%s %v → %v", name, v, w))
 		set(w)
 	}
+	if s.Toolbar.IconSize == 0 && s.Toolbar.Buttons == nil {
+		s.Toolbar = DefaultToolbar()
+	}
+	clamp("toolbar.icon_size", float64(s.Toolbar.IconSize), 16, 32, func(v float64) { s.Toolbar.IconSize = int(v) })
+	if _, ok := codec.Named(s.DefaultEncoding); !ok {
+		if s.DefaultEncoding != "" {
+			notes = append(notes, fmt.Sprintf("files.default_encoding %q → UTF-8", s.DefaultEncoding))
+		}
+		s.DefaultEncoding = string(codec.UTF8)
+	}
+	switch s.DefaultLineEnding {
+	case "system", "lf", "crlf":
+	default:
+		if s.DefaultLineEnding != "" {
+			notes = append(notes, fmt.Sprintf("files.default_line_ending %q → system", s.DefaultLineEnding))
+		}
+		s.DefaultLineEnding = "system"
+	}
+	if s.GuideColumn == 0 {
+		s.GuideColumn = 80
+	}
+	clamp("editor.guide_column", float64(s.GuideColumn), 1, 1000, func(v float64) { s.GuideColumn = int(v) })
 	s.FontFamily = strings.TrimSpace(s.FontFamily)
 	clamp("fontSize", float64(s.FontSize), MinFontSize, MaxFontSize, func(v float64) { s.FontSize = float32(v) })
 	clamp("lineHeight", float64(s.LineHeight), MinLineHeight, MaxLineHeight, func(v float64) { s.LineHeight = float32(v) })

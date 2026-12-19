@@ -93,7 +93,7 @@ func (a *App) findPage() {
 		return
 	}
 	a.syncFind(t)
-	tab := uiw.Tab{Key: t.key, Find: &t.find, Doc: t.doc, ReadOnly: t.readOnly}
+	tab := uiw.Tab{Key: t.key, Find: &t.find, Doc: t.doc, ReadOnly: t.isReadOnly()}
 	history := uiw.FindHistory{Queries: a.settings.SearchFindHistory, Replacements: a.settings.SearchReplaceHistory}
 	uiw.FindPage(tab, history, a)
 }

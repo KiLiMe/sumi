@@ -34,10 +34,15 @@ var version = "0.2.0"
 
 // App is the window's state, kept across frames.
 type App struct {
-	win      *vapp.Window
-	app      *vapp.Application
-	invalid  *vapp.Invalidator
-	delivery *vapp.Delivery
+	alwaysOnTop     bool
+	syntaxPrefs     syntaxPreferences
+	customizeDialog *uiw.CustomizeDialog
+	customizeWindow toolWindow
+	customizeBounds store.WindowBounds
+	win             *vapp.Window
+	app             *vapp.Application
+	invalid         *vapp.Invalidator
+	delivery        *vapp.Delivery
 
 	// view holds what the drawing side keeps across frames.
 	view  uiw.Model
@@ -79,6 +84,8 @@ type App struct {
 
 	// autoSaveTimer is the timer of the periodic save, nil while it is off.
 	autoSaveTimer *time.Timer
+	monitorTimer  *time.Timer
+	monitorSlot   *vapp.Latest
 
 	// palette is the command palette over the window.
 	palette paletteState
@@ -107,6 +114,9 @@ type App struct {
 	findWindow     toolWindow
 	findTarget     *tab
 	icon           vapp.WindowIcon
+
+	// Independent windows share preferences but own no persistent runtime data.
+	independent bool
 
 	// launchMu guards launchArgs, queued by another process's launch before
 	// the window thread is ready to open them.
@@ -150,6 +160,7 @@ func loadWindowIcon() (vapp.WindowIcon, error) {
 // Run starts the editor and blocks until its window closes.
 func Run() {
 	a := newApp()
+	a.independent = independentLaunch(os.Args[1:])
 	a.loadSettings()
 	if a.settings.Language != "" {
 		i18n.SetLocale(a.settings.Language)
@@ -201,7 +212,10 @@ func (a *App) mainWindowConfig() vapp.Config {
 		MinHeight:      320,
 		Invalidator:    a.invalid,
 		OnCloseRequest: a.requestClose,
-		OnClosed:       a.closeTools,
+		OnClosed: func() {
+			a.stopMonitor()
+			a.closeTools()
+		},
 		// A file another program wrote while the window was in the
 		// background is looked at again when it comes back to the front.
 		OnActivate: func() {
@@ -222,13 +236,17 @@ func (a *App) start() {
 		})
 	}
 	// The files the command line names, then the last session's tabs.
-	opened := a.openLaunch(os.Args[1:])
+	args := os.Args[1:]
+	if a.independent {
+		args = args[1:]
+	}
+	opened := a.openLaunch(args)
 	// A second launch may have handed files over while the window was being
 	// made.
 	if args := a.takeLaunch(); len(args) > 0 && a.openLaunch(args) {
 		opened = true
 	}
-	if !opened {
+	if !opened && !a.independent {
 		a.restoreLastSession()
 	}
 	if len(a.tabs) == 0 {
@@ -236,8 +254,10 @@ func (a *App) start() {
 	}
 	// The text the last window did not save comes back after the tabs it
 	// belongs to.
-	a.loadDrafts()
-	a.restoreDrafts()
+	if !a.independent {
+		a.loadDrafts()
+		a.restoreDrafts()
+	}
 	if a.configError != nil {
 		a.sayError(a.configError.Error())
 	}
@@ -270,14 +290,33 @@ func (a *App) state() uiw.State {
 	}
 	tabs := make([]uiw.Tab, len(a.tabs))
 	for i, t := range a.tabs {
-		if i == a.active && t.find.Open {
-			a.syncFind(t)
+		var guides uiw.Guides
+		var suggestion string
+		var bookmarks []int
+		var folds foldSnapshot
+		if i == a.active {
+			guides = uiw.Guides{Indent: a.settings.IndentGuides, EOL: a.settings.ShowEOL, WrapSymbols: a.settings.WrapSymbols, History: a.settings.ChangeHistory}
+			if a.settings.ColumnGuide {
+				guides.Column = a.settings.GuideColumn
+			}
+			if guides.History && !t.loading {
+				t.syncChanges()
+				guides.Changes = t.changes.lines
+			}
+			suggestion = t.suggestion(a.settings.AutoComplete && !a.palette.open && !a.dialog.active && !t.find.Open)
+			bookmarks = t.bookmarkLines()
+			if t.find.Open {
+				a.syncFind(t)
+			}
+			folds = t.syncFolds()
 		}
 		enc := t.enc.Label()
 		if t.preview {
 			enc = i18n.T("binaryPreview")
 		}
 		tabs[i] = uiw.Tab{
+			Guides:         guides,
+			Suggestion:     suggestion,
 			Key:            t.key,
 			Title:          t.title,
 			Path:           t.path,
@@ -285,13 +324,16 @@ func (a *App) state() uiw.State {
 			Doc:            t.doc,
 			View:           t.view,
 			Surface:        t.surface,
-			ReadOnly:       t.readOnly,
+			ReadOnly:       t.isReadOnly(),
 			Wrap:           a.settings.Wrap,
 			LineNumbers:    a.settings.LineNumbers,
+			Bookmarks:      bookmarks,
+			FoldedLines:    folds.lines,
+			FoldMarkers:    folds.markers,
 			ShowWhitespace: a.settings.ShowWhitespace,
 			FontFamily:     a.settings.FontFamily,
 			FontSize:       t.fontSize(a.settings),
-			TabSize:        a.settings.TabSize,
+			TabSize:        t.tabWidth(a.settings),
 			Language:       t.lang,
 			Unlit:          t.unlit && t.lang != "",
 			Encoding:       enc,
@@ -312,13 +354,15 @@ func (a *App) state() uiw.State {
 	paletteItems, paletteSelected, paletteEmpty, paletteHint := a.palettePage()
 	var dlg *uiw.Dialog
 	if a.dialog.active {
-		d := &uiw.Dialog{Title: a.dialog.title, Message: a.dialog.message, Choices: a.dialog.choices, CanKeepDrafts: a.dialog.keepDrafts != nil}
+		d := &uiw.Dialog{Title: a.dialog.title, Message: a.dialog.message, Choices: a.dialog.choices, Fields: a.dialog.fields, CanKeepDrafts: a.dialog.keepDrafts != nil}
 		for _, b := range a.dialog.buttons {
 			d.Buttons = append(d.Buttons, uiw.DialogButton{Label: b.label, Primary: b.primary, Danger: b.danger})
 		}
 		dlg = d
 	}
 	return uiw.State{
+		Toolbar: a.settings.Toolbar, HideMenu: a.settings.HideMenu, HideStatus: a.settings.HideStatus, HideOccurrences: a.settings.HideOccurrences,
+		SyntaxGroups: a.SyntaxGroups, SyntaxStyles: a.syntaxStyles(), PaletteTitle: a.palette.title,
 		Enabled:      a.enabled,
 		Tabs:         tabs,
 		Active:       a.active,
@@ -334,6 +378,7 @@ func (a *App) state() uiw.State {
 		Dialog:          dlg,
 		DialogOpen:      &a.dialog.open,
 		PaletteOpen:     &a.palette.open,
+		PaletteFileList: a.palette.fileList,
 		PaletteQuery:    &a.palette.query,
 		PaletteItems:    paletteItems,
 		PaletteSelected: paletteSelected,
@@ -361,6 +406,7 @@ func (a *App) redraw() {
 	a.encodingWindow.invalidate()
 	a.syntaxWindow.invalidate()
 	a.fontWindow.invalidate()
+	a.customizeWindow.invalidate()
 	if a.invalid != nil {
 		a.invalid.Invalidate()
 	}
@@ -406,8 +452,12 @@ func (a *App) Close() {
 
 // finishClose writes the session and keeps what the window leaves behind.
 func (a *App) finishClose(keep bool) {
+	a.stopMonitor()
 	a.closeTools()
 	a.diskChecks = nil
+	if a.independent {
+		return
+	}
 	a.saveLastSession()
 	if !keep {
 		for _, t := range a.tabs {

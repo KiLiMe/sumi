@@ -15,7 +15,24 @@ func dialogModal(s State, acts Actions) {
 	spec := ui.ModalSpec{Description: d.Message, Width: 480, NoClose: true}
 	var body func()
 	selected := len(d.Choices) == 0
-	if len(d.Choices) > 0 || d.CanKeepDrafts {
+	if len(d.Fields) > 0 {
+		body = func() {
+			ui.Column().FillWidth().Gap(6).Children(func() {
+				for i := range d.Fields {
+					f := &d.Fields[i]
+					ui.Key(f.Label)
+					ui.Text(f.Label).FontSize(12)
+					field := ui.TextField(&f.Value, f.Label, "").FillWidth()
+					if i == 0 {
+						field = field.AutoFocus()
+					}
+					if field.Submitted() {
+						acts.Do("dialog:0")
+					}
+				}
+			})
+		}
+	} else if len(d.Choices) > 0 || d.CanKeepDrafts {
 		if len(d.Choices) > 0 {
 			spec.Height = min(480, 250+float32(len(d.Choices))*34)
 			spec.Width = 580

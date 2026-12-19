@@ -187,6 +187,9 @@ func TestMediumWrapResizeBurst(t *testing.T) {
 
 func TestToolbarResizeReusesBitmaps(t *testing.T) {
 	a := testApp(t)
+	// The pre-rendered atlas covers 18px. Other sizes use vector paths.
+	a.settings.Toolbar.IconSize = 18
+	a.settings.Toolbar.Buttons = []string{"newFile", "openFile", "saveFile", "undo", "redo"}
 	a.NewFile()
 	s := openResizeSession(t, a, 1.25)
 	ids := func(resized bool) []uint64 {

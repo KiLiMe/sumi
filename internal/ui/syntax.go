@@ -11,14 +11,15 @@ import (
 
 type SyntaxDialog struct {
 	choiceTree
+	Styles        *SyntaxStyleDialog
 	Auto, Default bool
 }
 
-func NewSyntaxDialog(current string, common []string, auto bool) *SyntaxDialog {
+func NewSyntaxDialog(current string, common []string, auto bool, recent ...string) *SyntaxDialog {
 	d := &SyntaxDialog{Auto: auto}
 	d.choiceTree = choiceTree{
 		groupLabel: func(key string) string {
-			if key == "syntaxCommon" {
+			if key == "syntaxCommon" || key == "syntaxRecent" {
 				return i18n.T(key)
 			}
 			return key
@@ -26,8 +27,13 @@ func NewSyntaxDialog(current string, common []string, auto bool) *SyntaxDialog {
 		searchLabel: "syntaxSearch", empty: "syntaxEmpty",
 		apply: "syntaxApply", cancel: "syntaxCancel",
 		label: languageLabel, search: searchSyntax,
-		expanded: map[string]bool{"syntaxCommon": true},
-		groups:   []choiceGroup{{"", []string{""}}, {"syntaxCommon", common}},
+		expanded: map[string]bool{"syntaxCommon": true, "syntaxRecent": true},
+		groups:   []choiceGroup{{"", []string{""}}},
+	}
+	for _, g := range []choiceGroup{{"syntaxCommon", common}, {"syntaxRecent", recent}} {
+		if len(g.names) > 0 {
+			d.groups = append(d.groups, g)
+		}
 	}
 	for _, l := range languages.All() {
 		key := l.Name[:1]
@@ -50,6 +56,10 @@ func searchSyntax(q string) []string {
 }
 
 func (d *SyntaxDialog) Draw(acts Actions) {
+	if d.Styles != nil {
+		d.Styles.draw(acts)
+		return
+	}
 	d.draw(acts, func() {
 		ui.Checkbox(&d.Default, i18n.T("syntaxDefault"))
 		ui.Checkbox(&d.Auto, i18n.T("syntaxAuto"))

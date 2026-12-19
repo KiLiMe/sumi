@@ -151,15 +151,23 @@ func WriteText(path, text string, enc codec.Encoding) error {
 		}
 		path = target
 	}
-	// os.File implements io.StringWriter, avoiding a full UTF-8 buffer copy.
-	if enc == codec.UTF8 || enc == "" {
-		return writeAtomicWith(path, fault.SaveFile, os.ModePerm, func(w io.Writer) error { _, err := io.WriteString(w, text); return err })
+	return publishText(path, text, enc, os.Rename)
+}
+
+func publishText(path, value string, enc codec.Encoding, publish func(string, string) error) error {
+	write := func(w io.Writer) error {
+		if enc == codec.UTF8 || enc == "" {
+			_, err := io.WriteString(w, value)
+			return err
+		}
+		data, err := codec.Encode(value, enc)
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(data)
+		return err
 	}
-	data, err := codec.Encode(text, enc)
-	if err != nil {
-		return failed(fault.SaveFile, path, err)
-	}
-	return writeAtomic(path, data, fault.SaveFile)
+	return publishAtomic(path, fault.SaveFile, os.ModePerm, write, publish)
 }
 
 // ReadWhole is the bytes of a file the window reads whole, such as a
@@ -226,6 +234,10 @@ func writeAtomic(path string, data []byte, code fault.Code) error {
 // beside it: a crash mid-write leaves the old file rather than half of a new
 // one.
 func writeAtomicWith(path string, code fault.Code, limit os.FileMode, write func(io.Writer) error) error {
+	return publishAtomic(path, code, limit, write, os.Rename)
+}
+
+func publishAtomic(path string, code fault.Code, limit os.FileMode, write func(io.Writer) error, publish func(string, string) error) error {
 	fail := func(err error) error { return failed(code, path, err) }
 	mode := os.FileMode(0o644)
 	if info, err := os.Stat(path); err == nil {
@@ -256,7 +268,7 @@ func writeAtomicWith(path string, code fault.Code, limit os.FileMode, write func
 	if err := os.Chmod(tmpName, mode); err != nil {
 		return fail(err)
 	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := publish(tmpName, path); err != nil {
 		return fail(err)
 	}
 	return nil

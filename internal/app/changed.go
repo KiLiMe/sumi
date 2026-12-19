@@ -38,7 +38,7 @@ func (a *App) continueDiskChecks() {
 
 // checkTab asks about one tab, or says nothing when its file is as it was.
 func (a *App) checkTab(t *tab) {
-	if t.path == "" || t.loading {
+	if t.path == "" || t.loading || t.reloading {
 		return
 	}
 	st, err := sys.Stat(t.path)
@@ -50,12 +50,21 @@ func (a *App) checkTab(t *tab) {
 		}
 		return
 	}
-	t.missing = false
+	if t.missing {
+		// A replacement may preserve both size and mtime. Keep save conflict
+		// checks active until this new file is explicitly read or written.
+		t.stamp = sys.Stamp{Size: -1}
+		t.missing = false
+	}
 	if st == t.stamp || st == t.notified {
 		return
 	}
 	// Suppress duplicate prompts without acknowledging an unread disk version.
 	t.notified = st
+	if t.autoReload && !t.modified() {
+		a.readReload(t, t.savedEnc.Preferred(), false, true)
+		return
+	}
 	a.offerReload(t)
 }
 

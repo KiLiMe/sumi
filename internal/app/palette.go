@@ -16,6 +16,8 @@ import (
 // paletteState is the command palette over the window: whether it is open,
 // what was typed into it, and the items the query kept.
 type paletteState struct {
+	title     string
+	fileList  string
 	open      bool
 	wasOpen   bool
 	query     string
@@ -42,6 +44,8 @@ func (a *App) TogglePalette() {
 
 // clearPalette drops what the open palette holds.
 func (a *App) clearPalette() {
+	a.palette.title = ""
+	a.palette.fileList = ""
 	a.palette.open = false
 	a.palette.kept = nil
 	a.palette.all = nil
@@ -84,11 +88,15 @@ func (a *App) paletteItems() []palette.Item {
 		}
 		items = append(items, palette.Item{ID: act.ID, Title: i18n.T(act.ID), Detail: act.Shortcut()})
 	}
+	return append(items, a.symbolItems()...)
+}
+func (a *App) symbolItems() []palette.Item {
+	var items []palette.Item
 	t := a.current()
-	if t == nil {
+	if t == nil || t.loading {
 		return items
 	}
-	room := palette.Limit - len(action.All)
+	room := palette.Limit
 	for _, s := range symbols.Of(t.lang, t.doc.String()) {
 		if room <= 0 {
 			break
@@ -136,11 +144,16 @@ func (a *App) PickPalette(index int) {
 		return
 	}
 	item := a.palette.kept[index]
-	if !strings.HasPrefix(item.ID, "symbol:") && !a.enabled(item.ID) {
+	if a.palette.fileList == "" && !strings.HasPrefix(item.ID, "symbol:") && !a.enabled(item.ID) {
 		return
 	}
+	list := a.palette.fileList
 	a.clearPalette()
-	a.runPaletteItem(item)
+	if list != "" {
+		a.open(item.ID)
+	} else {
+		a.runPaletteItem(item)
+	}
 	a.restoreEditorFocus()
 	a.redraw()
 }
@@ -178,7 +191,7 @@ func (a *App) palettePage() (items []uiw.PaletteItem, selected int, empty, hint 
 		items[i] = uiw.PaletteItem{
 			Title:    it.Title,
 			Detail:   it.Detail,
-			Disabled: !strings.HasPrefix(it.ID, "symbol:") && !a.enabled(it.ID),
+			Disabled: a.palette.fileList == "" && !strings.HasPrefix(it.ID, "symbol:") && !a.enabled(it.ID),
 		}
 	}
 	return items, min(max(a.palette.selected, 0), len(items)-1), "", i18n.T("paletteHint")

@@ -231,7 +231,7 @@ func (a *App) FindAll() {
 // selection, or move to the next match when the selection is not one.
 func (a *App) FindReplace() {
 	t := a.current()
-	if t == nil || t.loading || t.readOnly || !t.find.Open {
+	if t == nil || t.loading || t.isReadOnly() || !t.find.Open {
 		return
 	}
 	t.find.Search(t.doc)
@@ -265,7 +265,7 @@ func (a *App) FindReplace() {
 // FindReplaceAll is the dialog's Replace All button.
 func (a *App) FindReplaceAll() {
 	t := a.current()
-	if t == nil || t.loading || t.readOnly || !t.find.Open {
+	if t == nil || t.loading || t.isReadOnly() || !t.find.Open {
 		return
 	}
 	t.find.Search(t.doc)
@@ -292,7 +292,7 @@ func (a *App) FindReplaceAll() {
 // match inside the selection the editor held when the dialog opened.
 func (a *App) FindReplaceInSelection() {
 	t := a.current()
-	if t == nil || t.loading || t.readOnly || !t.find.Open || !t.find.HasSelection {
+	if t == nil || t.loading || t.isReadOnly() || !t.find.Open || !t.find.HasSelection {
 		return
 	}
 	t.find.Search(t.doc)
@@ -325,7 +325,7 @@ func (a *App) ReplaceNext() {
 	if t == nil || t.loading {
 		return
 	}
-	if t.readOnly && !t.find.Open {
+	if t.isReadOnly() && !t.find.Open {
 		return
 	}
 	if !t.find.ReplaceInitialized || t.find.Session.Empty() {
@@ -336,7 +336,7 @@ func (a *App) ReplaceNext() {
 		a.FindReplace()
 		return
 	}
-	if t.readOnly {
+	if t.isReadOnly() {
 		return
 	}
 	t.find.Session.Update(t.doc.String())

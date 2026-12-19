@@ -1,0 +1,86 @@
+package app
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/vivaui/viva/components"
+
+	"sumi/internal/codec"
+)
+
+func TestFoldRanges(t *testing.T) {
+	value := "outer {\n  inner:\n    print(\"}\") // }\n\n  next\n}\nroot:\n\tchild\n\n"
+	want := []components.CodeEditorFoldRange{{Header: 0, LastLine: 5}, {Header: 1, LastLine: 2}, {Header: 6, LastLine: 7}}
+	if got := foldRanges(value); !slices.Equal(got, want) {
+		t.Fatalf("ranges %v", got)
+	}
+}
+
+func TestFoldHeadless(t *testing.T) {
+	a := testApp(t)
+	a.settings.LineNumbers = true
+	tab := a.place("test.go", codec.Decoded{Text: "outer {\n  inner {\n    needle\n  }\n}\nafter\n"})
+	s := openResizeSession(t, a, 1)
+	check := func(want ...int) {
+		t.Helper()
+		if err := s.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		var got []int
+		for _, r := range tab.view.Snapshot.FoldedLines {
+			got = append(got, r.Header)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("folded %v want %v", got, want)
+		}
+	}
+	check()
+	x, y := bookmarkPoint(t, s, tab, 0)
+	if err := s.Click(x-12, y); err != nil {
+		t.Fatal(err)
+	}
+	check(0)
+	if len(tab.bookmarkLines()) != 0 {
+		t.Fatal("fold click toggled bookmark")
+	}
+	for _, l := range s.Snapshot().Labels {
+		if l.Value == "3" {
+			t.Fatal("hidden line number painted")
+		}
+	}
+	a.settings.LineNumbers = false
+	check(0)
+	if err := s.Click(x-12, y); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	a.Do("foldAll")
+	check(0)
+	tab.find.Goto = "3"
+	a.GoToLineApply()
+	check()
+	if err := s.Keys("Ctrl+Shift+["); err != nil {
+		t.Fatal(err)
+	}
+	check(1)
+	a.Do("foldAll")
+	check(0)
+	if err := s.Keys("Ctrl+Shift+["); err != nil {
+		t.Fatal(err)
+	}
+	check(1)
+	a.Do("foldAll")
+	tab.find.Session.Query.Insert("needle")
+	a.FindNext()
+	check()
+	if selectionText(tab) != "needle" {
+		t.Fatal("search missed hidden text")
+	}
+	a.Do("foldAll")
+	tab.doc.MoveTo(0, false)
+	tab.doc.Insert("prefix\n")
+	check(1)
+	a.Do("unfoldAll")
+	check()
+}

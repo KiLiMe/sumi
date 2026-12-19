@@ -249,6 +249,19 @@ func wordStartAt(value string, start int) bool {
 	return !isWordRune(previous)
 }
 
+// IsWholeWord distinguishes a selected word from a phrase or partial word.
+func IsWholeWord(value string, start, end int) bool {
+	if start < 0 || start >= end || end > len(value) || !wholeWordAt(value, start, end) {
+		return false
+	}
+	for _, r := range value[start:end] {
+		if !isWordRune(r) {
+			return false
+		}
+	}
+	return true
+}
+
 // wholeWordAt reports whether [start, end) of value stands as a word of its own.
 func wholeWordAt(value string, start, end int) bool {
 	if start == end {

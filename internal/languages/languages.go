@@ -369,3 +369,16 @@ func (l *Language) CommentPrefix() string {
 	}
 	return l.LineComment
 }
+
+// Complete returns the shortest matching continuation from the syntax table.
+func (l *Language) Complete(prefix string) string {
+	best := ""
+	for _, words := range [][]string{l.keywords, l.types, l.functions, l.constants} {
+		for _, word := range words {
+			if suffix, ok := strings.CutPrefix(word, prefix); ok && suffix != "" && (best == "" || len(suffix) < len(best)) {
+				best = suffix
+			}
+		}
+	}
+	return best
+}

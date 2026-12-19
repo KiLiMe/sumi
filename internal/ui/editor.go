@@ -3,7 +3,9 @@ package ui
 import (
 	"time"
 
+	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/text"
 	"github.com/vivaui/viva/ui"
 	"github.com/vivaui/viva/ui/codeeditor"
 	"github.com/vivaui/viva/window"
@@ -20,8 +22,13 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	}
 	tab.View.Document = tab.Doc
 	snap := &tab.View.Snapshot
+	tab.Surface.suggestion = tab.Suggestion
 	snap.Wrap = tab.Wrap
 	snap.LineNumbers = tab.LineNumbers
+	snap.FoldedLines = tab.FoldedLines
+	snap.FoldMarkers = tab.FoldMarkers
+	tab.Surface.showBookmarks(tab.Bookmarks)
+	tab.Surface.setGuides(tab.Guides, tab.Ending)
 	snap.ShowWhitespace = tab.ShowWhitespace
 	snap.FontSize = tab.FontSize
 	snap.TabWidth = tab.TabSize
@@ -43,8 +50,11 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	snap.CurrentLine = true
 	snap.MatchBrackets = true
 	snap.Highlight = m.highlight
-	snap.Marks = nil
+	if s.SyntaxStyles != nil {
+		snap.Highlight = s.SyntaxStyles.highlight
+	}
 	snap.CurrentMark = search.Match{}
+	snap.Marks = nil
 	if tab.Find != nil && tab.Find.Open {
 		snap.Marks = tab.Find.Session.Matches()
 		sel := tab.Doc.Selection()
@@ -52,6 +62,8 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 		if index := search.Index(snap.Marks, start, end); index >= 0 {
 			snap.CurrentMark = snap.Marks[index]
 		}
+	} else if !s.HideOccurrences {
+		snap.Marks = tab.Surface.occurrences.matches(tab.Doc)
 	}
 
 	view := tab.Surface.Box().Fill().Grow(1)
@@ -94,14 +106,21 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 // drag overwrite the editor's selection. Leaving the wrapper out of the
 // text-field role lets the editor's own hit be the one the text service sees.
 type EditorSurface struct {
-	OnScroll      func(gfx.ScrollEvent)
-	view          *codeeditor.Editor
-	handlers      ui.Handlers
-	drawFn        func(*ui.DrawContext)
-	wired         bool
-	pendingScroll *gfx.Point
-	resize        editorResize
-	status        statusCache
+	decorations                        components.CodeEditorDecorations
+	guideFirst, guideLast, guideColumn int
+	suggestion                         string
+	OnScroll                           func(gfx.ScrollEvent)
+	view                               *codeeditor.Editor
+	handlers                           ui.Handlers
+	drawFn                             func(*ui.DrawContext)
+	wired                              bool
+	pendingScroll                      *gfx.Point
+	resize                             editorResize
+	status                             statusCache
+	occurrences                        occurrenceCache
+	bookmarkLane                       bookmarkLane
+	spans                              []text.Span
+	extraCarets                        []components.CodeEditorCaret
 }
 
 // NewEditorSurface wraps view with handlers that forward to the editor.
@@ -176,6 +195,22 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 		selection := editor.Document.Selection()
 		snapshot.SelectionStart = editor.Document.ByteOffset(selection.Start)
 		snapshot.SelectionEnd = editor.Document.ByteOffset(selection.End)
+		if editor.Document.SelectionCount() > 1 {
+			s.spans = editor.Document.SelectionSpansInto(s.spans)
+			s.extraCarets = s.extraCarets[:0]
+			for _, span := range s.spans {
+				if span.Start == snapshot.SelectionStart && span.End == snapshot.SelectionEnd {
+					continue
+				}
+				offset := span.End
+				if snapshot.Caret < snapshot.SelectionEnd {
+					offset = span.Start
+				}
+				s.extraCarets = append(s.extraCarets, components.CodeEditorCaret{Offset: offset})
+			}
+			snapshot.SelectionRanges = s.spans
+			snapshot.ExtraCarets = s.extraCarets
+		}
 		snapshot.CompositionStart, snapshot.CompositionEnd = 0, 0
 		if composition, ok := editor.Document.Composition(); ok {
 			snapshot.CompositionStart = editor.Document.ByteOffset(composition.Start)
@@ -205,6 +240,15 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 		s.resize = editorResize{}
 	}
 	editor.Code.Paint(d.Canvas, *d.Theme, bounds, snapshot)
+	s.bookmarkRows(d, textStart)
+	s.drawGuide(d)
+	if caret, ok := editor.Code.CaretBounds(); ok && s.suggestion != "" {
+		caret.X += caret.Width
+		caret.Width = max(0, bounds.X+bounds.Width-caret.X-14)
+		d.Canvas.Clip(caret)
+		d.Canvas.Label(s.suggestion, caret, gfx.TextStyle{Mono: true, MonoFace: snapshot.MonoFace, Size: snapshot.FontSize, Color: d.Theme.MutedForeground})
+		d.Canvas.Unclip()
+	}
 	// Viva clamps offsets using the last painted document's dimensions.
 	if p := s.pendingScroll; p != nil {
 		s.pendingScroll = nil

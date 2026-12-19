@@ -22,6 +22,7 @@ type dialogState struct {
 	message    string
 	buttons    []dialogButton
 	choices    []uiw.SaveChoice
+	fields     []uiw.DialogField
 	keepDrafts func()
 }
 
@@ -83,12 +84,68 @@ func (a *App) showAbout() {
 // checked reports whether a menu item carries a check mark.
 func (a *App) checked(id string) bool {
 	switch id {
+	case "alwaysOnTop":
+		return a.alwaysOnTop
+	case "toggleMenu":
+		return !a.settings.HideMenu
+	case "toggleToolbar":
+		return a.settings.Toolbar.Visible
+	case "toggleStatus":
+		return !a.settings.HideStatus
+	case "toggleOccurrences":
+		return !a.settings.HideOccurrences
+	case "syntaxAuto":
+		return a.current() != nil && !a.current().langChosen
+	case "syntaxPlain":
+		return a.current() != nil && a.current().langChosen && a.current().lang == ""
+	case "toggleIndentGuides":
+		return a.settings.IndentGuides
+	case "toggleEOL":
+		return a.settings.ShowEOL
+	case "toggleWrapSymbols":
+		return a.settings.WrapSymbols
+	case "toggleColumnGuide":
+		return a.settings.ColumnGuide
+	case "toggleChangeHistory":
+		return a.settings.ChangeHistory
+	case "autoComplete":
+		return a.settings.AutoComplete
+	case "toggleFavorite":
+		return a.isFavorite()
+	case "toggleMonitor":
+		t := a.current()
+		return t != nil && t.monitor
+	case "toggleAutoReload":
+		t := a.current()
+		return t != nil && t.autoReload
+	case "toggleFollow":
+		t := a.current()
+		return t != nil && t.follow
+	case "toggleReadOnly":
+		t := a.current()
+		return t != nil && t.isReadOnly()
+	case "settingHardTabs":
+		return a.settings.HardTabs
+	case "settingDetectIndent":
+		return a.settings.DetectIndent
+	case "settingTrimTrailing":
+		return a.settings.TrimTrailingWhitespace
+	case "settingFinalNewline":
+		return a.settings.InsertFinalNewline
+	case "defaultEndingSystem":
+		return a.settings.DefaultLineEnding == "system"
+	case "defaultEndingLF":
+		return a.settings.DefaultLineEnding == "lf"
+	case "defaultEndingCRLF":
+		return a.settings.DefaultLineEnding == "crlf"
 	case "settingResume":
 		return a.settings.ResumeSession
 	case "settingBackup":
 		return a.settings.BackupOnSave
 	case "settingKeepUnsaved":
 		return a.settings.KeepUnsaved
+	case "toggleSide":
+		return a.side.shown
 	case "toggleWrap":
 		return a.settings.Wrap
 	case "toggleLineNumbers":

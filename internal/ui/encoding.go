@@ -9,9 +9,10 @@ import (
 
 type EncodingDialog struct {
 	choiceTree
-	Reopen     bool
-	canReopen  bool
-	reopenOnly bool
+	ForNewFiles bool
+	Reopen      bool
+	canReopen   bool
+	reopenOnly  bool
 }
 
 func NewEncodingDialog(current codec.Encoding, uses map[string]int, canReopen bool) *EncodingDialog {
@@ -33,6 +34,10 @@ func (d *EncodingDialog) ReopenOnly() { d.Reopen = true; d.reopenOnly = true }
 
 func (d *EncodingDialog) Draw(acts Actions) {
 	d.draw(acts, func() {
+		if d.ForNewFiles {
+			ui.Text(i18n.T("defaultEncodingHint")).FontSize(12)
+			return
+		}
 		ui.Row().FillWidth().Children(func() { ui.Radio(&d.Reopen, true, i18n.T("encodingReopen")).Disabled(!d.canReopen) })
 		ui.Row().FillWidth().Children(func() { ui.Radio(&d.Reopen, false, i18n.T("encodingConvert")).Disabled(d.reopenOnly) })
 	})

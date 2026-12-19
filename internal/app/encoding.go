@@ -10,19 +10,40 @@ import (
 
 func (a *App) openEncoding() {
 	t := a.current()
-	if t == nil || t.loading || (t.readOnly && !t.preview) || t.reloading {
+	if t == nil || t.loading || (t.isReadOnly() && !t.preview) || t.reloading {
 		return
 	}
+	a.showEncodingDialog(t)
+}
+
+func (a *App) openDefaultEncoding() { a.showEncodingDialog(nil) }
+
+func (a *App) encodingTitle() string {
+	if a.encodingDialog.ForNewFiles {
+		return toolTitle("settingDefaultEncoding")
+	}
+	return toolTitle("encodingTitle")
+}
+
+func (a *App) showEncodingDialog(t *tab) {
 	if a.encodingDialog != nil {
-		a.encodingWindow.raise()
-		return
+		if a.encodingTarget == t {
+			a.encodingWindow.raise()
+			return
+		}
+		a.closeEncoding()
 	}
 	a.encodingTarget = t
-	a.encodingDialog = uiw.NewEncodingDialog(t.enc, a.settings.EncodingUses, t.path != "")
-	if t.preview {
-		a.encodingDialog.ReopenOnly()
+	if t == nil {
+		a.encodingDialog = uiw.NewEncodingDialog(codec.Encoding(a.settings.DefaultEncoding), a.settings.EncodingUses, false)
+		a.encodingDialog.ForNewFiles = true
+	} else {
+		a.encodingDialog = uiw.NewEncodingDialog(t.enc, a.settings.EncodingUses, t.path != "")
+		if t.preview {
+			a.encodingDialog.ReopenOnly()
+		}
 	}
-	config := vapp.Config{Title: toolTitle("encodingTitle"), Width: 340, Height: 440, MinWidth: 310, MinHeight: 300}
+	config := vapp.Config{Title: a.encodingTitle(), Width: 340, Height: 440, MinWidth: 310, MinHeight: 300}
 	if !a.openTool(&a.encodingWindow, a.settings.EncodingWindow, config, a.encodingPage, a.closeEncoding) {
 		a.encodingDialog = nil
 		a.encodingTarget = nil
@@ -37,7 +58,7 @@ func (a *App) encodingPage() {
 		uiw.ToolWaiting(false)
 		return
 	}
-	a.encodingWindow.setTitle(toolTitle("encodingTitle"))
+	a.encodingWindow.setTitle(a.encodingTitle())
 	a.encodingDialog.Draw(a)
 }
 
@@ -54,11 +75,19 @@ func (a *App) closeEncoding() {
 
 func (a *App) applyEncoding() {
 	d, t := a.encodingDialog, a.current()
-	if d == nil || t == nil || t != a.encodingTarget || t.reloading {
+	if d == nil || !d.ForNewFiles && (t == nil || t != a.encodingTarget || t.reloading) {
 		return
 	}
 	name, ok := d.Choice()
 	if !ok {
+		return
+	}
+	if d.ForNewFiles {
+		next := a.settings
+		next.DefaultEncoding = name
+		if a.commitPreferences(next) {
+			a.closeEncoding()
+		}
 		return
 	}
 	enc := codec.Encoding(name)
@@ -106,7 +135,7 @@ func (a *App) rememberEncoding(enc codec.Encoding) {
 // Conversion changes the next save, never the buffer or disk bytes.
 func (a *App) SetEncoding(enc codec.Encoding) {
 	t := a.current()
-	if t == nil || t.loading || t.readOnly || t.reloading || t.enc == enc || !a.allowedEncoding(t, enc) {
+	if t == nil || t.loading || t.isReadOnly() || t.reloading || t.enc == enc || !a.allowedEncoding(t, enc) {
 		return
 	}
 	if err := codec.Check(t.doc.String(), enc); err != nil {

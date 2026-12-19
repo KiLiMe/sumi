@@ -33,9 +33,18 @@ type PaletteItem struct {
 // items it keeps under it.
 func paletteModal(s State, acts Actions) {
 	t := *ui.PageTheme()
-	ui.Modal(s.PaletteOpen, i18n.T("paletteTitle"), ui.ModalSpec{Width: 560}, func() {
+	title, placeholder := i18n.T("paletteTitle"), i18n.T("palettePlaceholder")
+	if s.PaletteTitle != "" {
+		title = i18n.T(s.PaletteTitle)
+		placeholder = title
+	}
+	if s.PaletteFileList != "" {
+		title, placeholder = i18n.T(s.PaletteFileList), i18n.T("fileListPlaceholder")
+		s.PaletteHint = i18n.T("fileListHint")
+	}
+	ui.Modal(s.PaletteOpen, title, ui.ModalSpec{Width: 560}, func() {
 		ui.Column().Gap(6).Children(func() {
-			field := ui.TextField(s.PaletteQuery, i18n.T("paletteTitle"), i18n.T("palettePlaceholder")).
+			field := ui.TextField(s.PaletteQuery, title, placeholder).
 				FillWidth().NavigationKeys().AutoFocus().
 				OnKey(func(ev gfx.KeyEvent) gfx.EventResult {
 					handled := gfx.EventResult{Handled: true, Repaint: true}
@@ -69,7 +78,7 @@ func paletteModal(s State, acts Actions) {
 						row := ui.ButtonBase(item.Title).FillWidth().Height(30).PadX(8).Radius(4).
 							Disabled(item.Disabled).Children(func() {
 							ui.Row().FillWidth().Items(ui.Center).Children(func() {
-								ui.Text(item.Title).FontSize(13).Color(t.Foreground).Grow(1).Ellipsis()
+								ui.Text(item.Title).FontSize(13).Color(t.Foreground).Grow(1).Ellipsis().EllipsisTooltip(true)
 								if item.Detail != "" {
 									ui.Text(item.Detail).FontSize(11).Color(t.MutedForeground)
 								}
@@ -86,7 +95,15 @@ func paletteModal(s State, acts Actions) {
 					}
 				})
 			}
-			if s.PaletteHint != "" {
+			if s.PaletteFileList != "" {
+				ui.Row().FillWidth().Items(ui.Center).Children(func() {
+					ui.Text(s.PaletteHint).FontSize(11).Color(t.MutedForeground).Grow(1).Ellipsis()
+					remove := ui.Button(i18n.T("removeListedFile")).Small().Outline().Disabled(len(s.PaletteItems) == 0)
+					if remove.Clicked() {
+						acts.Do("removeListedFile")
+					}
+				})
+			} else if s.PaletteHint != "" {
 				ui.Text(s.PaletteHint).FontSize(11).Color(t.MutedForeground)
 			}
 		})

@@ -2,9 +2,12 @@ package store
 
 import "encoding/json"
 
+const MaxRecentFiles = 32
+
 // Keep history private and independently removable. Runtime files are never
 // used to override preferences from the user's TOML document.
 type State struct {
+	Favorites      []string       `json:"favorites,omitempty"`
 	EncodingWindow WindowBounds   `json:"encodingWindow,omitzero"`
 	EncodingUses   map[string]int `json:"encodingUses,omitempty"`
 	SyntaxWindow   WindowBounds   `json:"syntaxWindow,omitzero"`
@@ -14,19 +17,23 @@ type State struct {
 	FontWindow     WindowBounds   `json:"fontWindow,omitzero"`
 }
 type History struct {
-	Find    []string `json:"find"`
-	Replace []string `json:"replace"`
+	RecentFiles []string `json:"recentFiles,omitempty"`
+	Find        []string `json:"find"`
+	Replace     []string `json:"replace"`
 }
 
 func (s Settings) State() State {
-	return State{EncodingWindow: s.EncodingWindow, EncodingUses: s.EncodingUses, SideWidth: s.SideWidth, FindWindow: s.FindWindow, FontWindow: s.SettingsWindow, SyntaxWindow: s.SyntaxWindow, SyntaxUses: s.SyntaxUses}
+	return State{Favorites: s.Favorites, EncodingWindow: s.EncodingWindow, EncodingUses: s.EncodingUses, SideWidth: s.SideWidth, FindWindow: s.FindWindow, FontWindow: s.SettingsWindow, SyntaxWindow: s.SyntaxWindow, SyntaxUses: s.SyntaxUses}
 }
-func (s Settings) History() History { return History{s.SearchFindHistory, s.SearchReplaceHistory} }
+func (s Settings) History() History {
+	return History{RecentFiles: s.RecentFiles, Find: s.SearchFindHistory, Replace: s.SearchReplaceHistory}
+}
 func (s *Settings) ReadState(data []byte) error {
 	state := s.State()
 	if err := json.Unmarshal(data, &state); err != nil {
 		return err
 	}
+	s.Favorites = state.Favorites
 	s.EncodingWindow, s.EncodingUses = state.EncodingWindow, state.EncodingUses
 	s.SyntaxWindow, s.SyntaxUses = state.SyntaxWindow, state.SyntaxUses
 	s.SideWidth = min(MaxSideWidth, max(MinSideWidth, state.SideWidth))
@@ -40,6 +47,7 @@ func (s *Settings) ReadHistory(data []byte) error {
 	if err := json.Unmarshal(data, &h); err != nil {
 		return err
 	}
+	s.RecentFiles = h.RecentFiles[:min(len(h.RecentFiles), MaxRecentFiles)]
 	s.SearchFindHistory = cleanHistory(h.Find)
 	s.SearchReplaceHistory = cleanHistory(h.Replace)
 	return nil

@@ -55,7 +55,7 @@ func TestReopenEncoding(t *testing.T) {
 	tab.doc.Insert("unsaved")
 	before := tab.doc.String()
 	main.Paint()
-	for _, key := range []string{"formatMenu", "encoding"} {
+	for _, key := range []string{"fileMenu", "encoding"} {
 		r, ok := findHit(main, i18n.T(key))
 		if !ok {
 			t.Fatal(key)

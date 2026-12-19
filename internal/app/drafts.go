@@ -202,7 +202,7 @@ func (a *App) putDraft(t *tab, e draft.Entry, value string) {
 // is copied once it holds still (draftIdle), and one that keeps changing is
 // copied every draftMax.
 func (a *App) trackDrafts() {
-	if !a.settings.KeepUnsaved {
+	if a.independent || !a.settings.KeepUnsaved {
 		return
 	}
 	now := time.Now()
@@ -240,7 +240,7 @@ func (a *App) trackDrafts() {
 
 // draftWanted tells whether the text of a tab is one to keep.
 func (a *App) draftWanted(t *tab) bool {
-	if !a.settings.KeepUnsaved || t.loading || t.readOnly || t.doc == nil {
+	if a.independent || !a.settings.KeepUnsaved || t.loading || t.readOnly || t.doc == nil {
 		return false
 	}
 	if !t.modified() {
@@ -397,6 +397,9 @@ func (a *App) clearDrafts() {
 
 // keepUnsavedChanged is what turning the setting over does.
 func (a *App) keepUnsavedChanged() {
+	if a.independent {
+		return
+	}
 	if !a.settings.KeepUnsaved {
 		a.clearDrafts()
 		return

@@ -12,6 +12,8 @@ const (
 	dragUnitRune = iota
 	dragUnitWord
 	dragUnitLine
+	dragUnitAltClick
+	dragUnitRectangle
 )
 
 // editorDrag is the state of a primary-button selection gesture in the
@@ -30,6 +32,18 @@ type editorDrag struct {
 // drags are taken by the code editor before this handler sees them.
 func (a *App) editorPointer(t *tab) func(gfx.PointerEvent) gfx.EventResult {
 	return func(ev gfx.PointerEvent) gfx.EventResult {
+		if !t.loading && ev.Kind == gfx.PointerDown && ev.Button == gfx.PointerButtonPrimary && t.surface != nil {
+			if line, ok := t.surface.FoldAt(ev.X, ev.Y); ok {
+				t.toggleFoldAt(line)
+				a.takeFocus()
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
+			if line, ok := t.surface.BookmarkAt(ev.X, ev.Y); ok {
+				t.toggleBookmarkAt(line)
+				a.takeFocus()
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
+		}
 		if t.readOnly || t.loading || t.doc == nil || t.view == nil {
 			return gfx.EventResult{}
 		}
@@ -84,6 +98,11 @@ func (t *tab) indexAt(x, y float32) (int, bool) {
 // service does; Shift extends from the fixed end of the current selection.
 func (t *tab) beginDrag(index, clicks int, modifiers gfx.Modifiers) {
 	t.drag = editorDrag{active: true, anchor: index}
+	if modifiers&gfx.ModifierAlt != 0 {
+		t.drag.unit = dragUnitAltClick
+		t.doc.AddSelection(text.Range{Start: index, End: index})
+		return
+	}
 	value := t.doc.String()
 	if clicks <= 1 && modifiers&gfx.ModifierShift != 0 {
 		selection := t.doc.Selection()
@@ -121,6 +140,14 @@ func (t *tab) blankRange(value string, r text.Range) bool {
 
 // extendDrag moves the live end of the gesture to index.
 func (t *tab) extendDrag(index int) {
+	if t.drag.unit == dragUnitAltClick && index == t.drag.anchor {
+		return
+	}
+	if t.drag.unit == dragUnitAltClick || t.drag.unit == dragUnitRectangle {
+		t.drag.unit = dragUnitRectangle
+		selectRectangle(t.doc, t.drag.anchor, index, t.view.Snapshot.TabWidth)
+		return
+	}
 	if t.drag.unit == dragUnitRune {
 		t.doc.SetSelection(text.Range{Start: t.drag.anchor, End: index})
 		return

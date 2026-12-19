@@ -36,6 +36,17 @@ func (a *App) readPreferences() error {
 	if err != nil {
 		return err
 	}
+	if a.independent {
+		// Only the primary process owns migration and runtime data.
+		if !exists {
+			return nil
+		}
+		next, err := store.ParseConfig(data, a.settings)
+		if err == nil {
+			a.settings, a.configSource = next, data
+		}
+		return err
+	}
 	if !exists {
 		legacy, ok, err := sys.ReadConfig(a.configPath("settings.json"))
 		if err != nil {
@@ -95,7 +106,7 @@ func (a *App) readPreferences() error {
 }
 
 func (a *App) writeRuntime(name string, value any) error {
-	if a.settingsFile == "" {
+	if a.independent || a.settingsFile == "" {
 		return nil
 	}
 	data, err := json.MarshalIndent(value, "", "  ")
@@ -199,7 +210,7 @@ func (a *App) applyPreferences(next store.Settings) {
 	if next.Language != before.Language {
 		i18n.SetLocale(next.Language)
 	}
-	if next.TabSize != before.TabSize {
+	if next.TabSize != before.TabSize || next.HardTabs != before.HardTabs || next.DetectIndent != before.DetectIndent {
 		for _, t := range a.tabs {
 			a.applyCode(t)
 		}

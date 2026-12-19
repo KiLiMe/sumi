@@ -28,18 +28,27 @@ import (
 // tab is one file the window shows: where it is, what it is called, the
 // text, and the editor state over it.
 type tab struct {
-	key       string
-	lastVisit uint64
-	path      string
-	title     string
-	doc       *text.Editor
-	view      *codeeditor.Editor
-	surface   *uiw.EditorSurface
-	readOnly  bool
-	preview   bool
+	changes    changeHistory
+	completion completion
+	key        string
+	lastVisit  uint64
+	path       string
+	title      string
+	doc        *text.Editor
+	view       *codeeditor.Editor
+	surface    *uiw.EditorSurface
+	folds      tabFolds
+	readOnly   bool // Required by the loader or document format.
+	locked     bool // A user lock keeps navigation and draft recovery available.
+	indent     indentStyle
+	preview    bool
+	bookmarks  bookmarkSet
 	// drag is the primary-button selection gesture in the editor.
 	drag           editorDrag
 	reloading      bool
+	monitor        bool
+	follow         bool
+	autoReload     bool
 	pendingSession *session.File
 
 	// enc is the encoding the file is read and written in.
@@ -101,6 +110,8 @@ type tab struct {
 	draftFirstAt  time.Time
 }
 
+func (t *tab) isReadOnly() bool { return t.readOnly || t.locked }
+
 // modified tells whether the tab differs from its file, in the text or in
 // the way it is written.
 func (t *tab) modified() bool {
@@ -115,6 +126,10 @@ func (t *tab) modified() bool {
 
 // markSaved records the text the file now holds as the clean one.
 func (t *tab) markSaved() {
+	if t.changes.lines != nil {
+		t.syncChanges()
+		t.changes.clean()
+	}
 	textValue := t.doc.String()
 	t.savedEnding = t.ending
 	t.recovered = false
@@ -169,6 +184,9 @@ func (a *App) openInspected(path string, info fs.FileInfo, statErr error, option
 	}
 	for i, t := range a.tabs {
 		if t.path != "" && samePath(t.path, path) {
+			if !options.restoring && !t.loading && !t.preview {
+				a.rememberFile(path)
+			}
 			a.activate(i)
 			a.redraw()
 			return i
@@ -185,12 +203,15 @@ func (a *App) openInspected(path string, info fs.FileInfo, statErr error, option
 	if large {
 		// Only the sample is resident here. Check it before creating a loading tab.
 		if !codec.BinaryInput(data, options.preferred) {
-			a.openLater(path, options.preferred)
+			a.openLater(path, options)
 			return a.active
 		}
 	} else if doc, err := decodeFile(data, options.preferred, false); err == nil {
 		a.message = ""
 		a.place(path, doc)
+		if !options.restoring {
+			a.rememberFile(path)
+		}
 		a.redraw()
 		return a.active
 	}
@@ -224,7 +245,8 @@ func (a *App) place(path string, doc codec.Decoded) *tab {
 // newEditor makes the text of a tab with edit tracking on.
 func newEditor(textValue string) *text.Editor {
 	d := text.NewEditor(textValue)
-	d.TrackEdits()
+	// Undo may replay a batch created before the first bookmark was set.
+	d.TrackLineEdits()
 	d.SetSelection(text.Range{})
 	return d
 }
@@ -233,6 +255,9 @@ func newEditor(textValue string) *text.Editor {
 func (a *App) setDoc(t *tab, d *text.Editor) {
 	t.cancelCount()
 	t.stats = nil
+	t.bookmarks = bookmarkSet{}
+	t.changes = changeHistory{}
+	t.completion = completion{}
 	t.doc = d
 	if t.view == nil {
 		t.view = a.makeEditorView(t)
@@ -244,13 +269,24 @@ func (a *App) setDoc(t *tab, d *text.Editor) {
 
 // newTab makes a tab of a text, with the options of the settings.
 func (a *App) newTab(path, title string, doc codec.Decoded) *tab {
+	if doc.Encoding == "" && path == "" {
+		doc.Encoding = codec.Encoding(a.settings.DefaultEncoding)
+	}
 	if doc.Encoding == "" {
 		doc.Encoding = codec.UTF8
 	}
 	textValue, ending := normalizeText(doc.Text)
-	if path == "" && runtime.GOOS == "windows" {
-		// A new file on Windows is written the way Notepad writes it.
-		ending = "\r\n"
+	if path == "" {
+		switch a.settings.DefaultLineEnding {
+		case "crlf":
+			ending = "\r\n"
+		case "lf":
+			ending = "\n"
+		default:
+			if runtime.GOOS == "windows" {
+				ending = "\r\n"
+			}
+		}
 	}
 	t := &tab{
 		key: a.newKey(), path: path, title: title,
@@ -279,11 +315,21 @@ func (a *App) editorKey(t *tab) func(gfx.KeyEvent) gfx.EventResult {
 		if t.readOnly || ev.Release {
 			return gfx.EventResult{}
 		}
-		if command, ok := components.CodeEditorCommandForKey(ev); ok && command.Apply(t.doc) {
+		if a.settings.AutoComplete && t.completionKey(ev) {
 			return gfx.EventResult{Handled: true, Repaint: true}
 		}
-		if ev.Key == gfx.KeyEnter && ev.Modifiers&(gfx.ModifierControl|gfx.ModifierMeta|gfx.ModifierAlt) == 0 {
+		if ev.Key == gfx.KeyEscape && t.doc.ClearSecondarySelections() {
+			t.drag = editorDrag{}
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
+		if command, ok := components.CodeEditorCommandForKey(ev); !t.locked && ok && command.Apply(t.doc) {
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
+		if !t.locked && ev.Key == gfx.KeyEnter && ev.Modifiers&(gfx.ModifierControl|gfx.ModifierMeta|gfx.ModifierAlt) == 0 {
 			options, _ := t.doc.Code()
+			if t.doc.SelectionCount() > 1 {
+				options.AutoIndent = false
+			}
 			t.doc.InsertNewlineCode(options)
 			return gfx.EventResult{Handled: true, Repaint: true}
 		}
@@ -302,9 +348,20 @@ func (a *App) editorKey(t *tab) func(gfx.KeyEvent) gfx.EventResult {
 // the text service, the keys and the pointer to the app.
 func (a *App) makeEditorView(t *tab) *codeeditor.Editor {
 	v := codeeditor.New(t.doc)
+	indentSuspended := false
 	v.Text = func(window.TextInputContext) *window.TextInput {
-		if t.readOnly || t.drag.active {
+		if t.isReadOnly() || t.drag.active {
 			return nil
+		}
+		// Native Enter bypasses editorKey. Viva's auto-indent edits only the
+		// primary range, while a plain newline goes to every selection.
+		if options, ok := t.doc.Code(); ok {
+			multi := t.doc.SelectionCount() > 1
+			if multi && options.AutoIndent || !multi && indentSuspended {
+				indentSuspended = multi
+				options.AutoIndent = !multi
+				t.doc.SetCode(options)
+			}
 		}
 		return &window.TextInput{Editor: t.doc, HideNativeOverlays: true}
 	}
@@ -365,6 +422,7 @@ func (a *App) saveAs(t *tab) bool {
 		return false
 	}
 	t.path = path
+	a.rememberFile(path)
 	a.stamp(t)
 	t.title = filepath.Base(path)
 	if !t.langChosen {
@@ -404,7 +462,17 @@ func (a *App) writeTab(t *tab, path string) bool {
 	if t.preview {
 		return false
 	}
-	value := withEnding(t.doc.String(), t.ending)
+	editable := !t.isReadOnly()
+	clean, edits, options := planSaveCleanup(t.doc, editable && a.settings.TrimTrailingWhitespace, editable && a.settings.InsertFinalNewline)
+	if err := t.doc.ValidateReplaceRanges(edits, options); err != nil {
+		if errors.Is(err, text.ErrUndoBudget) {
+			a.sayError(i18n.T("cleanupTooLarge"))
+		} else {
+			a.sayError(err.Error())
+		}
+		return false
+	}
+	value := withEnding(clean, t.ending)
 	config := a.settingsFile != "" && samePath(path, a.settingsFile)
 	var next store.Settings
 	if config {
@@ -428,6 +496,14 @@ func (a *App) writeTab(t *tab, path string) bool {
 		}
 		a.sayError(i18n.F("saveFailed", map[string]any{"path": path}) + " — " + detail.Error())
 		return false
+	}
+	// The synchronous write leaves the validated editor state unchanged.
+	if err := t.doc.ReplaceRangesWith(edits, options); err != nil {
+		a.transformError(err)
+		return false
+	}
+	if a.settings.ChangeHistory {
+		t.syncChanges()
 	}
 	t.markSaved()
 	a.forgetDraft(t)
@@ -541,6 +617,9 @@ func (a *App) removeTab(t *tab) {
 	a.forgetDraft(t)
 	a.rememberClosed(t)
 	a.tabs = slices.Delete(a.tabs, i, i+1)
+	if t.monitor {
+		a.syncMonitor()
+	}
 	if i < a.active {
 		a.active--
 	}
@@ -742,7 +821,11 @@ func (a *App) reloadSaid(t *tab) {
 // asked about unsaved changes first.
 func (a *App) reload(t *tab) bool { return a.reloadAs(t, t.savedEnc.Preferred(), false) }
 func (a *App) reloadAs(t *tab, as codec.Encoding, explicit bool) bool {
-	if t.path == "" || t.reloading || !a.isOpen(t) {
+	return a.readReload(t, as, explicit, false)
+}
+
+func (a *App) readReload(t *tab, as codec.Encoding, explicit, automatic bool) bool {
+	if t.path == "" || t.loading || t.reloading || !a.isOpen(t) {
 		return false
 	}
 	st, err := sys.Stat(t.path)
@@ -763,7 +846,7 @@ func (a *App) reloadAs(t *tab, as codec.Encoding, explicit bool) bool {
 		t.reloading = true
 		a.queueRead(pendingRead{
 			tab: t, path: t.path, version: version, reload: true, as: as, explicit: explicit,
-			disk: st, original: t.stamp, enc: t.enc, ending: t.ending,
+			disk: st, original: t.stamp, enc: t.enc, ending: t.ending, automatic: automatic,
 		})
 		return false
 	}
@@ -776,7 +859,11 @@ func (a *App) reloadAs(t *tab, as codec.Encoding, explicit bool) bool {
 		a.encodingError(as)
 		return false
 	}
-	a.put(t, doc)
+	if current, err := sys.Stat(t.path); err != nil || current != st {
+		a.say(i18n.F("openFailed", map[string]any{"path": t.path}))
+		return false
+	}
+	a.putReload(t, doc, st, automatic)
 	if a.settingsFile != "" && samePath(t.path, a.settingsFile) {
 		next, err := store.ParseConfig(data, a.settings)
 		if err != nil {

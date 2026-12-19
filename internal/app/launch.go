@@ -9,11 +9,17 @@ import (
 
 	vapp "github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/app/singleinstance"
+
+	"sumi/internal/i18n"
+	"sumi/internal/sys"
 )
 
 // claimInstance keeps the application to one running copy per user. A later
 // launch hands its arguments to the running copy and exits.
 func (a *App) claimInstance() (claim *singleinstance.Instance, primary bool) {
+	if a.independent {
+		return nil, true
+	}
 	claim, primary, err := singleinstance.SingleInstance("com.sumi.desktop", os.Args[1:], func(launch singleinstance.Launch) {
 		a.receiveLaunch(launch.Args)
 	})
@@ -93,4 +99,32 @@ func (a *App) setDelivery(d *vapp.Delivery) {
 	a.launchMu.Lock()
 	a.delivery = d
 	a.launchMu.Unlock()
+}
+
+const independentFlag = "--sumi-independent"
+
+func independentLaunch(args []string) bool {
+	return (len(args) == 1 || len(args) == 2 && filepath.IsAbs(args[1])) && args[0] == independentFlag
+}
+
+var startWindowProcess = sys.StartSelf
+
+func (a *App) openNewWindow() {
+	t := a.current()
+	if t == nil || t.path == "" {
+		return
+	}
+	path, err := filepath.Abs(t.path)
+	if err != nil {
+		a.sayError(err.Error())
+		return
+	}
+	info, err := sys.Inspect(path)
+	if err != nil || !info.Mode().IsRegular() {
+		a.sayError(i18n.F("openFailed", map[string]any{"path": path}))
+		return
+	}
+	if err := startWindowProcess(independentFlag, path); err != nil {
+		a.sayError(err.Error())
+	}
 }

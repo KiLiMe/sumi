@@ -54,12 +54,14 @@ func (a *App) prepareRead(path string, size int64) (data []byte, large, ok bool)
 // pendingRead is a file waiting to be read: the tab it goes in, and the
 // version of the text the tab held when it was queued.
 type pendingRead struct {
+	remember       bool
 	tab            *tab
 	version        uint64
 	path           string
 	reload         bool
 	as             codec.Encoding
 	explicit       bool
+	automatic      bool
 	disk, original sys.Stamp
 	enc            codec.Encoding
 	ending         string
@@ -67,13 +69,13 @@ type pendingRead struct {
 
 // openLater shows the tab at once and hands its file to the reader, so that
 // the window stays alive while a large file comes in.
-func (a *App) openLater(path string, preferred codec.Encoding) {
+func (a *App) openLater(path string, options openOptions) {
 	t := a.place(path, codec.Decoded{})
 	t.loading = true
 	t.readOnly = true
 	a.message = ""
 	a.redraw()
-	a.queueRead(pendingRead{tab: t, path: t.path, as: preferred, version: t.doc.TrackEdits()})
+	a.queueRead(pendingRead{tab: t, path: t.path, as: options.preferred, remember: !options.restoring, version: t.doc.TrackEdits()})
 }
 
 func (a *App) queueRead(r pendingRead) {
@@ -113,13 +115,26 @@ func decodeFile(data []byte, as codec.Encoding, reload bool) (codec.Decoded, err
 // readFile reads the file of head off the thread that draws, and hands the
 // text back to the window thread.
 func (a *App) readFile(head pendingRead) {
+	delivery := a.delivery
 	go func() {
 		data, err := sys.ReadBytes(head.path)
 		var doc codec.Decoded
 		if err == nil {
 			doc, err = decodeFile(data, head.as, head.reload)
 		}
-		a.post(func() { a.finishRead(head, doc, err) })
+		if delivery == nil {
+			a.finishRead(head, doc, err)
+			return
+		}
+		// A full delivery queue must never move a buffer swap onto the reader.
+		// Reads are serialized, so each completion owns its slot until consumed.
+		slot := delivery.NewLatest()
+		delivery.PostLatest(slot, func() {
+			slot.Release()
+			if !a.closing {
+				a.finishRead(head, doc, err)
+			}
+		})
 	}()
 }
 
@@ -139,7 +154,11 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 	}
 	if r.reload {
 		t.reloading = false
-		if t.path != r.path || t.doc.TrackEdits() != version || t.stamp != r.original || t.enc != r.enc || t.ending != r.ending {
+		stale := t.path != r.path || t.doc.TrackEdits() != version || t.stamp != r.original || t.enc != r.enc || t.ending != r.ending
+		if stale || (r.automatic && (a.closing || !t.autoReload || t.modified())) {
+			if r.automatic {
+				t.notified = sys.Stamp{}
+			}
 			return
 		}
 		if err == codec.ErrBinary {
@@ -154,7 +173,7 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 			a.say(i18n.F("openFailed", map[string]any{"path": r.path}))
 			return
 		}
-		a.put(t, doc)
+		a.putReload(t, doc, r.disk, r.automatic)
 		if r.explicit {
 			a.rememberEncoding(r.as)
 		}
@@ -186,6 +205,9 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 		return
 	}
 	a.put(t, doc)
+	if r.remember {
+		a.rememberFile(t.path)
+	}
 	t.loading = false
 	if f := t.pendingSession; f != nil {
 		t.pendingSession = nil
@@ -198,6 +220,12 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 // put puts a text read from the file of t into the tab: the text, the scheme,
 // the encoding and the ending, and the stamp it had when it was read.
 func (a *App) put(t *tab, doc codec.Decoded) {
+	st, _ := sys.Stat(t.path)
+	a.putReload(t, doc, st, false)
+}
+
+func (a *App) putReload(t *tab, doc codec.Decoded, st sys.Stamp, automatic bool) {
+	selection := t.doc.Selection()
 	a.forgetDraft(t)
 	t.preview = false
 	textValue, ending := normalizeText(doc.Text)
@@ -211,7 +239,16 @@ func (a *App) put(t *tab, doc codec.Decoded) {
 	t.encDirty = false
 	a.longLine(t, textValue)
 	t.markSaved()
-	a.stamp(t)
+	// A later stat could acknowledge a write that arrived during layout.
+	t.stamp, t.notified, t.missing = st, sys.Stamp{}, false
+	if t.follow {
+		t.followEnd()
+	} else if automatic {
+		selection.Start = min(selection.Start, t.doc.RuneCount())
+		selection.End = min(selection.End, t.doc.RuneCount())
+		t.doc.SetSelection(selection)
+		t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
+	}
 }
 
 // longestLine is the length in bytes of the longest line of text.
@@ -253,6 +290,7 @@ func (a *App) longLine(t *tab, text string) {
 // text is one whose line is too long for that, in which case the scheme is
 // only what the bar and the menus name and the text stays plain.
 func (a *App) setTabLanguage(t *tab, l *languages.Language) {
+	t.completion = completion{}
 	t.lang = ""
 	if l != nil {
 		t.lang = l.Name
@@ -261,7 +299,7 @@ func (a *App) setTabLanguage(t *tab, l *languages.Language) {
 }
 
 // applyCode gives the tab's editor the code editing options of its scheme
-// and the tab width of the settings.
+// and the indentation style of the file.
 func (a *App) applyCode(t *tab) {
 	if t.doc == nil {
 		return
@@ -280,9 +318,10 @@ func (a *App) applyCode(t *tab) {
 			indentAfter += ":"
 		}
 	}
+	t.indent = t.detectIndent(a.settings)
 	t.doc.SetCode(text.CodeOptions{
-		TabWidth:    a.settings.TabSize,
-		HardTabs:    false,
+		TabWidth:    t.tabWidth(a.settings),
+		HardTabs:    t.indent.hard,
 		AutoIndent:  true,
 		AutoClose:   true,
 		IndentAfter: indentAfter,

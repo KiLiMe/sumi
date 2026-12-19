@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"strconv"
+	"strings"
+
 	"sumi/internal/action"
 	"sumi/internal/i18n"
 
@@ -21,10 +24,31 @@ func menuBar(m *Model, s State, acts Actions) {
 	t := *ui.PageTheme()
 	var measure gfx.Canvas
 	x := menuBarPadX
+	clear(m.menuRects)
+	limit := ui.PageBounds().Width - menuBarPadX
+	widths := make([]float32, len(action.Groups))
+	total := x
+	for i, g := range action.Groups {
+		widths[i] = measure.TextWidthWeight(i18n.T(string(g)+"Menu"), t.Metrics.FontSizeM, gfx.WeightMedium) + 2*menuLabelPad
+		total += widths[i]
+	}
+	count := len(action.Groups)
+	if total > limit {
+		for count > 0 && total+32 > limit {
+			count--
+			total -= widths[count]
+		}
+	}
+	for i := count; i < len(action.Groups); i++ {
+		m.menuOpen[i] = false
+	}
+	if count == len(action.Groups) {
+		m.menuOpen[count] = false
+	}
 	ui.Row().FillWidth().Height(menuBarHeight).PadX(menuBarPadX).Gap(0).Items(ui.Center).Background(t.Card).Children(func() {
-		for i, g := range action.Groups {
+		for i, g := range action.Groups[:count] {
 			label := i18n.T(string(g) + "Menu")
-			width := measure.TextWidthWeight(label, t.Metrics.FontSizeM, gfx.WeightMedium) + 2*menuLabelPad
+			width := widths[i]
 			trigger := ui.Button(label).Text().PadX(4).MinWidth(0).Width(width).Height(menuBarHeight)
 			m.menuRects[i] = gfx.Rect{X: x, Y: 0, Width: width, Height: menuBarHeight}
 			x += width
@@ -37,6 +61,19 @@ func menuBar(m *Model, s State, acts Actions) {
 			}
 			ui.Menu(trigger, &m.menuOpen[i], func(menu *ui.MenuItems) {
 				groupItems(menu, g, s, acts)
+			})
+		}
+		if count < len(action.Groups) {
+			i := len(action.Groups)
+			trigger := ui.Button("»").Text().MinWidth(0).Width(32).Height(menuBarHeight).Tooltip(i18n.T("more"))
+			m.menuRects[i] = gfx.Rect{X: x, Width: 32, Height: menuBarHeight}
+			if trigger.Clicked() {
+				m.openMenu(i)
+			}
+			ui.Menu(trigger, &m.menuOpen[i], func(menu *ui.MenuItems) {
+				for _, g := range action.Groups[count:] {
+					menu.Sub(i18n.T(string(g)+"Menu"), func(sub *ui.MenuItems) { groupItems(sub, g, s, acts) })
+				}
 			})
 		}
 	})
@@ -96,8 +133,42 @@ func (m *Model) openMenu(index int) {
 // groupItems declares the menu of one group: the catalog's actions in
 // catalog order, then the choices the catalog cannot carry.
 func groupItems(menu *ui.MenuItems, g action.Group, s State, acts Actions) {
+	menu.RowHeight(25)
 	items := action.In(g)
+	// A tall popup overlaps its own triggers. Keep the tail accessible in short windows.
+	budget := max(4, int((ui.PageBounds().Height-60)/26))
+	if g == action.GroupSettings {
+		budget -= 2
+	}
+	if g == action.GroupTab {
+		budget--
+	}
+	groupedItems(menu, items, budget, s, acts)
+	if g == action.GroupSyntax {
+		if ui.PageBounds().Height < 390 {
+			menu.Sub(i18n.T("syntaxGroups"), func(sub *ui.MenuItems) { syntaxMenus(sub, s, acts) })
+		} else {
+			syntaxMenus(menu, s, acts)
+		}
+	}
+	if g == action.GroupTab && len(s.Tabs) > 0 {
+		menu.Sub(i18n.T("windowList"), func(list *ui.MenuItems) {
+			for i, tab := range s.Tabs {
+				if list.Item(strconv.Itoa(i+1) + "  " + tab.Title).Chosen(i == s.Active).Clicked() {
+					acts.SelectTab(i)
+				}
+			}
+		})
+	}
+}
+
+func groupedItems(menu *ui.MenuItems, items []action.Action, budget int, s State, acts Actions) {
 	for len(items) > 0 {
+		if budget == 1 && len(items) > 1 && (items[0].Submenu == "" || items[0].Submenu != items[len(items)-1].Submenu) {
+			menu.Sub(i18n.T("more"), func(sub *ui.MenuItems) { groupedItems(sub, items, len(items), s, acts) })
+			return
+		}
+		budget--
 		act := items[0]
 		if act.Separator {
 			menu.Separator()
@@ -159,4 +230,34 @@ func menuAction(menu *ui.MenuItems, act action.Action, s State, acts Actions) {
 	if item.Clicked() {
 		acts.Do(act.ID)
 	}
+}
+
+func syntaxMenus(menu *ui.MenuItems, s State, acts Actions) {
+	tab, ok := activeTab(s)
+	if !ok || tab.Loading {
+		return
+	}
+	group := func(key string, names []string) {
+		if len(names) == 0 {
+			return
+		}
+		menu.Sub(i18n.T(key), func(sub *ui.MenuItems) {
+			sub.RowHeight(25)
+			for _, name := range names {
+				if sub.Item(name).Chosen(name == tab.Language).Clicked() {
+					acts.Do("language:" + name)
+				}
+			}
+		})
+	}
+	if s.SyntaxGroups != nil {
+		common, recent := s.SyntaxGroups()
+		group("syntaxRecent", recent)
+		group("syntaxCommon", common)
+	}
+	group("syntaxProgramming", strings.Fields("C C++ C# Dart Go Java Kotlin R Rust Scala Swift Zig"))
+	group("syntaxWeb", strings.Fields("CSS GraphQL HTML JavaScript PHP TypeScript"))
+	group("syntaxMarkup", strings.Fields("Diff Markdown XML"))
+	group("syntaxData", strings.Fields("HCL INI JSON Nix Protobuf SQL TOML YAML"))
+	group("syntaxScript", strings.Fields("Dockerfile Lua Makefile Python Ruby Shell"))
 }
