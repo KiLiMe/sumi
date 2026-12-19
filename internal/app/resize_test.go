@@ -43,38 +43,40 @@ func BenchmarkResize(b *testing.B) {
 	}
 }
 
-func TestResizeSettlesAtFinalWidth(t *testing.T) {
-	a := testApp(t)
-	a.settings.Wrap = true
-	tab := a.place("sample.txt", codec.Decoded{Text: strings.Repeat(strings.Repeat("a", 96)+"\n", 2000)})
-	defer tab.cancelCount()
-	d := openTest(t, a)
-	before := tab.view.Code.MaxScrollY()
-	for _, w := range []int{840, 700, 520} {
-		if err := d.Resize(w, 600); err != nil {
-			t.Fatal(err)
-		}
-		if err := d.Advance(30 * time.Millisecond); err != nil {
-			t.Fatal(err)
+func firstWrappedRowBytes(t *testing.T, s *headless.Session, line string) int {
+	t.Helper()
+	for _, label := range s.Snapshot().Labels {
+		if len(label.Runs) > 0 && len(label.Value) > 12 && strings.HasPrefix(line, label.Value) {
+			return len(label.Value)
 		}
 	}
-	if got := tab.view.Code.MaxScrollY(); got != before {
-		t.Fatalf("unexpected reflow during resize: %v -> %v", before, got)
-	}
-	if err := d.Advance(70 * time.Millisecond); err != nil {
-		t.Fatal(err)
-	}
-	if got := tab.view.Code.MaxScrollY(); got <= before {
-		t.Fatalf("missing final reflow: %v -> %v", before, got)
-	}
-	if err := d.Resize(900, 600); err != nil {
-		t.Fatal(err)
-	}
-	if err := d.Advance(100 * time.Millisecond); err != nil {
-		t.Fatal(err)
-	}
-	if got := tab.view.Code.MaxScrollY(); got != before {
-		t.Fatalf("wrong restored layout: %v, want %v", got, before)
+	t.Fatal("no visible editor row")
+	return 0
+}
+
+func TestOrdinaryWrapFollowsEveryResize(t *testing.T) {
+	for _, unit := range []string{"a", "中文", "a中"} {
+		t.Run(unit, func(t *testing.T) {
+			a := testApp(t)
+			a.settings.Wrap = true
+			line := strings.Repeat(unit, 240) + "\n"
+			const size = 256 << 10
+			text := strings.Repeat(line, size/len(line)) + strings.Repeat("a", size%len(line))
+			tab := a.place("ordinary.txt", codec.Decoded{Text: text})
+			defer tab.cancelCount()
+			s := openResizeSession(t, a, 1)
+			last := 0
+			for _, w := range []int{840, 760, 680, 600, 520} {
+				if err := s.Resize(w, 600); err != nil {
+					t.Fatal(err)
+				}
+				n := firstWrappedRowBytes(t, s, line)
+				if last != 0 && n >= last {
+					t.Fatalf("width %d: first row length %d after %d", w, n, last)
+				}
+				last = n
+			}
+		})
 	}
 }
 
@@ -135,44 +137,51 @@ func openResizeSession(t *testing.T, a *App, scale float64) *headless.Session {
 }
 
 func TestMediumWrapResizeBurst(t *testing.T) {
-	a := testApp(t)
-	a.settings.Wrap = true
-	tab := a.place("medium.txt", codec.Decoded{Text: strings.Repeat(strings.Repeat("a", 180)+"\n", 600)})
-	defer tab.cancelCount()
-	d := openResizeSession(t, a, 1)
-	resize := func(w int) {
-		t.Helper()
-		if err := d.Resize(w, 600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	advance := func(ms int) {
-		t.Helper()
-		if err := d.Advance(time.Duration(ms) * time.Millisecond); err != nil {
-			t.Fatal(err)
-		}
-	}
-	code := &tab.view.Code
-	initial := code.MaxScrollY()
-	resize(600)
-	first := code.MaxScrollY()
-	if first <= initial {
-		t.Fatalf("single resize did not reflow: %v -> %v", initial, first)
-	}
-	for _, w := range []int{560, 500, 440, 380} {
-		advance(25)
-		resize(w)
-		if got := code.MaxScrollY(); got != first {
-			t.Fatalf("reflow at width %d during drag: %v -> %v", w, first, got)
-		}
-	}
-	advance(90)
-	if got := code.MaxScrollY(); got <= first {
-		t.Fatalf("missing final reflow: %v -> %v", first, got)
-	}
-	resize(900)
-	if got := code.MaxScrollY(); got != initial {
-		t.Fatalf("restored layout: %v, want %v", got, initial)
+	for _, tc := range []struct {
+		name string
+		size int
+	}{{"over256KiB", (256 << 10) + 1}, {"oneMiB", 1 << 20}} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := testApp(t)
+			a.settings.Wrap = true
+			line := strings.Repeat("a", 300) + "\n"
+			text := strings.Repeat(line, tc.size/len(line)) + strings.Repeat("a", tc.size%len(line))
+			tab := a.place("medium.txt", codec.Decoded{Text: text})
+			defer tab.cancelCount()
+			s := openResizeSession(t, a, 1)
+			resize := func(width int) int {
+				t.Helper()
+				if err := s.Resize(width, 600); err != nil {
+					t.Fatal(err)
+				}
+				return firstWrappedRowBytes(t, s, line)
+			}
+			advance := func(ms int) {
+				t.Helper()
+				if err := s.Advance(time.Duration(ms) * time.Millisecond); err != nil {
+					t.Fatal(err)
+				}
+			}
+			first := resize(820)
+			for _, width := range []int{760, 680, 600} {
+				advance(15)
+				if got := resize(width); got != first {
+					t.Fatalf("early reflow at %d: %v -> %v", width, first, got)
+				}
+			}
+			advance(6)
+			second := firstWrappedRowBytes(t, s, line)
+			if second >= first {
+				t.Fatal("continuous resize starved reflow")
+			}
+			if got := resize(520); got != second {
+				t.Fatal("second burst was not throttled")
+			}
+			advance(55)
+			if firstWrappedRowBytes(t, s, line) >= second {
+				t.Fatal("missing final reflow")
+			}
+		})
 	}
 }
 
@@ -217,4 +226,31 @@ func TestToolbarResizeReusesBitmaps(t *testing.T) {
 		}
 	}
 	t.Fatal("missing toolbar button")
+}
+
+func TestWrapReflowWaitsForVerticalDragToStop(t *testing.T) {
+	a := testApp(t)
+	a.settings.Wrap = true
+	text := strings.Repeat(strings.Repeat("a", 96)+"\n", 12000)[:(1<<20)+1]
+	tab := a.place("large.txt", codec.Decoded{Text: text})
+	defer tab.cancelCount()
+	s := openResizeSession(t, a, 1)
+	initialScroll := tab.view.Code.MaxScrollY()
+	for _, h := range []int{600, 580, 560, 600} {
+		if err := s.Resize(520, h); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Advance(100 * time.Millisecond); err != nil {
+			t.Fatal(err)
+		}
+		if tab.view.Code.MaxScrollY() > initialScroll+100 {
+			t.Fatal("reflow during vertical drag")
+		}
+	}
+	if err := s.Advance(100 * time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if tab.view.Code.MaxScrollY() <= initialScroll+100 {
+		t.Fatal("missing reflow after drag")
+	}
 }

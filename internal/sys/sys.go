@@ -10,12 +10,22 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
 	"sumi/internal/codec"
 	"sumi/internal/fault"
 )
+
+// ConfigureRenderer avoids Vulkan swapchain recreation during XCB resize.
+// Keep explicit renderer choices intact for driver troubleshooting.
+func ConfigureRenderer() error {
+	if runtime.GOOS != "linux" || os.Getenv("VIVA_LINUX_RENDERER") != "" || os.Getenv("VIVA_SOFTWARE_RENDERING") != "" {
+		return nil
+	}
+	return os.Setenv("VIVA_SOFTWARE_RENDERING", "1")
+}
 
 // Name is the directory of the settings, under the user's configuration
 // directory.

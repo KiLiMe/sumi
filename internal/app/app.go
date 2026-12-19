@@ -24,6 +24,7 @@ import (
 	"sumi/internal/fault"
 	"sumi/internal/i18n"
 	"sumi/internal/store"
+	"sumi/internal/sys"
 	uiw "sumi/internal/ui"
 )
 
@@ -161,6 +162,9 @@ func Run() {
 	}
 	if claim != nil {
 		defer claim.Close()
+	}
+	if err := sys.ConfigureRenderer(); err != nil {
+		log.Printf("configure renderer: %v", err)
 	}
 	a.invalid = new(vapp.Invalidator)
 	err := vapp.RunApplication(func(application *vapp.Application) error {

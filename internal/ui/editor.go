@@ -193,8 +193,8 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	}
 	textStart := len(d.Canvas.Texts())
 	bounds := d.Rect
-	if snapshot.Wrap && len(snapshot.Value) >= wrapBurstBytes {
-		width, wait := s.resize.layoutWidth(bounds.Width, d.Canvas.Now(), len(snapshot.Value))
+	if snapshot.Wrap && len(snapshot.Value) > wrapLiveBytes {
+		width, wait := s.resize.layoutWidth(bounds.Width, bounds.Height, d.Canvas.Now(), len(snapshot.Value))
 		if wait > 0 {
 			d.Canvas.RequestFrameIn(wait)
 			d.Canvas.Clip(d.Rect)
@@ -249,31 +249,40 @@ func printableASCII(s string) bool {
 	return len(s) > 0
 }
 
-// Small documents can reflow live. For medium documents, fit the first
-// change immediately so a single maximize or restore has no visible delay.
-// Large documents defer even the first reflow to keep the drag responsive.
 const (
-	wrapBurstBytes = 32 << 10
-	wrapDeferBytes = 128 << 10
+	wrapLiveBytes     = 256 << 10
+	wrapThrottleBytes = 1 << 20
+	wrapInterval      = 50 * time.Millisecond
+	wrapSettle        = 180 * time.Millisecond
 )
 
 type editorResize struct {
-	fitted, requested float32
-	deadline          time.Duration
+	fitted, requested, height float32
+	deadline                  time.Duration
+	deferred                  bool
 }
 
-func (r *editorResize) layoutWidth(width float32, now time.Duration, size int) (float32, time.Duration) {
-	const settle = 75 * time.Millisecond
-	if r.fitted == 0 {
-		*r = editorResize{fitted: width, requested: width}
+func (r *editorResize) layoutWidth(width, height float32, now time.Duration, size int) (float32, time.Duration) {
+	deferred := size > wrapThrottleBytes
+	if r.fitted == 0 || r.deferred != deferred {
+		*r = editorResize{fitted: width, requested: width, height: height, deferred: deferred}
 	}
-	// Only a new width extends the burst, never a caret blink or timer paint.
-	if width != r.requested {
-		if size <= wrapDeferBytes && now >= r.deadline {
-			r.fitted = width
+	if !deferred {
+		// Keep a fixed deadline so a continuous drag cannot starve reflow.
+		if width == r.fitted {
+			return width, 0
 		}
-		r.requested = width
-		r.deadline = now + settle
+		if now < r.deadline {
+			return r.fitted, r.deadline - now
+		}
+		r.fitted, r.deadline = width, now+wrapInterval
+		return width, 0
+	}
+	// While a large document is waiting for reflow, a diagonal drag may
+	// continue vertically. Timer paints alone must not extend the deadline.
+	if width != r.requested || height != r.height {
+		r.requested, r.height = width, height
+		r.deadline = now + wrapSettle
 	}
 	if width != r.fitted && now < r.deadline {
 		return r.fitted, r.deadline - now
