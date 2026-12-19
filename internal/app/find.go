@@ -497,8 +497,15 @@ func (a *App) GoToLine() {
 	if t.find.Open {
 		a.FindClose()
 	}
+	value := t.doc.String()
+	position := text.PositionAt(value, t.doc.ByteOffset(t.doc.Caret()))
 	t.find.GotoOpen = true
-	t.find.Goto = ""
+	t.find.Goto = strconv.Itoa(position.Line + 1)
+	t.find.GotoColumn = strconv.Itoa(position.Column + 1)
+	t.find.GotoLines = t.view.Code.LineCount()
+	if t.find.GotoLines <= 0 {
+		t.find.GotoLines = text.LineCount(value)
+	}
 	t.find.GotoInvalid = false
 	t.find.FocusGoto = true
 	a.redraw()
@@ -510,16 +517,23 @@ func (a *App) GoToLineApply() {
 	if t == nil || t.loading {
 		return
 	}
-	line, column, ok := parseLineColumn(t.find.Goto)
+	line, column, ok := parseGotoFields(t.find.Goto, t.find.GotoColumn)
 	value := t.doc.String()
-	lines := strings.Count(value, "\n") + 1
+	lines := t.view.Code.LineCount()
+	if lines <= 0 {
+		lines = text.LineCount(value)
+	}
 	if !ok || line < 1 || line > lines {
 		t.find.GotoInvalid = true
 		t.find.FocusGoto = true
 		a.redraw()
 		return
 	}
-	offset := text.OffsetAt(value, text.Position{Line: line - 1, Column: max(column-1, 0)})
+	var starts []int
+	if t.stats != nil && t.statsVer == t.doc.TrackEdits() {
+		starts = t.stats.Starts
+	}
+	offset := gotoOffset(value, line-1, column-1, starts)
 	t.doc.MoveTo(t.doc.RuneIndex(offset), false)
 	t.view.Code.Reveal(offset)
 	t.find.GotoOpen = false
@@ -536,6 +550,33 @@ func (a *App) GoToLineClose() {
 	}
 	a.takeFocus()
 	a.redraw()
+}
+
+// gotoOffset resolves a zero-based line and rune column using cached line
+// starts when available. The fallback retains the existing behavior for small
+// documents whose delayed statistics have not been built.
+func gotoOffset(value string, line, column int, starts []int) int {
+	if line < 0 || line >= len(starts) {
+		return text.OffsetAt(value, text.Position{Line: line, Column: max(column, 0)})
+	}
+	start := starts[line]
+	end := len(value)
+	if line+1 < len(starts) {
+		end = starts[line+1] - 1
+	}
+	return start + text.OffsetAt(value[start:end], text.Position{Column: max(column, 0)})
+}
+
+func parseGotoFields(lineText, columnText string) (line, column int, ok bool) {
+	if strings.TrimSpace(columnText) != "" {
+		line, err := strconv.Atoi(strings.TrimSpace(lineText))
+		if err != nil {
+			return 0, 0, false
+		}
+		column, err = strconv.Atoi(strings.TrimSpace(columnText))
+		return line, column, err == nil && column >= 1
+	}
+	return parseLineColumn(lineText)
 }
 
 // parseLineColumn reads "12" or "12:5" (or "12,5"); a line without a column

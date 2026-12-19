@@ -497,6 +497,9 @@ func TestGoToLineMovesCaret(t *testing.T) {
 	if !a.current().find.GotoOpen {
 		t.Fatal("go to line did not open")
 	}
+	if _, err := driver.ShortcutChord(vgfx.ModifierControl, 'a'); err != nil {
+		t.Fatalf("select line: %v", err)
+	}
 	if err := driver.Type("2"); err != nil {
 		t.Fatalf("type line: %v", err)
 	}

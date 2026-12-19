@@ -21,8 +21,11 @@ type FindState struct {
 	Open      bool
 	Replacing bool
 	GotoOpen  bool
-	// Goto is the text of the go-to-line field.
+	// Goto and GotoColumn are the line and column fields of the go-to-line bar.
+	// Goto also accepts the legacy "line:column" form when GotoColumn is empty.
 	Goto        string
+	GotoColumn  string
+	GotoLines   int
 	GotoInvalid bool
 	// Notice is the line the dialog says after an action, "" for none.
 	Notice string
@@ -473,26 +476,30 @@ func gotoBar(f *FindState, acts Actions) {
 		return
 	}
 	t := *ui.PageTheme()
+	gotoKey := func(ev gfx.KeyEvent) gfx.EventResult {
+		switch ev.Key {
+		case gfx.KeyEnter:
+			acts.Do("goToLineApply")
+			return gfx.EventResult{Handled: true, Repaint: true}
+		case gfx.KeyEscape:
+			acts.Do("goToLineClose")
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
+		return gfx.EventResult{}
+	}
 	ui.Row().FillWidth().PadX(8).PadTop(6).Items(ui.Center).Gap(8).Children(func() {
 		ui.Row().Grow(1)
-		field := ui.TextField(&f.Goto, i18n.T("goToLineLabel"), i18n.T("goToLinePlaceholder")).Width(250)
-		field = field.OnKey(func(ev gfx.KeyEvent) gfx.EventResult {
-			switch ev.Key {
-			case gfx.KeyEnter:
-				acts.Do("goToLineApply")
-				return gfx.EventResult{Handled: true, Repaint: true}
-			case gfx.KeyEscape:
-				acts.Do("goToLineClose")
-				return gfx.EventResult{Handled: true, Repaint: true}
-			}
-			return gfx.EventResult{}
-		})
+		ui.Text(i18n.T("goToLineLabel")).FontSize(11).Color(t.MutedForeground)
+		field := ui.TextField(&f.Goto, i18n.T("goToLineNumber"), i18n.T("goToLinePlaceholder")).Width(130).OnKey(gotoKey)
 		if f.FocusGoto {
 			field = field.RequestFocus()
 			f.FocusGoto = false
 		}
+		ui.TextField(&f.GotoColumn, i18n.T("goToColumnNumber"), i18n.T("goToColumnPlaceholder")).Width(130).OnKey(gotoKey)
 		if f.GotoInvalid {
 			ui.Text(i18n.T("goToLineInvalid")).FontSize(11).Color(t.Danger)
+		} else if f.GotoLines > 0 {
+			ui.Text(i18n.F("goToLineRange", map[string]any{"max": f.GotoLines})).FontSize(11).Color(t.MutedForeground)
 		}
 	})
 }

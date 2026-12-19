@@ -702,3 +702,33 @@ func TestOpeningFindKeepsViewportUntilCommand(t *testing.T) {
 	a.Replace()
 	check()
 }
+
+func TestGotoOffsetUsesCachedLineStarts(t *testing.T) {
+	value := "one\n中文\nthird\n"
+	starts := []int{0, strings.Index(value, "中文"), strings.Index(value, "third"), len(value)}
+	for _, test := range []struct {
+		line, column int
+		want         string
+	}{
+		{0, 0, "one"},
+		{1, 1, "文"},
+		{2, 2, "ird"},
+		{3, 0, ""},
+	} {
+		offset := gotoOffset(value, test.line, test.column, starts)
+		if got := value[offset:]; test.want != "" && !strings.HasPrefix(got, test.want) {
+			t.Fatalf("line %d column %d offset %d = %q, want prefix %q", test.line, test.column, offset, got, test.want)
+		}
+	}
+}
+
+func TestGotoOffsetFallbackMatchesTextOffsetAt(t *testing.T) {
+	value := "one\n中文\nthird"
+	for _, position := range []text.Position{{Line: 0, Column: 0}, {Line: 1, Column: 2}, {Line: 2, Column: 4}} {
+		got := gotoOffset(value, position.Line, position.Column, nil)
+		want := text.OffsetAt(value, position)
+		if got != want {
+			t.Fatalf("position %+v offset %d, want %d", position, got, want)
+		}
+	}
+}
