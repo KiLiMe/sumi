@@ -396,6 +396,13 @@ func TestFindStepsAndReplacesSelection(t *testing.T) {
 	if query != "one" {
 		t.Fatalf("query = %q, want one", query)
 	}
+	if a.current().find.Session.Searched() || selectionText(a.current()) != "" {
+		t.Fatal("typing ran a search")
+	}
+	if err := driver.Key(vgfx.KeyEnter, 0); err != nil {
+		t.Fatal(err)
+	}
+	driver.Paint()
 	if got := len(a.current().find.Session.Matches()); got != 3 {
 		t.Fatalf("matches = %d, want 3", got)
 	}

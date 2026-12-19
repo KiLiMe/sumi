@@ -104,7 +104,7 @@ func build() []*Language {
 			constants: lit("true false null undefined NaN Infinity"),
 		},
 		{
-			Name: "JSON", Extensions: []string{".json", ".jsonc", ".json5", ".webmanifest"}, Filenames: []string{".babelrc", ".eslintrc", "tsconfig.json"}, LineComment: "//", BlockComment: [2]string{"/*", "*/"}, TabSize: 2, shape: shapeJSON,
+			Name: "JSON", Extensions: []string{".json", ".jsonl", ".ndjson", ".jsonc", ".json5", ".webmanifest"}, Filenames: []string{".babelrc", ".eslintrc", "tsconfig.json"}, LineComment: "//", BlockComment: [2]string{"/*", "*/"}, TabSize: 2, shape: shapeJSON,
 			constants: lit("true false null"),
 		},
 		{

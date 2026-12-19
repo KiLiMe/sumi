@@ -72,16 +72,11 @@ func (a *App) followFindTarget() {
 	next.Replacing = replacing
 	next.ReplaceInitialized = next.ReplaceInitialized || replacing
 	next.FocusQuery = true
-	next.Session.Update(t.doc.String())
 	a.findWindow.invalidate()
 }
 
 func (a *App) syncFind(t *tab) {
-	moved, updated := t.find.Sync(t.doc)
-	if moved {
-		t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
-	}
-	if updated || moved {
+	if t.find.Sync(t.doc) {
 		a.redraw()
 	}
 	a.storeFindOptions(t)

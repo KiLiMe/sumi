@@ -144,3 +144,13 @@ func dragUnitSelection(value string, index, unit int, anchor text.Range) text.Ra
 		return text.Range{Start: target.Start, End: anchor.End}
 	}
 }
+
+// A wheel event moves the text under a stationary pointer without a PointerMove.
+func (t *tab) dragScrolled(ev gfx.ScrollEvent) {
+	if !t.drag.active {
+		return
+	}
+	if index, ok := t.indexAt(ev.X, ev.Y); ok {
+		t.extendDrag(index)
+	}
+}

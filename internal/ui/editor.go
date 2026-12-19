@@ -94,6 +94,7 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 // drag overwrite the editor's selection. Leaving the wrapper out of the
 // text-field role lets the editor's own hit be the one the text service sees.
 type EditorSurface struct {
+	OnScroll      func(gfx.ScrollEvent)
 	view          *codeeditor.Editor
 	handlers      ui.Handlers
 	drawFn        func(*ui.DrawContext)
@@ -130,6 +131,9 @@ func (s *EditorSurface) prepare() {
 	}
 	s.handlers.Scroll = func(ev gfx.ScrollEvent) gfx.EventResult {
 		if result := s.view.Code.Scroll(ev); result.Handled {
+			if s.OnScroll != nil {
+				s.OnScroll(ev)
+			}
 			return result
 		}
 		if s.view.Scroll == nil {

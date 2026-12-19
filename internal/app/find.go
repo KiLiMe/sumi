@@ -86,9 +86,6 @@ func (a *App) openFind(replacing bool) {
 	}
 	if !t.find.Open {
 		a.beginFind(t, true)
-		if t.find.Requery(t.doc) {
-			t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
-		}
 	}
 	f := &t.find
 	f.Help = ""
@@ -105,6 +102,7 @@ func (a *App) openFind(replacing bool) {
 // A tab switch keeps the query but captures the new document's selection.
 func (a *App) beginFind(t *tab, seedQuery bool) {
 	f := &t.find
+	f.Session.Reset(t.doc.String())
 	a.findTarget = t
 	a.loadFindOptions(t)
 	sel := t.doc.Selection()
@@ -178,7 +176,7 @@ func (a *App) findStep(t *tab, forward bool) {
 		a.redraw()
 		return
 	}
-	t.find.Sync(t.doc)
+	t.find.Search(t.doc)
 	t.find.Notice = ""
 	t.find.FocusQuery = true
 	moved, wrapped := t.find.Session.Step(t.doc, forward, !t.find.NoWrap)
@@ -205,7 +203,7 @@ func (a *App) FindAll() {
 	if t == nil || t.loading || !t.find.Open {
 		return
 	}
-	t.find.Sync(t.doc)
+	t.find.Search(t.doc)
 	t.find.Notice = ""
 	t.find.FocusQuery = true
 	if t.find.Session.Empty() || t.find.Session.Err() != nil {
@@ -236,7 +234,7 @@ func (a *App) FindReplace() {
 	if t == nil || t.loading || t.readOnly || !t.find.Open {
 		return
 	}
-	t.find.Sync(t.doc)
+	t.find.Search(t.doc)
 	t.find.Notice = ""
 	if t.find.Replacing {
 		t.find.FocusReplacement = true
@@ -270,7 +268,7 @@ func (a *App) FindReplaceAll() {
 	if t == nil || t.loading || t.readOnly || !t.find.Open {
 		return
 	}
-	t.find.Sync(t.doc)
+	t.find.Search(t.doc)
 	t.find.Notice = ""
 	t.find.FocusQuery = true
 	count, edit := t.find.Session.ReplaceAll(t.doc)
@@ -297,7 +295,7 @@ func (a *App) FindReplaceInSelection() {
 	if t == nil || t.loading || t.readOnly || !t.find.Open || !t.find.HasSelection {
 		return
 	}
-	t.find.Sync(t.doc)
+	t.find.Search(t.doc)
 	if !t.find.HasSelection {
 		return
 	}
@@ -460,9 +458,6 @@ func (a *App) useFindHistory(which string, index int) {
 		t.find.FocusReplacement = true
 	}
 	t.find.Notice = ""
-	if t.find.Requery(t.doc) {
-		t.view.Code.Reveal(t.doc.ByteOffset(t.doc.Caret()))
-	}
 	a.redraw()
 }
 

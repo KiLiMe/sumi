@@ -100,18 +100,11 @@ func (f *FindState) applyScope() {
 	}
 }
 
-// Sync searches again when the text changed, and moves to the first match when
-// the query or its options changed. It reports whether it moved the editor's
-// selection and whether the highlights changed.
-func (f *FindState) Sync(ed *text.Editor) (moved, updated bool) {
-	if ed == nil || !f.Open {
-		return false, false
-	}
-	// Editing the document outside the replacement commands invalidates
-	// the captured byte offsets. Never reuse them against different text.
+// Sync drops stale highlights without scanning the document or moving the caret.
+func (f *FindState) Sync(ed *text.Editor) bool {
 	value := ed.String()
-	if f.Session.TextChanged(value) {
-		f.Notice = ""
+	edited := f.Session.TextChanged(value)
+	if edited {
 		f.HasSelection = false
 		f.SelectionScope = search.Match{}
 		f.Session.Scoped = false
@@ -119,14 +112,20 @@ func (f *FindState) Sync(ed *text.Editor) (moved, updated bool) {
 	f.normalizeOptions()
 	f.applyScope()
 	query, options := f.Session.Query.String(), f.Session.Options
-	changed := query != f.lastQuery || options != f.lastOptions
-	updated = f.Session.Update(value)
-	if !changed {
-		return false, updated
+	stale := f.Session.Searched() && !f.Session.Current(value)
+	if edited || stale || query != f.lastQuery || options != f.lastOptions {
+		f.Notice = ""
 	}
-	f.Notice = ""
 	f.lastQuery, f.lastOptions = query, options
-	return f.Session.Seek(ed, !f.NoWrap), updated
+	if edited || stale {
+		f.Session.Reset(value)
+	}
+	return stale
+}
+
+func (f *FindState) Search(ed *text.Editor) {
+	f.Sync(ed)
+	f.Session.Update(ed.String())
 }
 
 // SetQuery puts value in the query field and reads it as plain text: what
@@ -139,19 +138,6 @@ func (f *FindState) SetQuery(value string) {
 	f.Session.Options.Wildcard = false
 	f.Session.Options.TransformBackslashes = false
 	f.Notice = ""
-}
-
-// Requery searches the editor's text for the current query at once and moves
-// to the first match at or after the selection.
-func (f *FindState) Requery(ed *text.Editor) bool {
-	if ed == nil {
-		return false
-	}
-	f.normalizeOptions()
-	f.applyScope()
-	f.Session.Update(ed.String())
-	f.lastQuery, f.lastOptions = f.Session.Query.String(), f.Session.Options
-	return f.Session.Seek(ed, !f.NoWrap)
 }
 
 // CloseDialog takes the dialog down and forgets the transient state of this
@@ -258,7 +244,7 @@ func searchInput(f *FindState, acts Actions, replacement bool) {
 	if replacement {
 		field = ui.TextField(&f.ReplacementField, label, label).FillWidth()
 	} else {
-		field = ui.TextField(&f.QueryField, label, label).FillWidth().Invalid(f.Session.Err() != nil || (!f.Session.Empty() && len(f.Session.Matches()) == 0))
+		field = ui.TextField(&f.QueryField, label, label).FillWidth().Invalid(f.Session.Err() != nil || (f.Session.Searched() && !f.Session.Empty() && len(f.Session.Matches()) == 0))
 	}
 	field = field.OnKey(findFieldKey(acts, replacement))
 	if f.Monospace {
@@ -433,7 +419,7 @@ func findStatus(f *FindState, tab Tab) (string, bool) {
 	if f.Notice != "" {
 		return f.Notice, false
 	}
-	if f.Session.Empty() {
+	if f.Session.Empty() || !f.Session.Searched() {
 		return "", false
 	}
 	current, total := 0, 0

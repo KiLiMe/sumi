@@ -24,6 +24,10 @@ func TestFindWindowKeepsEditorUsable(t *testing.T) {
 	}
 	d.Paint()
 	f := &a.current().find
+	if f.Session.Searched() {
+		t.Fatal("typing ran a search")
+	}
+	clickButton(t, d, i18n.T("findNext"))
 	if !f.Open || len(f.Session.Matches()) != 2 {
 		t.Fatal("missing search results")
 	}
@@ -66,8 +70,12 @@ func TestFindWindowSwitchTabsAndOptions(t *testing.T) {
 	d.Paint()
 	clickButton(t, d, i18n.T("searchMatchCase"))
 	d.Paint()
+	if a.current().find.Session.Searched() {
+		t.Fatal("option ran a search")
+	}
+	a.FindAll()
 	if len(a.current().find.Session.Matches()) != 1 {
-		t.Fatal("case toggle did not refresh matches")
+		t.Fatal("case-sensitive search returned unexpected matches")
 	}
 	d = editor
 	d.Paint()
@@ -80,7 +88,7 @@ func TestFindWindowSwitchTabsAndOptions(t *testing.T) {
 	}
 	a.FirstTab()
 	d.Paint()
-	if !a.current().find.Open || a.current().find.Session.Query.String() != "one" {
+	if !a.current().find.Open || a.current().find.Session.Searched() || a.current().find.Session.Query.String() != "one" {
 		t.Fatal("lost tab search")
 	}
 }

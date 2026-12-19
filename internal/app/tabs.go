@@ -261,6 +261,7 @@ func (a *App) newTab(path, title string, doc codec.Decoded) *tab {
 	t.find.Session.Clipboard = clipboardRead
 	a.setDoc(t, newEditor(textValue))
 	t.surface = uiw.NewEditorSurface(t.view)
+	t.surface.OnScroll = t.dragScrolled
 	a.longLine(t, textValue)
 	t.markSaved()
 	return t

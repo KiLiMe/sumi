@@ -78,6 +78,7 @@ func TestFindDialogLayoutAndFocus(t *testing.T) {
 	if got := f.Session.Query.String(); got != "one" {
 		t.Fatalf("query = %q", got)
 	}
+	a.FindAll()
 	if got := len(f.Session.Matches()); got != 2 {
 		t.Fatalf("matches = %d, want 2", got)
 	}
@@ -129,6 +130,7 @@ func TestFindDialogWrapAndNoWrap(t *testing.T) {
 	}
 	driver.Paint()
 	f := &a.current().find
+	a.FindNext()
 	if got := selectionText(a.current()); got != "one" || a.current().doc.Selection().Start != 0 {
 		t.Fatalf("initial selection %q at %d", got, a.current().doc.Selection().Start)
 	}
@@ -185,16 +187,19 @@ func TestFindDialogOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	driver.Paint()
+	a.FindAll()
 	if got := len(f.Session.Matches()); got != 4 {
 		t.Fatalf("plain matches %d", got)
 	}
 	clickRole(t, driver, i18n.T("searchWordStart"), vgfx.RoleCheckbox)
 	driver.Paint()
+	a.FindAll()
 	if got := len(f.Session.Matches()); got != 3 {
 		t.Fatalf("word-start matches %d", got)
 	}
 	clickRole(t, driver, i18n.T("searchWholeWord"), vgfx.RoleCheckbox)
 	driver.Paint()
+	a.FindAll()
 	if got := len(f.Session.Matches()); got != 2 {
 		t.Fatalf("word-start whole-word matches %d", got)
 	}
@@ -227,11 +232,13 @@ func TestFindDialogOptions(t *testing.T) {
 	f.Session.Options.Regexp = true
 	f.Session.Options.DotAll = true
 	driver.Paint()
+	a.FindAll()
 	if got := len(f.Session.Matches()); got != 2 {
 		t.Fatalf("dotall matches %d, want 2", got)
 	}
 	f.Session.Options.DotAll = false
 	driver.Paint()
+	a.FindAll()
 	if got := len(f.Session.Matches()); got != 1 {
 		t.Fatalf("dot without dotall matches %d, want 1", got)
 	}
@@ -244,11 +251,13 @@ func TestFindTransformBackslashesAndWildcard(t *testing.T) {
 	driver = toolDriver(t, a, a.findPage, 540, 360)
 	setFindQuery(t, a, `one\ntwo`)
 	driver.Paint()
+	a.FindAll()
 	if got := len(f.Session.Matches()); got != 1 {
 		t.Fatalf("literal backslash matches %d, want 1", got)
 	}
 	clickRole(t, driver, i18n.T("searchTransformBackslashes"), vgfx.RoleCheckbox)
 	driver.Paint()
+	a.FindNext()
 	if got := len(f.Session.Matches()); got != 1 || selectionText(a.current()) != "one\ntwo" {
 		t.Fatalf("transformed matches %d selection %q", len(f.Session.Matches()), selectionText(a.current()))
 	}
@@ -257,12 +266,14 @@ func TestFindTransformBackslashesAndWildcard(t *testing.T) {
 	driver.Paint()
 	clickRole(t, driver, i18n.T("searchWildcard"), vgfx.RoleCheckbox)
 	driver.Paint()
+	a.FindAll()
 	if got := len(f.Session.Matches()); got != 2 {
 		t.Fatalf("wildcard matches %d, want 2", got)
 	}
 	f.Session.Options.TransformBackslashes = false
 	setFindQuery(t, a, `one\ntwo`)
 	driver.Paint()
+	a.FindAll()
 	if got := len(f.Session.Matches()); got != 1 {
 		t.Fatalf("wildcard with backslashes matches %d", got)
 	}
@@ -302,6 +313,7 @@ func TestReplaceDialogTemplatesAndButtons(t *testing.T) {
 	setFindQuery(t, a, "1:a")
 	setFindReplacement(t, a, "one")
 	driver.Paint()
+	a.FindNext()
 	clickButton(t, driver, i18n.T("searchReplace"))
 	driver.Paint()
 	if got := a.current().doc.String(); !strings.HasPrefix(got, "one 2:b") {
@@ -348,6 +360,7 @@ func TestReplaceInSelectionAndSelectionOnly(t *testing.T) {
 	if !f.Session.Scoped {
 		t.Fatal("Selection only did not turn on")
 	}
+	a.FindAll()
 	if got := len(f.Session.Matches()); got != 2 {
 		t.Fatalf("selection-only matches %d, want 2", got)
 	}
@@ -473,6 +486,7 @@ func TestReplaceNextKey(t *testing.T) {
 	setFindReplacement(t, a, "1")
 	driver.Paint()
 	// Replace the current match, then close.
+	a.FindNext()
 	a.Do("findReplace")
 	driver.Paint()
 	if got := t0.doc.String(); got != "1 two one\n" {
@@ -497,11 +511,13 @@ func TestFindScopeEscapes(t *testing.T) {
 	setFindQuery(t, a, "one")
 	f.Session.Options.Regexp = true
 	driver.Paint()
+	a.FindAll()
 	if f.Session.Err() != nil {
 		t.Fatal("valid regex reported an error")
 	}
 	setFindQuery(t, a, "(")
 	driver.Paint()
+	a.FindAll()
 	if f.Session.Err() == nil {
 		t.Fatal("invalid regex did not report an error")
 	}
@@ -642,4 +658,47 @@ func TestSeparateCloseAfterReplace(t *testing.T) {
 	if a.current().find.CloseAfter || !a.current().find.CloseAfterReplace {
 		t.Fatal("mode preferences not independent")
 	}
+}
+
+func TestOpeningFindKeepsViewportUntilCommand(t *testing.T) {
+	a, d, _ := openText(t, strings.Repeat("hello world\n", 200))
+	tb := a.current()
+	setFindQuery(t, a, "hello")
+	tb.view.Code.SetScrollY(330)
+	d.Paint()
+	scroll, sel := tb.view.Code.ScrollY(), tb.doc.Selection()
+	if scroll == 0 {
+		t.Fatal("expected a scrolled document")
+	}
+	check := func() {
+		t.Helper()
+		d.Paint()
+		if tb.find.Session.Searched() || tb.doc.Selection() != sel || tb.view.Code.ScrollY() != scroll {
+			t.Fatalf("unexpected search or movement: %v %v %v", tb.find.Session.Searched(), tb.doc.Selection(), tb.view.Code.ScrollY())
+		}
+	}
+	a.Find()
+	check()
+	a.Replace()
+	check()
+	a.settings.SearchFindHistory = []string{"world"}
+	a.useFindHistory("q", 0)
+	check()
+	a.FindNext()
+	d.Paint()
+	if selectionText(tb) != "world" || len(tb.find.Session.Matches()) != 200 {
+		t.Fatal("explicit search did not find world")
+	}
+	setFindQuery(t, a, "hello")
+	d.Paint()
+	if tb.find.Session.Searched() || len(tb.find.Session.Matches()) != 0 || selectionText(tb) != "world" {
+		t.Fatal("stale matches or automatic navigation")
+	}
+	a.FindClose()
+	tb.doc.SetSelection(sel)
+	d.Paint()
+	tb.view.Code.SetScrollY(scroll)
+	d.Paint()
+	a.Replace()
+	check()
 }

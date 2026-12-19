@@ -157,3 +157,13 @@ func TestSyntaxMenuAndGroups(t *testing.T) {
 		t.Fatal("accepted empty results")
 	}
 }
+
+func TestAutoSyntaxJSONLines(t *testing.T) {
+	a := testApp(t)
+	for _, name := range []string{"events.jsonl", "events.JSONL", "events.ndjson"} {
+		tab := a.newTab(name, name, codec.Decoded{Text: "{\"id\":1}\n{\"id\":2}\n"})
+		if tab.lang != "JSON" || tab.unlit {
+			t.Errorf("%s: language %q, unlit %v", name, tab.lang, tab.unlit)
+		}
+	}
+}

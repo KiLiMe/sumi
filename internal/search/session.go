@@ -38,20 +38,30 @@ type Session struct {
 	}
 }
 
-// TextChanged distinguishes an editor edit from a new query on the same text.
-func (session *Session) TextChanged(value string) bool {
-	return session.seen.valid && session.seen.value != value
+// Reset keeps the document baseline for selection scope without running a search.
+func (session *Session) Reset(value string) {
+	session.seen.valid = false
+	session.seen.value = value
+	session.compiled, session.err = nil, nil
+	session.matches, session.truncated = session.matches[:0], false
 }
 
-// Update searches value for the query if the query, the options, the scope or
-// the value are not the ones the matches are of, and reports whether it did.
-// It costs a string comparison when nothing changed, so a paint can call it.
+// Searched distinguishes a pending query from a completed search with no matches.
+func (session *Session) Searched() bool { return session.seen.valid }
+
+func (session *Session) TextChanged(value string) bool { return session.seen.value != value }
+
+func (session *Session) Current(value string) bool {
+	return session.seen.valid && session.seen.pattern == session.Query.String() && session.seen.options == session.Options &&
+		session.seen.scoped == session.Scoped && session.seen.scope == session.Scope && session.seen.value == value
+}
+
+// Update evaluates an explicit search command, reusing current results.
 func (session *Session) Update(value string) bool {
-	pattern := session.Query.String()
-	if session.seen.valid && session.seen.pattern == pattern && session.seen.options == session.Options &&
-		session.seen.scoped == session.Scoped && session.seen.scope == session.Scope && session.seen.value == value {
+	if session.Current(value) {
 		return false
 	}
+	pattern := session.Query.String()
 	session.seen.valid, session.seen.pattern, session.seen.options = true, pattern, session.Options
 	session.seen.scoped, session.seen.scope, session.seen.value = session.Scoped, session.Scope, value
 	session.compiled, session.err = Compile(pattern, session.Options)
