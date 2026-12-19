@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	vapp "github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/text"
 
@@ -52,6 +53,7 @@ func TestBookmarkEditsAndTabs(t *testing.T) {
 
 func TestBookmarksHeadless(t *testing.T) {
 	a := testApp(t)
+	a.settings.LineNumbers = true
 	tab := a.place("one.go", codec.Decoded{Text: "abc\n甲\nthird\n"})
 	defer tab.cancelCount()
 	s := openResizeSession(t, a, 1)
@@ -65,6 +67,11 @@ func TestBookmarksHeadless(t *testing.T) {
 	x, y := bookmarkPoint(t, s, tab, 2)
 	check(s.Click(x, y))
 	check(s.Frame())
+	check(s.Move(x, y))
+	check(s.Frame())
+	if got := s.Snapshot().Cursor; got != vapp.CursorHand {
+		t.Fatalf("bookmark cursor = %v, want hand", got)
+	}
 	if !slices.Equal(tab.bookmarkLines(), []int{2}) || tab.doc.Caret() != 0 || len(tab.view.Snapshot.GutterMarkers) != 1 {
 		t.Fatalf("click got %v caret %d", tab.bookmarkLines(), tab.doc.Caret())
 	}

@@ -169,17 +169,24 @@ func (s *EditorSurface) prepare() {
 	s.drawFn = s.draw
 }
 
-// declareEditorMarkerIDs gives the component's gutter hits the editor's
-// existing event target. The app handles their clicks through the editor
-// surface, while Viva uses the later hit regions to expose a hand pointer.
+const (
+	bookmarkPartBase  = 2
+	foldPartBase      = 1_000_000
+	foldBadgePartBase = 2_000_000
+)
+
+// declareEditorMarkerIDs gives gutter controls parts of the editor surface.
+// Parts are dispatched to the surface handler, while Viva uses their hit
+// regions to expose a hand pointer without changing the text-field hit.
 func (s *EditorSurface) declareEditorMarkerIDs(snapshot *components.CodeEditorSnapshot) {
+	parts := s.handlers.Parts()
 	for i := range snapshot.GutterMarkers {
-		snapshot.GutterMarkers[i].ID = snapshot.ID
+		snapshot.GutterMarkers[i].ID = parts.At(bookmarkPartBase + snapshot.GutterMarkers[i].Line)
 	}
 	for i := range snapshot.FoldMarkers {
 		marker := &snapshot.FoldMarkers[i]
-		marker.ID = snapshot.ID
-		marker.PlaceholderID = snapshot.ID
+		marker.ID = parts.At(foldPartBase + marker.Line)
+		marker.PlaceholderID = parts.At(foldBadgePartBase + marker.Line)
 	}
 }
 

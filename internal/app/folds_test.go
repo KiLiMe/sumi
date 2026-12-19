@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	vapp "github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/components"
 
 	"sumi/internal/codec"
@@ -37,6 +38,15 @@ func TestFoldHeadless(t *testing.T) {
 	}
 	check()
 	x, y := bookmarkPoint(t, s, tab, 0)
+	if err := s.Move(x-12, y); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Snapshot().Cursor; got != vapp.CursorHand {
+		t.Fatalf("fold cursor = %v, want hand", got)
+	}
 	if err := s.Click(x-12, y); err != nil {
 		t.Fatal(err)
 	}
