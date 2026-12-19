@@ -21,3 +21,9 @@
 ## 菜单与 TOML 配置
 
 常用选项集中在设置菜单，视图开关保留原入口。复杂配置复用编辑器标签，省去综合设置窗口。为保留手写注释，菜单更新只替换变动字段。运行状态和搜索历史单独存储，避免拖动窗口或查找时改写配置。迁移最后生成 `sumi.toml`，保留旧 JSON 供回退。
+
+## mygo 1.0 迁移实验
+
+提交 `30a1fac` 尝试用 mygo 1.0 的保留式引擎构建窗口，通过信号同步标签、命令面板和文件树。`057e1f4` 整理了这套实现的开发指南和决策记录。主线随后在 `aaaed71` 迁移到 Viva，合并实验分支时保留了 Viva 的窗口、依赖和测试。
+
+查阅旧实现可运行 `git show 057e1f4:docs/开发指南.md`。当前命令面板和目录展开的交互测试见 `internal/app/viva_test.go` 中的 `TestCommandPaletteRunsAction` 和 `TestSidebarOpensFilesAndFolders`。
