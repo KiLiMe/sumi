@@ -137,10 +137,27 @@ func TestInitialWindowBackgroundMatchesTheme(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.Close()
-			got := s.Snapshot().Clear
+			frame := s.Snapshot()
+			got := frame.Clear
 			bg := a.theme.Background
 			if got.Alpha != 1 || float32(got.Red) != bg.Red || float32(got.Green) != bg.Green || float32(got.Blue) != bg.Blue {
 				t.Fatalf("clear %+v, page background %+v", got, bg)
+			}
+			for _, width := range []int{840, 1150} {
+				if err := s.Resize(width, 600); err != nil {
+					t.Fatal(err)
+				}
+				frame = s.Snapshot()
+				full := gfx.Rect{Width: float32(frame.Width), Height: float32(frame.Height)}
+				fills := 0
+				for _, p := range frame.Primitives {
+					if p.Bounds == full && !p.Clipped && p.Color == bg {
+						fills++
+					}
+				}
+				if fills != 1 {
+					t.Fatalf("%dx%d: got %d full background fills, want one", frame.Width, frame.Height, fills)
+				}
 			}
 		})
 	}

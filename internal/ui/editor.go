@@ -193,8 +193,8 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	}
 	textStart := len(d.Canvas.Texts())
 	bounds := d.Rect
-	if snapshot.Wrap && len(snapshot.Value) > CountLimit {
-		width, wait := s.resize.layoutWidth(bounds.Width, d.Canvas.Now())
+	if snapshot.Wrap && len(snapshot.Value) >= wrapBurstBytes {
+		width, wait := s.resize.layoutWidth(bounds.Width, d.Canvas.Now(), len(snapshot.Value))
 		if wait > 0 {
 			d.Canvas.RequestFrameIn(wait)
 			d.Canvas.Clip(d.Rect)
@@ -249,25 +249,33 @@ func printableASCII(s string) bool {
 	return len(s) > 0
 }
 
-// Only wrapped rows need a full reflow when the viewport width changes.
-// During a drag keep the previous grid clipped to the live viewport. Only
-// width changes extend the deadline, never a caret blink or a timer paint.
+// Small documents can reflow live. For medium documents, fit the first
+// change immediately so a single maximize or restore has no visible delay.
+// Large documents defer even the first reflow to keep the drag responsive.
+const (
+	wrapBurstBytes = 32 << 10
+	wrapDeferBytes = 128 << 10
+)
+
 type editorResize struct {
 	fitted, requested float32
 	deadline          time.Duration
 }
 
-func (r *editorResize) layoutWidth(width float32, now time.Duration) (float32, time.Duration) {
+func (r *editorResize) layoutWidth(width float32, now time.Duration, size int) (float32, time.Duration) {
 	const settle = 75 * time.Millisecond
-	if r.fitted == 0 || width == r.fitted {
+	if r.fitted == 0 {
 		*r = editorResize{fitted: width, requested: width}
-		return width, 0
 	}
+	// Only a new width extends the burst, never a caret blink or timer paint.
 	if width != r.requested {
+		if size <= wrapDeferBytes && now >= r.deadline {
+			r.fitted = width
+		}
 		r.requested = width
 		r.deadline = now + settle
 	}
-	if now < r.deadline {
+	if width != r.fitted && now < r.deadline {
 		return r.fitted, r.deadline - now
 	}
 	r.fitted = width

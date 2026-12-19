@@ -164,6 +164,7 @@ type Actions interface {
 // Model is the view state kept across frames: which menu is open and whether
 // the editor should take the keyboard.
 type Model struct {
+	toolbarIcons   toolbarCache
 	treeList       ui.ListState
 	menuOpen       []bool
 	menuRects      []gfx.Rect
@@ -188,7 +189,8 @@ func (m *Model) Draw(s State, acts Actions) {
 	m.palette = paletteFor(s.Dark)
 	t := *ui.PageTheme()
 	m.shortcuts(s, acts)
-	ui.Column().Fill().Background(t.Background).Children(func() {
+	// Viva already fills the page with the theme background before drawing the view.
+	ui.Column().Fill().Children(func() {
 		menuBar(m, s, acts)
 		if anyMenuOpen(m) {
 			m.menuWasOpen = true
@@ -198,7 +200,7 @@ func (m *Model) Draw(s State, acts Actions) {
 			}
 			m.menuWasOpen = false
 		}
-		toolbar(s, acts)
+		m.toolbar(s, acts)
 		if len(s.Tabs) > 1 {
 			tabStrip(m, s, acts)
 		} else {
@@ -264,19 +266,32 @@ func enabled(s State, id string) bool {
 	return s.Enabled == nil || s.Enabled(id)
 }
 
+// The static catalog lets us parse shortcuts once instead of on every paint.
+type shortcut struct {
+	id   string
+	mods gfx.Modifiers
+	key  string
+}
+
+var shortcutBindings = func() []shortcut {
+	var list []shortcut
+	for _, act := range action.All {
+		if mods, key, ok := chord(act.Key); ok {
+			list = append(list, shortcut{act.ID, mods, key})
+		}
+	}
+	return list
+}()
+
 // shortcuts declares every chord of the action catalog next to where it
 // acts: the catalog is the one place that says which key a command answers.
 func (m *Model) shortcuts(s State, acts Actions) {
 	if s.Dialog != nil && s.DialogOpen != nil && *s.DialogOpen {
 		return
 	}
-	for _, act := range action.All {
-		mods, key, ok := chord(act.Key)
-		if !ok {
-			continue
-		}
-		if ui.Shortcut(mods, key) && enabled(s, act.ID) {
-			acts.Do(act.ID)
+	for _, binding := range shortcutBindings {
+		if ui.Shortcut(binding.mods, binding.key) && enabled(s, binding.id) {
+			acts.Do(binding.id)
 		}
 	}
 }
