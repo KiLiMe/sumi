@@ -51,13 +51,17 @@ func dialogModal(s State, acts Actions) {
 					}
 				})
 			}
-			if d.CanKeepDrafts && ui.Button(i18n.T("keepDraftsExit")).Outline().Small().Clicked() {
-				acts.Do("dialog:keepDrafts")
+			if d.CanKeepDrafts {
+				ui.Key("keep-drafts-exit")
+				if ui.Button(i18n.T("keepDraftsExit")).Outline().Small().Clicked() {
+					acts.Do("dialog:keepDrafts")
+				}
 			}
 		}
 	}
 	ui.Modal(s.DialogOpen, d.Title, spec, body, func() {
 		for i, b := range d.Buttons {
+			ui.Key("dialog-button-" + strconv.Itoa(i))
 			var btn ui.Box
 			switch {
 			case b.Danger:
