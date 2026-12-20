@@ -8,8 +8,9 @@ mygo_windows_*.syso
 /locales.ts
 # 本地构建的裸 exe（脚本出的是 build/ 下的，已挡住）；*.exe 也挡住误放的
 *.exe
-# _refs/ 只收第三方参考仓库的浅克隆：只放行说明与自身的忽略规则。
-# Go 工具链本来就跳过 _ 开头的目录，./... 不会走进去。
+# refs/ is the old name, and _refs/ holds third-party reference repositories.
+# Keep both names ignored so an unrenamed checkout cannot pollute the worktree.
+/refs/
 /_refs/*
 !/_refs/AGENTS.md
 !/_refs/.gitignore
