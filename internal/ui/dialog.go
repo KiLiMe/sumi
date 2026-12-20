@@ -61,7 +61,7 @@ func dialogModal(s State, acts Actions) {
 			var btn ui.Box
 			switch {
 			case b.Danger:
-				btn = ui.Button(b.Label).DangerOutline()
+				btn = ui.Button(b.Label).Outline()
 			case b.Primary:
 				btn = ui.Button(b.Label).Disabled(!selected)
 				if len(d.Choices) > 0 || d.CanKeepDrafts {
