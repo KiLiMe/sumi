@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	vapp "github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
 	"sumi/internal/codec"
@@ -103,6 +104,8 @@ func TestTreeVirtualScroll(t *testing.T) {
 
 func TestCountInvalidation(t *testing.T) {
 	a := testApp(t)
+	// Counting runs on a timer, which needs a window delivery to reach.
+	a.setDelivery(new(vapp.Delivery))
 	a.NewFile()
 	tb := a.current()
 	s := strings.Repeat("word\n", 30000)

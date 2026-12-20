@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 
+	vapp "github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/text"
 
 	uiw "sumi/internal/ui"
@@ -19,10 +20,13 @@ func countDelayFor(size int) time.Duration {
 }
 
 // Only the visible document needs statistics. Delay taking a snapshot until
-// typing stops so timers never retain a succession of large buffers.
+// typing stops so timers never retain a succession of large buffers. Counting
+// needs the window thread to take the snapshot and publish the result; without
+// a delivery (a windowless test), the timer must not touch the document.
 func (a *App) countStats() {
+	delivery := a.delivery
 	t := a.current()
-	if t == nil || t.loading || t.doc == nil {
+	if delivery == nil || t == nil || t.loading || t.doc == nil {
 		return
 	}
 	d := t.doc
@@ -38,11 +42,14 @@ func (a *App) countStats() {
 	}
 	t.countVer = ver
 	t.countTimer = time.AfterFunc(countDelayFor(size), func() {
-		a.post(func() { a.startCount(t, d, ver) })
+		// Unlike post, never fall back to touching the document on the timer
+		// goroutine; a dropped update leaves the timer armed until the text
+		// changes or the window closes.
+		delivery.Post(func() { a.startCount(delivery, t, d, ver) })
 	})
 }
 
-func (a *App) startCount(t *tab, d *text.Editor, ver uint64) {
+func (a *App) startCount(delivery *vapp.Delivery, t *tab, d *text.Editor, ver uint64) {
 	// A replacement document may start at the same journal revision.
 	if t.doc != d || t.countVer != ver {
 		return
@@ -54,7 +61,7 @@ func (a *App) startCount(t *tab, d *text.Editor, ver uint64) {
 	snapshot := d.String()
 	go func() {
 		stats := uiw.CountText(snapshot)
-		a.post(func() {
+		delivery.Post(func() {
 			if !a.isOpen(t) || t.doc != d || d.TrackEdits() != ver {
 				return
 			}
