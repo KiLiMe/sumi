@@ -173,8 +173,9 @@ const (
 	bookmarkPartBase  = 2
 	foldPartBase      = 1_000_000
 	foldBadgePartBase = 2_000_000
-	foldLanePart      = 3_000_000
-	bookmarkLanePart  = 3_000_001
+	gutterLanePart    = 3_000_000
+	foldLanePart      = gutterLanePart
+	bookmarkLanePart  = gutterLanePart + 1
 )
 
 // declareEditorMarkerIDs gives gutter controls parts of the editor surface.
@@ -192,35 +193,30 @@ func (s *EditorSurface) declareEditorMarkerIDs(snapshot *components.CodeEditorSn
 	}
 }
 
+// declareGutterLaneHit gives a full editor gutter lane the same cursor as its
+// marker buttons. The surface handler still decides whether that point acts.
+func (s *EditorSurface) declareGutterLaneHit(d *ui.DrawContext, part int, x, width float32, label string) {
+	height := max(0, d.Rect.Height-16)
+	if width <= 0 || height == 0 {
+		return
+	}
+	d.Canvas.HitWithOptions(s.handlers.Parts().At(part), gfx.Rect{
+		X: x, Y: d.Rect.Y + 8, Width: width, Height: height,
+	}, label, gfx.HitOptions{Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, SkipFocus: true})
+}
+
 // declareBookmarkLaneHit keeps the cursor consistent with BookmarkAt, which
 // accepts the whole bookmark lane while the code editor marks only existing dots.
 func (s *EditorSurface) declareBookmarkLaneHit(d *ui.DrawContext) {
 	lane := s.bookmarkLane
-	if lane.right <= lane.left {
-		return
-	}
-	parts := s.handlers.Parts()
-	d.Canvas.HitWithOptions(parts.At(bookmarkLanePart), gfx.Rect{
-		X: lane.left, Y: d.Rect.Y + 8, Width: lane.right - lane.left, Height: max(0, d.Rect.Height-16),
-	}, "Bookmark lane", gfx.HitOptions{Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, SkipFocus: true})
+	s.declareGutterLaneHit(d, bookmarkLanePart, lane.left, lane.right-lane.left, "Bookmark lane")
 }
 
 // declareFoldLaneHit keeps the cursor consistent with FoldAt, which accepts
 // the whole fold lane while the code editor's marker hit covers only the icon.
 func (s *EditorSurface) declareFoldLaneHit(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot) {
-	lane := foldWidth(snapshot)
-	if lane == 0 {
-		return
-	}
 	inset := d.Theme.Metrics.TextInsetX() + decorationWidth(snapshot)
-	height := max(0, d.Rect.Height-2*8)
-	if height == 0 {
-		return
-	}
-	parts := s.handlers.Parts()
-	d.Canvas.HitWithOptions(parts.At(foldLanePart), gfx.Rect{
-		X: d.Rect.X + inset, Y: d.Rect.Y + 8, Width: lane, Height: height,
-	}, "Fold gutter", gfx.HitOptions{Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, SkipFocus: true})
+	s.declareGutterLaneHit(d, foldLanePart, d.Rect.X+inset, foldWidth(snapshot), "Fold gutter")
 }
 
 // An inactive tab may be saved again before its first paint.
