@@ -174,6 +174,7 @@ const (
 	foldPartBase      = 1_000_000
 	foldBadgePartBase = 2_000_000
 	foldLanePart      = 3_000_000
+	bookmarkLanePart  = 3_000_001
 )
 
 // declareEditorMarkerIDs gives gutter controls parts of the editor surface.
@@ -189,6 +190,19 @@ func (s *EditorSurface) declareEditorMarkerIDs(snapshot *components.CodeEditorSn
 		marker.ID = parts.At(foldPartBase + marker.Line)
 		marker.PlaceholderID = parts.At(foldBadgePartBase + marker.Line)
 	}
+}
+
+// declareBookmarkLaneHit keeps the cursor consistent with BookmarkAt, which
+// accepts the whole bookmark lane while the code editor marks only existing dots.
+func (s *EditorSurface) declareBookmarkLaneHit(d *ui.DrawContext) {
+	lane := s.bookmarkLane
+	if lane.right <= lane.left {
+		return
+	}
+	parts := s.handlers.Parts()
+	d.Canvas.HitWithOptions(parts.At(bookmarkLanePart), gfx.Rect{
+		X: lane.left, Y: d.Rect.Y + 8, Width: lane.right - lane.left, Height: max(0, d.Rect.Height-16),
+	}, "Bookmark lane", gfx.HitOptions{Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, SkipFocus: true})
 }
 
 // declareFoldLaneHit keeps the cursor consistent with FoldAt, which accepts
@@ -283,6 +297,7 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	editor.Code.Paint(d.Canvas, *d.Theme, bounds, snapshot)
 	s.declareFoldLaneHit(d, &snapshot)
 	s.bookmarkRows(d, textStart)
+	s.declareBookmarkLaneHit(d)
 	s.drawGuide(d)
 	if caret, ok := editor.Code.CaretBounds(); ok && s.suggestion != "" {
 		caret.X += caret.Width

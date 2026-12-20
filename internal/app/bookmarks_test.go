@@ -72,6 +72,12 @@ func TestBookmarksHeadless(t *testing.T) {
 	if got := s.Snapshot().Cursor; got != vapp.CursorHand {
 		t.Fatalf("bookmark cursor = %v, want hand", got)
 	}
+	x1, y1 := bookmarkPoint(t, s, tab, 1)
+	check(s.Move(x1, y1))
+	check(s.Frame())
+	if got := s.Snapshot().Cursor; got != vapp.CursorHand {
+		t.Fatalf("empty bookmark row cursor = %v, want hand", got)
+	}
 	if !slices.Equal(tab.bookmarkLines(), []int{2}) || tab.doc.Caret() != 0 || len(tab.view.Snapshot.GutterMarkers) != 1 {
 		t.Fatalf("click got %v caret %d", tab.bookmarkLines(), tab.doc.Caret())
 	}
