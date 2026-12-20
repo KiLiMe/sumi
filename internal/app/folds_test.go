@@ -6,6 +6,7 @@ import (
 
 	vapp "github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/components"
+	vgfx "github.com/vivaui/viva/gfx"
 
 	"sumi/internal/codec"
 )
@@ -38,6 +39,31 @@ func TestFoldHeadless(t *testing.T) {
 	}
 	check()
 	x, y := bookmarkPoint(t, s, tab, 0)
+	if err := s.Move(x-12, y); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	var lane vgfx.Rect
+	for _, hit := range s.Snapshot().Hits {
+		if hit.Label == "Fold gutter" {
+			lane = hit.Bounds
+			break
+		}
+	}
+	if lane.Width == 0 || lane.Height == 0 {
+		t.Fatal("fold gutter hit missing")
+	}
+	if err := s.Move(lane.X+lane.Width/2, y); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Snapshot().Cursor; got != vapp.CursorHand {
+		t.Fatalf("fold lane cursor = %v, want hand", got)
+	}
 	if err := s.Move(x-12, y); err != nil {
 		t.Fatal(err)
 	}

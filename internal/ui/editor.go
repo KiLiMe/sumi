@@ -173,6 +173,7 @@ const (
 	bookmarkPartBase  = 2
 	foldPartBase      = 1_000_000
 	foldBadgePartBase = 2_000_000
+	foldLanePart      = 3_000_000
 )
 
 // declareEditorMarkerIDs gives gutter controls parts of the editor surface.
@@ -188,6 +189,24 @@ func (s *EditorSurface) declareEditorMarkerIDs(snapshot *components.CodeEditorSn
 		marker.ID = parts.At(foldPartBase + marker.Line)
 		marker.PlaceholderID = parts.At(foldBadgePartBase + marker.Line)
 	}
+}
+
+// declareFoldLaneHit keeps the cursor consistent with FoldAt, which accepts
+// the whole fold lane while the code editor's marker hit covers only the icon.
+func (s *EditorSurface) declareFoldLaneHit(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot) {
+	lane := foldWidth(snapshot)
+	if lane == 0 {
+		return
+	}
+	inset := d.Theme.Metrics.TextInsetX() + decorationWidth(snapshot)
+	height := max(0, d.Rect.Height-2*8)
+	if height == 0 {
+		return
+	}
+	parts := s.handlers.Parts()
+	d.Canvas.HitWithOptions(parts.At(foldLanePart), gfx.Rect{
+		X: d.Rect.X + inset, Y: d.Rect.Y + 8, Width: lane, Height: height,
+	}, "Fold gutter", gfx.HitOptions{Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, SkipFocus: true})
 }
 
 // An inactive tab may be saved again before its first paint.
@@ -262,6 +281,7 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 		s.resize = editorResize{}
 	}
 	editor.Code.Paint(d.Canvas, *d.Theme, bounds, snapshot)
+	s.declareFoldLaneHit(d, &snapshot)
 	s.bookmarkRows(d, textStart)
 	s.drawGuide(d)
 	if caret, ok := editor.Code.CaretBounds(); ok && s.suggestion != "" {
