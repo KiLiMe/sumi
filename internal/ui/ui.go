@@ -120,7 +120,6 @@ type DialogField struct {
 type DialogButton struct {
 	Label   string
 	Primary bool
-	Danger  bool
 }
 
 // State is what the window shows, as the app has it: the view reads it

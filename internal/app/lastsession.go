@@ -136,7 +136,7 @@ func (a *App) requestClose(allow func()) {
 		a.saveTabs(selected, func() { finish(false) })
 	}
 	a.showDialog(i18n.T("quit"), message, []dialogButton{
-		{label: i18n.T(discard), danger: true, run: func() { finish(false) }},
+		{label: i18n.T(discard), run: func() { finish(false) }},
 		{label: i18n.T("cancel")},
 		{label: i18n.T(save), primary: true, run: saveSelected},
 	})

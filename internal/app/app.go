@@ -357,7 +357,7 @@ func (a *App) state() uiw.State {
 	if a.dialog.active {
 		d := &uiw.Dialog{Title: a.dialog.title, Message: a.dialog.message, Choices: a.dialog.choices, Fields: a.dialog.fields, CanKeepDrafts: a.dialog.keepDrafts != nil}
 		for _, b := range a.dialog.buttons {
-			d.Buttons = append(d.Buttons, uiw.DialogButton{Label: b.label, Primary: b.primary, Danger: b.danger})
+			d.Buttons = append(d.Buttons, uiw.DialogButton{Label: b.label, Primary: b.primary})
 		}
 		dlg = d
 	}

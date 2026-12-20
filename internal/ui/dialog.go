@@ -62,17 +62,14 @@ func dialogModal(s State, acts Actions) {
 	ui.Modal(s.DialogOpen, d.Title, spec, body, func() {
 		for i, b := range d.Buttons {
 			ui.Key("dialog-button-" + strconv.Itoa(i))
-			var btn ui.Box
-			switch {
-			case b.Danger:
-				btn = ui.Button(b.Label).Outline()
-			case b.Primary:
-				btn = ui.Button(b.Label).Disabled(!selected)
+			btn := ui.Button(b.Label)
+			if !b.Primary {
+				btn = btn.Outline()
+			} else {
+				btn = btn.Disabled(!selected)
 				if len(d.Choices) > 0 || d.CanKeepDrafts {
 					btn = btn.AutoFocus()
 				}
-			default:
-				btn = ui.Button(b.Label).Outline()
 			}
 			if btn.Clicked() {
 				acts.Do("dialog:" + strconv.Itoa(i))

@@ -61,7 +61,7 @@ func (a *App) promptCommand() {
 	// Text field submission invokes button zero. Enter must never launch a program.
 	a.showDialog(i18n.T("runCommand"), i18n.T("commandWarning"), []dialogButton{
 		{label: i18n.T("cancel"), primary: true},
-		{label: i18n.T("commandRun"), danger: true, run: func() {
+		{label: i18n.T("commandRun"), run: func() {
 			program, argv, err := tools.Command(fields[0].Value, fields[1].Value)
 			if err != nil {
 				a.sayError(i18n.T("toolInvalid"))

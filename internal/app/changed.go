@@ -77,7 +77,7 @@ func (a *App) offerReload(t *tab) {
 			i18n.F("changedOnDiskUnsaved", map[string]any{"name": t.title}),
 			[]dialogButton{
 				{label: i18n.T("keepMine"), primary: true},
-				{label: i18n.T("reload"), danger: true, run: func() { a.reloadSaid(t) }},
+				{label: i18n.T("reload"), run: func() { a.reloadSaid(t) }},
 			})
 		return
 	}

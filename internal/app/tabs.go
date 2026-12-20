@@ -583,7 +583,7 @@ func (a *App) confirmClose(t *tab, then func()) {
 		return
 	}
 	a.showDialog(i18n.T("closeTab"), i18n.F("closeTabAsk", map[string]any{"name": t.title}), []dialogButton{
-		{label: i18n.T("discard"), danger: true, run: then},
+		{label: i18n.T("discard"), run: then},
 		{label: i18n.T("cancel")},
 		{label: i18n.T("saveFile"), primary: true, run: func() {
 			if t.path == "" {

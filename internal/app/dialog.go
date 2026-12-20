@@ -9,7 +9,6 @@ import (
 type dialogButton struct {
 	label   string
 	primary bool
-	danger  bool
 	run     func()
 }
 
@@ -62,10 +61,10 @@ func (a *App) finishDialog(run func()) {
 }
 
 // ask asks a yes/no question before the window does something, in the words
-// of titleKey and askKey: loss says the yes button throws work away, which
-// marks it as the destructive choice and leaves the cursor on cancel.
+// of titleKey and askKey. A loss makes the yes button secondary so cancel
+// remains the safer default.
 func (a *App) ask(titleKey, askKey, yesKey string, loss bool, args map[string]any, onYes func()) {
-	yes := dialogButton{label: i18n.T(yesKey), run: onYes, danger: loss, primary: !loss}
+	yes := dialogButton{label: i18n.T(yesKey), run: onYes, primary: !loss}
 	cancel := dialogButton{label: i18n.T("cancel")}
 	a.showDialog(i18n.T(titleKey), i18n.F(askKey, args), []dialogButton{yes, cancel})
 }

@@ -84,7 +84,7 @@ func TestExtraToolCommand(t *testing.T) {
 		{`["a b","; $(test) &"]`, 1, 1},
 	} {
 		a.Do("runCommand")
-		if !a.dialog.active || a.extraEnabled("runCommand") || !a.dialog.buttons[1].danger {
+		if !a.dialog.active || a.extraEnabled("runCommand") || a.dialog.buttons[1].primary {
 			t.Fatal("missing confirmation")
 		}
 		a.dialog.fields[0].Value = "example"
