@@ -19,6 +19,14 @@ func TestFoldRanges(t *testing.T) {
 	}
 }
 
+func TestINIFoldRanges(t *testing.T) {
+	value := "[Custom Colors]\n01=#A349A4\n07=#00B050\n\n[Global Styles]\nDefault=font:$(Code)\n"
+	want := []components.CodeEditorFoldRange{{Header: 0, LastLine: 3}, {Header: 4, LastLine: 5}}
+	if got := foldRangesForLanguage(value, "INI"); !slices.Equal(got, want) {
+		t.Fatalf("ranges %v", got)
+	}
+}
+
 func TestFoldHeadless(t *testing.T) {
 	a := testApp(t)
 	a.settings.LineNumbers = true

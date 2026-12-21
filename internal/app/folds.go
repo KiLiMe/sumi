@@ -34,7 +34,9 @@ func (t *tab) syncFolds() foldSnapshot {
 		*f = tabFolds{doc: t.doc}
 	}
 	value := t.doc.String()
-	changed := f.state.Sync(value, foldRanges)
+	changed := f.state.Sync(value, func(text string) []components.CodeEditorFoldRange {
+		return foldRangesForLanguage(text, t.lang)
+	})
 	sel := t.doc.Selection()
 	if (changed || sel != f.selection) && len(f.snapshot.lines) > 0 {
 		for _, p := range []int{sel.Start, sel.End} {

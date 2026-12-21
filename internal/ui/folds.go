@@ -10,7 +10,7 @@ import (
 
 func foldWidth(snap *components.CodeEditorSnapshot) float32 {
 	if snap.FoldGutter || len(snap.FoldMarkers) > 0 {
-		return 16
+		return gutterFoldWidth
 	}
 	return 0
 }

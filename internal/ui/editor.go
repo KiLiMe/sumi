@@ -55,6 +55,10 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	}
 	snap.CurrentMark = search.Match{}
 	snap.Marks = nil
+	snap.MarkLayers = nil
+	if spans := iniSectionSpans(tab.Language, snap.Value); len(spans) > 0 {
+		snap.MarkLayers = []components.CodeEditorMarkLayer{{Spans: spans, Color: iniSectionBackground()}}
+	}
 	if tab.Find != nil && tab.Find.Open {
 		snap.Marks = tab.Find.Session.Matches()
 		sel := tab.Doc.Selection()
@@ -293,6 +297,7 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	editor.Code.Paint(d.Canvas, *d.Theme, bounds, snapshot)
 	s.declareFoldLaneHit(d, &snapshot)
 	s.bookmarkRows(d, textStart)
+	s.drawGutter(d, &snapshot)
 	s.declareBookmarkLaneHit(d)
 	s.drawGuide(d)
 	if caret, ok := editor.Code.CaretBounds(); ok && s.suggestion != "" {

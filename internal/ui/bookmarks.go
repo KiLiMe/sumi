@@ -43,19 +43,21 @@ func (s *EditorSurface) bookmarkRows(d *ui.DrawContext, start int) {
 	cell, height := d.Canvas.MonoCellSize(snap.FontSize, snap.MonoFace)
 	lineHeight := max(height, float32(int(snap.FontSize*1.5+0.5)))
 	lane.right = lane.left + lineHeight*0.4 + cell
-	digits := max(2, len(strconv.Itoa(s.view.Code.LineCount())))
-	numberEnd := lane.right + float32(digits+1)*cell
+	numberRight := float32(-1)
 	for _, label := range d.Canvas.Texts()[start:] {
 		b := label.Bounds
-		if b.X+b.Width < numberEnd-0.5 || b.X+b.Width > numberEnd+0.5 {
-			break
-		}
 		line, err := strconv.Atoi(label.Value)
 		if err != nil || line < 1 {
-			break
+			continue
 		}
-		top := b.Y + (b.Height-lineHeight)/2
-		lane.rows = append(lane.rows, bookmarkRow{line - 1, top, top + lineHeight})
+		if numberRight < 0 {
+			numberRight = b.X + b.Width
+		}
+		if absFloat32(b.X+b.Width-numberRight) > 1 {
+			continue
+		}
+		top := b.Y
+		lane.rows = append(lane.rows, bookmarkRow{line - 1, top, top + b.Height})
 	}
 }
 
@@ -65,6 +67,13 @@ func (s *EditorSurface) BookmarkAt(x, y float32) (int, bool) {
 		return 0, false
 	}
 	return lane.lineAt(y)
+}
+
+func absFloat32(value float32) float32 {
+	if value < 0 {
+		return -value
+	}
+	return value
 }
 
 func (lane *bookmarkLane) lineAt(y float32) (int, bool) {

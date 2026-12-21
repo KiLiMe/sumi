@@ -8,6 +8,39 @@ import (
 
 // Keep only nested or disjoint ranges. A closing brace belongs to its
 // opening line even when the indentation would end the block earlier.
+func foldRangesForLanguage(value, language string) []components.CodeEditorFoldRange {
+	if strings.EqualFold(language, "INI") || strings.EqualFold(language, "properties") {
+		return iniFoldRanges(value)
+	}
+	return foldRanges(value)
+}
+
+func iniFoldRanges(value string) []components.CodeEditorFoldRange {
+	lines := strings.Split(value, "\n")
+	headers := make([]int, 0)
+	for line, raw := range lines {
+		body := strings.TrimSpace(raw)
+		if strings.HasPrefix(body, "[") && strings.HasSuffix(body, "]") && len(body) >= 3 {
+			headers = append(headers, line)
+		}
+	}
+	lastLine := len(lines) - 1
+	for lastLine > 0 && strings.TrimSpace(lines[lastLine]) == "" {
+		lastLine--
+	}
+	ranges := make([]components.CodeEditorFoldRange, 0, len(headers))
+	for i, header := range headers {
+		end := lastLine
+		if i+1 < len(headers) {
+			end = headers[i+1] - 1
+		}
+		if end > header {
+			ranges = append(ranges, components.CodeEditorFoldRange{Header: header, LastLine: end})
+		}
+	}
+	return ranges
+}
+
 func foldRanges(value string) []components.CodeEditorFoldRange {
 	type level struct{ line, indent int }
 	var levels []level
