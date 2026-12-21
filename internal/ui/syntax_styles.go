@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -51,7 +53,36 @@ func (styles *SyntaxStyles) Normalize(dark bool) {
 }
 
 func (styles *SyntaxStyles) highlight(language, line string, dst []components.CodeEditorRun) []components.CodeEditorRun {
-	for _, sp := range languages.Highlight(language, line) {
+	ini := strings.EqualFold(language, "INI") || strings.EqualFold(language, "properties")
+	if ini {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") && len(trimmed) >= 3 {
+			start := len(line) - len(strings.TrimLeft(line, " \t"))
+			return append(dst, components.CodeEditorRun{Start: start, End: len(line), Color: gfx.RGB(20, 20, 20), Weight: gfx.WeightBold})
+		}
+	}
+	spans := languages.Highlight(language, line)
+	if ini {
+		plain := gfx.RGB(20, 20, 20)
+		property := gfx.RGB(176, 96, 0)
+		at := 0
+		for _, sp := range spans {
+			if sp.Start > at {
+				dst = append(dst, components.CodeEditorRun{Start: at, End: sp.Start, Color: plain})
+			}
+			color := plain
+			if sp.Kind == languages.Property {
+				color = property
+			}
+			dst = append(dst, components.CodeEditorRun{Start: sp.Start, End: sp.End, Color: color})
+			at = sp.End
+		}
+		if at < len(line) {
+			dst = append(dst, components.CodeEditorRun{Start: at, End: len(line), Color: plain})
+		}
+		return dst
+	}
+	for _, sp := range spans {
 		s := styles[sp.Kind]
 		if s.Color.Alpha != 0 {
 			dst = append(dst, components.CodeEditorRun{Start: sp.Start, End: sp.End, Color: s.Color, Italic: s.Italic})

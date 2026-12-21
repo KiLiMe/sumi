@@ -2,6 +2,8 @@ github.com/KiLiMe/viva v0.0.0-20261220070310-b35a2a1f930d h1:e3rAhiAst/gVQRQjOH7
 github.com/KiLiMe/viva v0.0.0-20261220070310-b35a2a1f930d/go.mod h1:e9In6+J77G7B9ow4enZ2FSOFh7U3q4cQ5iJr3Qn/Olk=
 github.com/KiLiMe/viva v0.0.0-20261221053023-879bb602a573 h1:mvy7LUAAMA6+qzfmIFMJ19rm0tXBNL3X3N4sYkeJTA0=
 github.com/KiLiMe/viva v0.0.0-20261221053023-879bb602a573/go.mod h1:e9In6+J77G7B9ow4enZ2FSOFh7U3q4cQ5iJr3Qn/Olk=
+github.com/KiLiMe/viva v0.0.0-20261221060759-8f553c7ef54c h1:yjcVbDU9Zbo/fHyaFBLDMX55ctujbMoNnJniQdCJb1A=
+github.com/KiLiMe/viva v0.0.0-20261221060759-8f553c7ef54c/go.mod h1:e9In6+J77G7B9ow4enZ2FSOFh7U3q4cQ5iJr3Qn/Olk=
 github.com/Microsoft/go-winio v0.6.4 h1:kJF2pamtYCWXf0xAT8sAkwKC0pMl2HYBrRPHAqyUc+g=
 github.com/Microsoft/go-winio v0.6.4/go.mod h1:1xl5JXG4ze/m74GH6Dc4Mwxfc3VL5siRVQjIAlHH07U=
 github.com/adamzy/cedar-go v0.0.0-20170805034717-80a9c64b256d h1:ir/IFJU5xbja5UaBEQLjcvn7aAU01nqU/NUyOBEU+ew=

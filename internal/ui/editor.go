@@ -27,7 +27,14 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	snap.LineNumbers = tab.LineNumbers
 	snap.FoldedLines = tab.FoldedLines
 	snap.FoldMarkers = tab.FoldMarkers
-	snap.Gutter = &components.CodeEditorGutter{Marker: gutterMarkerWidth, Fold: gutterFoldWidth, FoldLast: tab.LineNumbers, LineNumberPadding: 2}
+	snap.Gutter = nil
+	if tab.LineNumbers && (len(tab.FoldMarkers) > 0 || len(tab.Bookmarks) > 0) {
+		markerWidth := float32(10)
+		if len(tab.Bookmarks) > 0 {
+			markerWidth = gutterMarkerWidth
+		}
+		snap.Gutter = &components.CodeEditorGutter{Marker: markerWidth, Fold: gutterFoldWidth, FoldLast: true, LineNumberPadding: 2}
+	}
 	snap.MarkLayers = nil
 	tab.Surface.showBookmarks(tab.Bookmarks)
 	tab.Surface.setGuides(tab.Guides, tab.Ending)

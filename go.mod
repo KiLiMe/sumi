@@ -21,4 +21,4 @@ require (
 
 tool github.com/vivaui/viva/cmd/viva
 
-replace github.com/vivaui/viva => github.com/KiLiMe/viva v0.0.0-20261221053023-879bb602a573
+replace github.com/vivaui/viva => github.com/KiLiMe/viva v0.0.0-20261221060759-8f553c7ef54c
