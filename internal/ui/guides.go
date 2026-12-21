@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"strconv"
-
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -70,11 +68,7 @@ func (s *EditorSurface) drawGuide(d *ui.DrawContext) {
 		return
 	}
 	cell, _ := d.Canvas.MonoCellSize(snap.FontSize, snap.MonoFace)
-	left := s.bookmarkLane.left
-	if snap.LineNumbers {
-		digits := max(2, len(strconv.Itoa(s.view.Code.LineCount())))
-		left = s.bookmarkLane.right + float32(digits+2)*cell
-	}
+	left := s.textLeft
 	x := left + cell*float32(s.guideColumn) - s.view.Code.ScrollX()
 	if x < left || x >= d.Rect.X+d.Rect.Width-14 {
 		return

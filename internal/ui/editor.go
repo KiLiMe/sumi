@@ -28,11 +28,25 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	snap.FoldedLines = tab.FoldedLines
 	snap.FoldMarkers = tab.FoldMarkers
 	snap.Gutter = nil
-	if tab.LineNumbers && (len(tab.FoldMarkers) > 0 || len(tab.Bookmarks) > 0) {
-		snap.Gutter = &components.CodeEditorGutter{Marker: gutterMarkerWidth, Fold: gutterFoldWidth, FoldLast: true, LineNumberPadding: 2}
+	snap.FoldGutter = false
+	snap.MarkerGutter = false
+	snap.GutterMarkers = snap.GutterMarkers[:0]
+	if tab.LineNumbers {
+		lane := gutterMarkerWidth
+		if len(tab.FoldMarkers) > 0 {
+			lane += gutterFoldWidth
+		}
+		// One reserved lane holds the bookmark strip and the fold lane after
+		// the line numbers, as Notepad4 orders its margins.
+		snap.Gutter = &components.CodeEditorGutter{
+			LineNumberPadding: gutterNumberPadding,
+			Fold:              lane,
+			FoldLast:          true,
+		}
+		snap.FoldGutter = true
 	}
 	snap.MarkLayers = nil
-	tab.Surface.showBookmarks(tab.Bookmarks)
+	tab.Surface.setBookmarks(tab.Bookmarks)
 	tab.Surface.setGuides(tab.Guides, tab.Ending)
 	snap.ShowWhitespace = tab.ShowWhitespace
 	snap.FontSize = tab.FontSize
@@ -128,8 +142,10 @@ type EditorSurface struct {
 	resize                             editorResize
 	status                             statusCache
 	occurrences                        occurrenceCache
+	bookmarks                          []int
 	bookmarkLane                       bookmarkLane
 	foldLaneLeft, foldLaneRight        float32
+	textLeft                           float32
 	iniSectionLines                    []int
 	spans                              []text.Span
 	extraCarets                        []components.CodeEditorCaret
@@ -182,7 +198,6 @@ func (s *EditorSurface) prepare() {
 }
 
 const (
-	bookmarkPartBase  = 2
 	foldPartBase      = 1_000_000
 	foldBadgePartBase = 2_000_000
 	gutterLanePart    = 3_000_000
@@ -195,9 +210,6 @@ const (
 // regions to expose a hand pointer without changing the text-field hit.
 func (s *EditorSurface) declareEditorMarkerIDs(snapshot *components.CodeEditorSnapshot) {
 	parts := s.handlers.Parts()
-	for i := range snapshot.GutterMarkers {
-		snapshot.GutterMarkers[i].ID = parts.At(bookmarkPartBase + snapshot.GutterMarkers[i].Line)
-	}
 	for i := range snapshot.FoldMarkers {
 		marker := &snapshot.FoldMarkers[i]
 		marker.ID = parts.At(foldPartBase + marker.Line)
@@ -221,18 +233,16 @@ func (s *EditorSurface) declareGutterLaneHit(d *ui.DrawContext, part int, x, wid
 // accepts the whole bookmark lane while the code editor marks only existing dots.
 func (s *EditorSurface) declareBookmarkLaneHit(d *ui.DrawContext) {
 	lane := s.bookmarkLane
-	s.declareGutterLaneHit(d, bookmarkLanePart, d.Rect.X, lane.right-d.Rect.X, "Bookmark lane")
+	s.declareGutterLaneHit(d, bookmarkLanePart, lane.left, lane.right-lane.left, "Bookmark lane")
 }
 
 // declareFoldLaneHit keeps the cursor consistent with FoldAt, which accepts
 // the whole fold lane while the code editor's marker hit covers only the icon.
 func (s *EditorSurface) declareFoldLaneHit(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot) {
-	left, width := s.foldLaneLeft, s.foldLaneRight-s.foldLaneLeft
-	if width <= 0 {
-		inset := d.Theme.Metrics.TextInsetX() + decorationWidth(snapshot)
-		left, width = d.Rect.X+inset, foldWidth(snapshot)
+	if !hasFoldLane(snapshot) {
+		return
 	}
-	s.declareGutterLaneHit(d, foldLanePart, left, width, "Fold gutter")
+	s.declareGutterLaneHit(d, foldLanePart, s.foldLaneLeft, s.foldLaneRight-s.foldLaneLeft, "Fold gutter")
 }
 
 // An inactive tab may be saved again before its first paint.
@@ -307,7 +317,7 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 		s.resize = editorResize{}
 	}
 	editor.Code.Paint(d.Canvas, *d.Theme, bounds, snapshot)
-	s.bookmarkRows(d, textStart)
+	s.layoutGutter(d, textStart)
 	s.declareFoldLaneHit(d, &snapshot)
 	s.drawGutter(d, &snapshot)
 	s.drawINISectionTail(d, &snapshot, bounds)

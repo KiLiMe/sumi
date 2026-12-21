@@ -78,8 +78,23 @@ func TestBookmarksHeadless(t *testing.T) {
 	if got := s.Snapshot().Cursor; got != vapp.CursorHand {
 		t.Fatalf("empty bookmark row cursor = %v, want hand", got)
 	}
-	if !slices.Equal(tab.bookmarkLines(), []int{2}) || tab.doc.Caret() != 0 || len(tab.view.Snapshot.GutterMarkers) != 1 {
+	if !slices.Equal(tab.bookmarkLines(), []int{2}) || tab.doc.Caret() != 0 {
 		t.Fatalf("click got %v caret %d", tab.bookmarkLines(), tab.doc.Caret())
+	}
+	if img, err := s.Image(); err == nil {
+		marked := false
+		for dy := int(y) - 8; dy <= int(y)+8 && !marked; dy++ {
+			for dx := int(x) - 8; dx <= int(x)+8; dx++ {
+				r, g, b, _ := img.At(dx, dy).RGBA()
+				if r>>8 == 215 && g>>8 == 62 && b>>8 == 62 {
+					marked = true
+					break
+				}
+			}
+		}
+		if !marked {
+			t.Fatal("bookmark square not painted")
+		}
 	}
 	key := func(k string) { t.Helper(); check(s.Keys(k)); check(s.Frame()) }
 	key("Ctrl+F2")

@@ -27,6 +27,71 @@ func TestINIFoldRanges(t *testing.T) {
 	}
 }
 
+func TestFoldGutterLanes(t *testing.T) {
+	a := testApp(t)
+	a.settings.LineNumbers = true
+	tab := a.place("colors.ini", codec.Decoded{Text: "[Custom Colors]\n01=#A349A4\n07=#00B050\n\n[Global Styles]\nDefault=font:$(Code)\n"})
+	tab.toggleBookmarkAt(2)
+	s := openResizeSession(t, a, 1)
+	if err := s.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	var editor, fold, bookmark vgfx.Rect
+	var buttons []vgfx.Rect
+	for _, hit := range s.Snapshot().Hits {
+		switch hit.Label {
+		case "Editor":
+			editor = hit.Bounds
+		case "Fold gutter":
+			fold = hit.Bounds
+		case "Bookmark lane":
+			bookmark = hit.Bounds
+		case "Collapse fold":
+			buttons = append(buttons, hit.Bounds)
+		}
+	}
+	if editor.Width == 0 || fold.Width == 0 || bookmark.Width == 0 || len(buttons) == 0 {
+		t.Fatalf("gutter hits missing: editor %+v fold %+v bookmark %+v buttons %v", editor, fold, bookmark, buttons)
+	}
+	// Notepad4 orders the margins line numbers, bookmarks, folds, so the
+	// bookmark strip sits immediately before the fold lane.
+	if absFloat(bookmark.X+bookmark.Width-fold.X) > 0.5 {
+		t.Fatalf("bookmark lane %+v is not adjacent to fold lane %+v", bookmark, fold)
+	}
+	for _, button := range buttons {
+		if button.X < bookmark.X || button.X+button.Width > fold.X+fold.Width {
+			t.Fatalf("component fold button %+v outside the gutter lane %+v..%+v", button, bookmark, fold)
+		}
+	}
+	img, err := s.Image()
+	if err != nil {
+		t.Skipf("no offscreen renderer: %v", err)
+	}
+	// The component's blue fold controls must be fully masked across the lane,
+	// and the editor's focus border must stay intact above the gutter.
+	for y := int(editor.Y) + 2; y < int(editor.Y+editor.Height)-2; y++ {
+		for x := int(bookmark.X); x < int(fold.X+fold.Width); x++ {
+			r, g, b, _ := img.At(x, y).RGBA()
+			if b>>8 > 180 && r>>8 < 90 && g>>8 < 140 {
+				t.Fatalf("component fold paint leaks at %d,%d", x, y)
+			}
+		}
+	}
+	for x := int(bookmark.X); x < int(fold.X+fold.Width); x++ {
+		r, g, b, _ := img.At(x, int(editor.Y)).RGBA()
+		if r>>8 != 15 || g>>8 != 108 || b>>8 != 189 {
+			t.Fatalf("editor border broken at %d,%d: %d,%d,%d", x, int(editor.Y), r>>8, g>>8, b>>8)
+		}
+	}
+}
+
+func absFloat(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
 func TestFoldHeadless(t *testing.T) {
 	a := testApp(t)
 	a.settings.LineNumbers = true

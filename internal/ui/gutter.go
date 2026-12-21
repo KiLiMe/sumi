@@ -9,10 +9,19 @@ import (
 )
 
 const (
-	gutterFoldWidth   = float32(19)
-	gutterMarkerWidth = float32(16)
-	gutterBadgeSize   = float32(11)
+	gutterFoldWidth     = float32(16)
+	gutterMarkerWidth   = float32(11)
+	gutterBadgeSize     = float32(13)
+	gutterSquareSize    = float32(9)
+	gutterNumberPadding = float32(4)
+	// gutterComponentFold is the fold lane the component lays out on its own
+	// when no custom gutter is set.
+	gutterComponentFold = float32(16)
 )
+
+type foldSpan struct {
+	first, last int
+}
 
 func (s *EditorSurface) drawINISectionTail(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot, bounds gfx.Rect) {
 	if len(s.iniSectionLines) == 0 || !snapshot.LineNumbers || len(s.bookmarkLane.rows) == 0 {
@@ -37,27 +46,6 @@ func (s *EditorSurface) drawINISectionTail(d *ui.DrawContext, snapshot *componen
 	}
 }
 
-func (s *EditorSurface) drawBookmarks(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot) {
-	if !snapshot.MarkerGutter || len(snapshot.GutterMarkers) == 0 || len(s.bookmarkLane.rows) == 0 {
-		return
-	}
-	color := gfx.RGB(215, 62, 62)
-	for _, marker := range snapshot.GutterMarkers {
-		for _, row := range s.bookmarkLane.rows {
-			if row.line != marker.Line {
-				continue
-			}
-			size := float32(9)
-			d.Canvas.Fill(gfx.Rect{
-				X:     s.bookmarkLane.left + (s.bookmarkLane.right-s.bookmarkLane.left-size)/2,
-				Y:     row.top + (row.bottom-row.top-size)/2,
-				Width: size, Height: size,
-			}, color)
-			break
-		}
-	}
-}
-
 func (s *EditorSurface) drawGutter(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot) {
 	if !snapshot.LineNumbers {
 		return
@@ -67,81 +55,151 @@ func (s *EditorSurface) drawGutter(d *ui.DrawContext, snapshot *components.CodeE
 		return
 	}
 
-	foldLeft := s.foldLaneLeft
-	foldLaneWidth := foldWidth(snapshot)
-	foldRight := foldLeft + foldLaneWidth
-	markerLeft := d.Rect.X
-	markerRight := markerLeft + gutterMarkerWidth
-	lineHeight := rows[0].bottom - rows[0].top
-
-	// Cover the framework's default fold chevrons and bookmark dots before
-	// painting the compact Notepad4-style controls on the same lanes.
-	d.Canvas.Fill(gfx.Rect{X: markerLeft, Y: d.Rect.Y, Width: markerRight - markerLeft, Height: d.Rect.Height}, d.Theme.Background)
-	d.Canvas.Fill(gfx.Rect{X: foldLeft, Y: d.Rect.Y, Width: foldRight - foldLeft, Height: d.Rect.Height}, d.Theme.Background)
-
-	foldColor := gfx.RGB(92, 92, 92)
-	lineColor := gfx.RGB(122, 122, 122)
-	bookmarkColor := gfx.RGB(215, 62, 62)
-
+	foldLeft, foldRight := s.foldLaneLeft, s.foldLaneRight
+	foldLaneWidth := foldRight - foldLeft
+	rowHeight := rows[0].bottom - rows[0].top
+	pitch := rowHeight
+	if len(rows) > 1 {
+		pitch = rows[1].top - rows[0].top
+	}
 	rowY := make(map[int]float32, len(rows))
 	for _, row := range rows {
 		rowY[row.line] = row.top
 	}
+	spans := make([]foldSpan, len(snapshot.FoldMarkers))
+	for i, marker := range snapshot.FoldMarkers {
+		spans[i] = foldSpan{marker.Line, foldLastLine(snapshot, marker.Line)}
+	}
 
-	// Draw the fold hierarchy line behind the buttons. The visible rows are
-	// used so collapsed ranges naturally stop at the last painted row.
-	for _, marker := range snapshot.FoldMarkers {
-		start, ok := rowY[marker.Line]
-		if !ok {
-			continue
-		}
-		end := start + lineHeight
-		lastLine := foldLastLine(snapshot, marker.Line)
-		for _, row := range rows {
-			if row.line > marker.Line && row.line <= lastLine {
-				end = row.bottom
+	// The component paints its fold controls across the lane it reserved, so
+	// mask that lane wherever a fold range shows before drawing our own.
+	if foldLaneWidth > 0 {
+		s.maskFoldLane(d, snapshot, rows, spans, pitch)
+	}
+
+	foldColor := gfx.RGB(92, 92, 92)
+	lineColor := gfx.RGB(122, 122, 122)
+
+	if foldLaneWidth > 0 {
+		badges := make(map[int]gfx.Rect, len(snapshot.FoldMarkers))
+		for _, marker := range snapshot.FoldMarkers {
+			top, ok := rowY[marker.Line]
+			if !ok {
+				continue
+			}
+			badges[marker.Line] = gfx.Rect{
+				X:      foldLeft + float32(int((foldLaneWidth-gutterBadgeSize)/2)),
+				Y:      top + float32(int((rowHeight-gutterBadgeSize)/2)),
+				Width:  gutterBadgeSize,
+				Height: gutterBadgeSize,
 			}
 		}
-		x := foldLeft + gutterFoldWidth/2
-		d.Canvas.Fill(gfx.Rect{X: x, Y: start + lineHeight/2, Width: 2, Height: max(0, end-start-lineHeight/2)}, lineColor)
+		// Draw the fold hierarchy line behind the buttons, below each header's
+		// button box and only across visible rows so collapsed ranges stop at
+		// the last painted row.
+		lineX := foldLeft + float32(int((foldLaneWidth-gutterBadgeSize)/2)) + (gutterBadgeSize-1)/2
+		for i, marker := range snapshot.FoldMarkers {
+			start := rows[0].top - 1
+			if badge, ok := badges[marker.Line]; ok {
+				start = badge.Y + badge.Height
+			} else if marker.Line > rows[0].line {
+				continue
+			}
+			end := start
+			for _, row := range rows {
+				if row.line > marker.Line && row.line <= spans[i].last {
+					end = row.top + pitch
+				}
+			}
+			d.Canvas.Fill(gfx.Rect{X: lineX, Y: start, Width: 1, Height: max(0, end-start)}, lineColor)
+		}
+		for _, marker := range snapshot.FoldMarkers {
+			button, ok := badges[marker.Line]
+			if !ok {
+				continue
+			}
+			d.Canvas.Fill(gfx.Rect{X: button.X, Y: button.Y, Width: button.Width, Height: 1}, foldColor)
+			d.Canvas.Fill(gfx.Rect{X: button.X, Y: button.Y + button.Height - 1, Width: button.Width, Height: 1}, foldColor)
+			d.Canvas.Fill(gfx.Rect{X: button.X, Y: button.Y, Width: 1, Height: button.Height}, foldColor)
+			d.Canvas.Fill(gfx.Rect{X: button.X + button.Width - 1, Y: button.Y, Width: 1, Height: button.Height}, foldColor)
+			midX := button.X + (button.Width-1)/2
+			midY := button.Y + (button.Height-1)/2
+			d.Canvas.Fill(gfx.Rect{X: button.X + 2, Y: midY, Width: button.Width - 4, Height: 1}, foldColor)
+			if marker.Collapsed {
+				d.Canvas.Fill(gfx.Rect{X: midX, Y: button.Y + 2, Width: 1, Height: button.Height - 4}, foldColor)
+			}
+		}
 	}
 
-	for _, marker := range snapshot.FoldMarkers {
-		top, ok := rowY[marker.Line]
+	bookmarkColor := gfx.RGB(215, 62, 62)
+	lane := s.bookmarkLane
+	for _, line := range s.bookmarks {
+		top, ok := rowY[line]
 		if !ok {
 			continue
 		}
-		button := gfx.Rect{
-			X:      foldLeft + (gutterFoldWidth-gutterBadgeSize)/2,
-			Y:      top + (lineHeight-gutterBadgeSize)/2,
-			Width:  gutterBadgeSize,
-			Height: gutterBadgeSize,
-		}
-		d.Canvas.Fill(gfx.Rect{X: button.X, Y: button.Y, Width: button.Width, Height: 1}, foldColor)
-		d.Canvas.Fill(gfx.Rect{X: button.X, Y: button.Y + button.Height - 1, Width: button.Width, Height: 1}, foldColor)
-		d.Canvas.Fill(gfx.Rect{X: button.X, Y: button.Y, Width: 1, Height: button.Height}, foldColor)
-		d.Canvas.Fill(gfx.Rect{X: button.X + button.Width - 1, Y: button.Y, Width: 1, Height: button.Height}, foldColor)
-		centerX := button.X + button.Width/2
-		centerY := button.Y + button.Height/2
-		d.Canvas.Fill(gfx.Rect{X: button.X + 2, Y: centerY - 0.5, Width: button.Width - 4, Height: 1}, foldColor)
-		if marker.Collapsed {
-			d.Canvas.Fill(gfx.Rect{X: centerX - 0.5, Y: button.Y + 2, Width: 1, Height: button.Height - 4}, foldColor)
-		}
-	}
-
-	for _, marker := range snapshot.GutterMarkers {
-		top, ok := rowY[marker.Line]
-		if !ok {
-			continue
-		}
-		size := float32(9)
 		d.Canvas.Fill(gfx.Rect{
-			X:      markerLeft + (markerRight-markerLeft-size)/2,
-			Y:      top + (lineHeight-size)/2,
-			Width:  size,
-			Height: size,
+			X:      lane.left + float32(int((lane.right-lane.left-gutterSquareSize)/2)),
+			Y:      top + float32(int((rowHeight-gutterSquareSize)/2)),
+			Width:  gutterSquareSize,
+			Height: gutterSquareSize,
 		}, bookmarkColor)
 	}
+}
+
+// maskFoldLane covers the component's blue fold controls on the rows a fold
+// range spans, leaving clear rows' tint alone and the editor border untouched.
+func (s *EditorSurface) maskFoldLane(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot, rows []bookmarkRow, spans []foldSpan, pitch float32) {
+	left := s.bookmarkLane.left
+	width := s.foldLaneRight - left
+	top, bottom := float32(-1), float32(-1)
+	flush := func() {
+		if bottom > top {
+			s.coverGutterLane(d, snapshot, gfx.Rect{X: left, Y: top, Width: width, Height: bottom - top})
+		}
+		top, bottom = -1, -1
+	}
+	for _, row := range rows {
+		covered := false
+		for _, span := range spans {
+			if row.line >= span.first && row.line <= span.last {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			flush()
+			continue
+		}
+		rowTop := max(row.top-1, d.Rect.Y+2)
+		rowBottom := min(row.top+pitch+1, d.Rect.Y+d.Rect.Height-2)
+		if top < 0 || rowTop > bottom {
+			flush()
+			top = rowTop
+		}
+		bottom = rowBottom
+	}
+	flush()
+}
+
+// coverGutterLane masks one lane the component painted and restores the caret
+// row's tint, which the component fills across the whole gutter.
+func (s *EditorSurface) coverGutterLane(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot, area gfx.Rect) {
+	d.Canvas.Fill(area, d.Theme.Background)
+	if !snapshot.CurrentLine || snapshot.SelectionStart != snapshot.SelectionEnd || len(snapshot.SelectionRanges) > 0 {
+		return
+	}
+	caret, ok := s.view.Code.CaretBounds()
+	if !ok {
+		return
+	}
+	top, bottom := max(area.Y, caret.Y), min(area.Y+area.Height, caret.Y+caret.Height)
+	if bottom <= top {
+		return
+	}
+	tint := d.Theme.Foreground
+	tint.Alpha *= 0.05
+	d.Canvas.Fill(gfx.Rect{X: area.X, Y: top, Width: area.Width, Height: bottom - top}, tint)
 }
 
 func foldLastLine(snapshot *components.CodeEditorSnapshot, header int) int {

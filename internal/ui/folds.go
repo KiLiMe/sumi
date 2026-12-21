@@ -8,11 +8,9 @@ import (
 	"github.com/vivaui/viva/gfx"
 )
 
-func foldWidth(snap *components.CodeEditorSnapshot) float32 {
-	if snap.FoldGutter || len(snap.FoldMarkers) > 0 {
-		return gutterFoldWidth
-	}
-	return 0
+// hasFoldLane reports whether the component drew a fold lane this frame.
+func hasFoldLane(snap *components.CodeEditorSnapshot) bool {
+	return snap.FoldGutter || len(snap.FoldMarkers) > 0
 }
 
 func (s *EditorSurface) FoldAt(x, y float32) (int, bool) {
