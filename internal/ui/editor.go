@@ -225,7 +225,7 @@ func (s *EditorSurface) declareGutterLaneHit(d *ui.DrawContext, part int, x, wid
 // accepts the whole bookmark lane while the code editor marks only existing dots.
 func (s *EditorSurface) declareBookmarkLaneHit(d *ui.DrawContext) {
 	lane := s.bookmarkLane
-	s.declareGutterLaneHit(d, bookmarkLanePart, lane.left, lane.right-lane.left, "Bookmark lane")
+	s.declareGutterLaneHit(d, bookmarkLanePart, d.Rect.X, lane.right-d.Rect.X, "Bookmark lane")
 }
 
 // declareFoldLaneHit keeps the cursor consistent with FoldAt, which accepts
@@ -314,6 +314,7 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	s.bookmarkRows(d, textStart)
 	s.declareFoldLaneHit(d, &snapshot)
 	s.drawINISectionTail(d, &snapshot, bounds)
+	s.drawBookmarks(d, &snapshot)
 	s.declareBookmarkLaneHit(d)
 	s.drawGuide(d)
 	if caret, ok := editor.Code.CaretBounds(); ok && s.suggestion != "" {

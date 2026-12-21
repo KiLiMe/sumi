@@ -37,6 +37,27 @@ func (s *EditorSurface) drawINISectionTail(d *ui.DrawContext, snapshot *componen
 	}
 }
 
+func (s *EditorSurface) drawBookmarks(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot) {
+	if !snapshot.MarkerGutter || len(snapshot.GutterMarkers) == 0 || len(s.bookmarkLane.rows) == 0 {
+		return
+	}
+	color := gfx.RGB(215, 62, 62)
+	for _, marker := range snapshot.GutterMarkers {
+		for _, row := range s.bookmarkLane.rows {
+			if row.line != marker.Line {
+				continue
+			}
+			size := float32(9)
+			d.Canvas.Fill(gfx.Rect{
+				X:     s.bookmarkLane.left + (s.bookmarkLane.right-s.bookmarkLane.left-size)/2,
+				Y:     row.top + (row.bottom-row.top-size)/2,
+				Width: size, Height: size,
+			}, color)
+			break
+		}
+	}
+}
+
 func (s *EditorSurface) drawGutter(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot) {
 	if !snapshot.LineNumbers {
 		return

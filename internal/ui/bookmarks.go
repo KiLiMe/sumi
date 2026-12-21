@@ -38,11 +38,9 @@ func (s *EditorSurface) bookmarkRows(d *ui.DrawContext, start int) {
 	lane.rows = lane.rows[:0]
 	snap := &s.view.Snapshot
 	lane.left = d.Rect.X + d.Theme.Metrics.TextInsetX() + decorationWidth(snap)
-	cell, _ := d.Canvas.MonoCellSize(snap.FontSize, snap.MonoFace)
 	lane.right = lane.left + gutterMarkerWidth
-	digits := max(2, len(strconv.Itoa(s.view.Code.LineCount())))
 	if snap.Gutter != nil && snap.Gutter.FoldLast {
-		s.foldLaneLeft = lane.right + float32(digits+4)*cell
+		s.foldLaneLeft = lane.right + 1.5
 		s.foldLaneRight = s.foldLaneLeft + gutterFoldWidth
 	} else {
 		s.foldLaneLeft = lane.left - gutterFoldWidth
@@ -71,7 +69,7 @@ func (s *EditorSurface) bookmarkRows(d *ui.DrawContext, start int) {
 
 func (s *EditorSurface) BookmarkAt(x, y float32) (int, bool) {
 	lane := &s.bookmarkLane
-	if x < lane.left || x >= lane.right {
+	if x >= lane.right {
 		return 0, false
 	}
 	return lane.lineAt(y)
