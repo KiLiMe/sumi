@@ -27,6 +27,7 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	snap.LineNumbers = tab.LineNumbers
 	snap.FoldedLines = tab.FoldedLines
 	snap.FoldMarkers = tab.FoldMarkers
+	snap.Gutter = &components.CodeEditorGutter{Marker: gutterMarkerWidth, Fold: gutterFoldWidth, FoldLast: tab.LineNumbers, LineNumberPadding: 2}
 	snap.MarkLayers = nil
 	tab.Surface.showBookmarks(tab.Bookmarks)
 	tab.Surface.setGuides(tab.Guides, tab.Ending)
@@ -125,6 +126,7 @@ type EditorSurface struct {
 	status                             statusCache
 	occurrences                        occurrenceCache
 	bookmarkLane                       bookmarkLane
+	foldLaneLeft, foldLaneRight        float32
 	iniSectionLines                    []int
 	spans                              []text.Span
 	extraCarets                        []components.CodeEditorCaret
@@ -222,8 +224,12 @@ func (s *EditorSurface) declareBookmarkLaneHit(d *ui.DrawContext) {
 // declareFoldLaneHit keeps the cursor consistent with FoldAt, which accepts
 // the whole fold lane while the code editor's marker hit covers only the icon.
 func (s *EditorSurface) declareFoldLaneHit(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot) {
-	inset := d.Theme.Metrics.TextInsetX() + decorationWidth(snapshot)
-	s.declareGutterLaneHit(d, foldLanePart, d.Rect.X+inset, foldWidth(snapshot), "Fold gutter")
+	left, width := s.foldLaneLeft, s.foldLaneRight-s.foldLaneLeft
+	if width <= 0 {
+		inset := d.Theme.Metrics.TextInsetX() + decorationWidth(snapshot)
+		left, width = d.Rect.X+inset, foldWidth(snapshot)
+	}
+	s.declareGutterLaneHit(d, foldLanePart, left, width, "Fold gutter")
 }
 
 // An inactive tab may be saved again before its first paint.
@@ -298,10 +304,9 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 		s.resize = editorResize{}
 	}
 	editor.Code.Paint(d.Canvas, *d.Theme, bounds, snapshot)
-	s.declareFoldLaneHit(d, &snapshot)
 	s.bookmarkRows(d, textStart)
+	s.declareFoldLaneHit(d, &snapshot)
 	s.drawINISectionTail(d, &snapshot, bounds)
-	s.drawGutter(d, &snapshot)
 	s.declareBookmarkLaneHit(d)
 	s.drawGuide(d)
 	if caret, ok := editor.Code.CaretBounds(); ok && s.suggestion != "" {

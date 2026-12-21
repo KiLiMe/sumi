@@ -192,7 +192,7 @@ func bookmarkPoint(t *testing.T, s *headless.Session, tab *tab, want int) (float
 			continue
 		}
 		y := label.Bounds.Y + label.Bounds.Height/2
-		for x := float32(0); x < label.Bounds.X; x++ {
+		for x := float32(0); x < label.Bounds.X+64; x++ {
 			if line, ok := tab.surface.BookmarkAt(x, y); ok && line == want {
 				return x + 4, y
 			}

@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/vivaui/viva/components"
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -24,7 +25,7 @@ func (s *EditorSurface) showBookmarks(lines []int) {
 	if !snap.MarkerGutter {
 		return
 	}
-	color := ui.PageTheme().Primary
+	color := gfx.RGB(215, 62, 62)
 	for _, line := range lines {
 		snap.GutterMarkers = append(snap.GutterMarkers, components.CodeEditorGutterMarker{Line: line, Color: color})
 	}
@@ -36,13 +37,20 @@ func (s *EditorSurface) bookmarkRows(d *ui.DrawContext, start int) {
 	lane := &s.bookmarkLane
 	lane.rows = lane.rows[:0]
 	snap := &s.view.Snapshot
-	lane.left = d.Rect.X + d.Theme.Metrics.TextInsetX() + decorationWidth(snap) + foldWidth(snap)
+	lane.left = d.Rect.X + d.Theme.Metrics.TextInsetX() + decorationWidth(snap)
+	cell, _ := d.Canvas.MonoCellSize(snap.FontSize, snap.MonoFace)
+	lane.right = lane.left + gutterMarkerWidth
+	digits := max(2, len(strconv.Itoa(s.view.Code.LineCount())))
+	if snap.Gutter != nil && snap.Gutter.FoldLast {
+		s.foldLaneLeft = lane.right + float32(digits+4)*cell
+		s.foldLaneRight = s.foldLaneLeft + gutterFoldWidth
+	} else {
+		s.foldLaneLeft = lane.left - gutterFoldWidth
+		s.foldLaneRight = lane.left
+	}
 	if !snap.MarkerGutter {
 		return
 	}
-	cell, height := d.Canvas.MonoCellSize(snap.FontSize, snap.MonoFace)
-	lineHeight := max(height, float32(int(snap.FontSize*1.5+0.5)))
-	lane.right = lane.left + lineHeight*0.4 + cell
 	numberRight := float32(-1)
 	for _, label := range d.Canvas.Texts()[start:] {
 		b := label.Bounds

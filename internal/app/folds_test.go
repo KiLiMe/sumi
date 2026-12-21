@@ -46,10 +46,7 @@ func TestFoldHeadless(t *testing.T) {
 		}
 	}
 	check()
-	x, y := bookmarkPoint(t, s, tab, 0)
-	if err := s.Move(x-12, y); err != nil {
-		t.Fatal(err)
-	}
+	_, y := bookmarkPoint(t, s, tab, 0)
 	if err := s.Frame(); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +60,8 @@ func TestFoldHeadless(t *testing.T) {
 	if lane.Width == 0 || lane.Height == 0 {
 		t.Fatal("fold gutter hit missing")
 	}
-	if err := s.Move(lane.X+lane.Width/2, y); err != nil {
+	foldX := lane.X + lane.Width/2
+	if err := s.Move(foldX, y); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Frame(); err != nil {
@@ -72,7 +70,7 @@ func TestFoldHeadless(t *testing.T) {
 	if got := s.Snapshot().Cursor; got != vapp.CursorHand {
 		t.Fatalf("fold lane cursor = %v, want hand", got)
 	}
-	if err := s.Move(x-12, y); err != nil {
+	if err := s.Move(foldX, y); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Frame(); err != nil {
@@ -81,7 +79,7 @@ func TestFoldHeadless(t *testing.T) {
 	if got := s.Snapshot().Cursor; got != vapp.CursorHand {
 		t.Fatalf("fold cursor = %v, want hand", got)
 	}
-	if err := s.Click(x-12, y); err != nil {
+	if err := s.Click(foldX, y); err != nil {
 		t.Fatal(err)
 	}
 	check(0)
@@ -95,7 +93,13 @@ func TestFoldHeadless(t *testing.T) {
 	}
 	a.settings.LineNumbers = false
 	check(0)
-	if err := s.Click(x-12, y); err != nil {
+	for _, hit := range s.Snapshot().Hits {
+		if hit.Label == "Fold gutter" {
+			foldX = hit.Bounds.X + hit.Bounds.Width/2
+			break
+		}
+	}
+	if err := s.Click(foldX, y); err != nil {
 		t.Fatal(err)
 	}
 	check()

@@ -17,13 +17,12 @@ func foldWidth(snap *components.CodeEditorSnapshot) float32 {
 
 func (s *EditorSurface) FoldAt(x, y float32) (int, bool) {
 	snap := &s.view.Snapshot
-	right := s.bookmarkLane.left
-	if x < right-foldWidth(snap) || x >= right {
+	left, right := s.foldLaneLeft, s.foldLaneRight
+	if x < left || x >= right {
 		return 0, false
 	}
 	line, ok := s.bookmarkLane.lineAt(y)
 	if !snap.LineNumbers {
-		// Hit the start of the visual row even when the text is scrolled horizontally.
 		offset, hit := s.view.Code.OffsetAt(gfx.Point{X: x - s.view.Code.ScrollX(), Y: y})
 		value := s.view.Document.String()
 		if !hit || offset > len(value) || offset > 0 && value[offset-1] != '\n' {

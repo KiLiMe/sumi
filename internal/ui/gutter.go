@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	gutterFoldWidth   = float32(16)
+	gutterFoldWidth   = float32(12)
 	gutterMarkerWidth = float32(16)
 	gutterBadgeSize   = float32(11)
 )
