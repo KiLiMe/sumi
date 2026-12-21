@@ -29,11 +29,7 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	snap.FoldMarkers = tab.FoldMarkers
 	snap.Gutter = nil
 	if tab.LineNumbers && (len(tab.FoldMarkers) > 0 || len(tab.Bookmarks) > 0) {
-		markerWidth := float32(10)
-		if len(tab.Bookmarks) > 0 {
-			markerWidth = gutterMarkerWidth
-		}
-		snap.Gutter = &components.CodeEditorGutter{Marker: markerWidth, Fold: gutterFoldWidth, FoldLast: true, LineNumberPadding: 2}
+		snap.Gutter = &components.CodeEditorGutter{Marker: gutterMarkerWidth, Fold: gutterFoldWidth, FoldLast: true, LineNumberPadding: 2}
 	}
 	snap.MarkLayers = nil
 	tab.Surface.showBookmarks(tab.Bookmarks)
@@ -313,8 +309,8 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	editor.Code.Paint(d.Canvas, *d.Theme, bounds, snapshot)
 	s.bookmarkRows(d, textStart)
 	s.declareFoldLaneHit(d, &snapshot)
+	s.drawGutter(d, &snapshot)
 	s.drawINISectionTail(d, &snapshot, bounds)
-	s.drawBookmarks(d, &snapshot)
 	s.declareBookmarkLaneHit(d)
 	s.drawGuide(d)
 	if caret, ok := editor.Code.CaretBounds(); ok && s.suggestion != "" {

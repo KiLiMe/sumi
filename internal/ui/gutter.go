@@ -67,16 +67,17 @@ func (s *EditorSurface) drawGutter(d *ui.DrawContext, snapshot *components.CodeE
 		return
 	}
 
-	foldLeft := d.Rect.X + d.Theme.Metrics.TextInsetX() + decorationWidth(snapshot)
+	foldLeft := s.foldLaneLeft
 	foldLaneWidth := foldWidth(snapshot)
 	foldRight := foldLeft + foldLaneWidth
-	markerLeft := foldRight
-	markerRight := markerLeft + s.bookmarkLane.right - s.bookmarkLane.left
+	markerLeft := d.Rect.X
+	markerRight := markerLeft + gutterMarkerWidth
 	lineHeight := rows[0].bottom - rows[0].top
 
 	// Cover the framework's default fold chevrons and bookmark dots before
 	// painting the compact Notepad4-style controls on the same lanes.
-	d.Canvas.Fill(gfx.Rect{X: foldLeft, Y: d.Rect.Y, Width: foldLaneWidth + markerRight - markerLeft, Height: d.Rect.Height}, d.Theme.Background)
+	d.Canvas.Fill(gfx.Rect{X: markerLeft, Y: d.Rect.Y, Width: markerRight - markerLeft, Height: d.Rect.Height}, d.Theme.Background)
+	d.Canvas.Fill(gfx.Rect{X: foldLeft, Y: d.Rect.Y, Width: foldRight - foldLeft, Height: d.Rect.Height}, d.Theme.Background)
 
 	foldColor := gfx.RGB(92, 92, 92)
 	lineColor := gfx.RGB(122, 122, 122)
@@ -133,7 +134,7 @@ func (s *EditorSurface) drawGutter(d *ui.DrawContext, snapshot *components.CodeE
 		if !ok {
 			continue
 		}
-		size := gutterBadgeSize
+		size := float32(9)
 		d.Canvas.Fill(gfx.Rect{
 			X:      markerLeft + (markerRight-markerLeft-size)/2,
 			Y:      top + (lineHeight-size)/2,
