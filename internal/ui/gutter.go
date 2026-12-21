@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -9,8 +11,31 @@ import (
 const (
 	gutterFoldWidth   = float32(16)
 	gutterMarkerWidth = float32(16)
-	gutterBadgeSize   = float32(9)
+	gutterBadgeSize   = float32(11)
 )
+
+func (s *EditorSurface) drawINISectionTail(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot, bounds gfx.Rect) {
+	if len(s.iniSectionLines) == 0 || !snapshot.LineNumbers || len(s.bookmarkLane.rows) == 0 {
+		return
+	}
+	color := iniSectionBackground()
+	for _, line := range s.iniSectionLines {
+		for _, row := range s.bookmarkLane.rows {
+			if row.line != line {
+				continue
+			}
+			for _, label := range d.Canvas.Texts() {
+				if label.Bounds.Y != row.top || !strings.HasPrefix(strings.TrimSpace(label.Value), "[") {
+					continue
+				}
+				x := label.Bounds.X + label.Bounds.Width
+				d.Canvas.Fill(gfx.Rect{X: x, Y: row.top, Width: max(0, bounds.X+bounds.Width-x), Height: row.bottom - row.top}, color)
+				break
+			}
+			break
+		}
+	}
+}
 
 func (s *EditorSurface) drawGutter(d *ui.DrawContext, snapshot *components.CodeEditorSnapshot) {
 	if !snapshot.LineNumbers {
@@ -32,10 +57,8 @@ func (s *EditorSurface) drawGutter(d *ui.DrawContext, snapshot *components.CodeE
 	// painting the compact Notepad4-style controls on the same lanes.
 	d.Canvas.Fill(gfx.Rect{X: foldLeft, Y: d.Rect.Y, Width: foldLaneWidth + markerRight - markerLeft, Height: d.Rect.Height}, d.Theme.Background)
 
-	foldColor := d.Theme.MutedForeground
-	foldColor.Alpha *= 0.8
-	lineColor := d.Theme.MutedForeground
-	lineColor.Alpha *= 0.35
+	foldColor := gfx.RGB(92, 92, 92)
+	lineColor := gfx.RGB(122, 122, 122)
 	bookmarkColor := gfx.RGB(215, 62, 62)
 
 	rowY := make(map[int]float32, len(rows))
@@ -51,13 +74,14 @@ func (s *EditorSurface) drawGutter(d *ui.DrawContext, snapshot *components.CodeE
 			continue
 		}
 		end := start + lineHeight
+		lastLine := foldLastLine(snapshot, marker.Line)
 		for _, row := range rows {
-			if row.line > marker.Line && row.line <= foldLastLine(snapshot.FoldedLines, marker.Line) {
+			if row.line > marker.Line && row.line <= lastLine {
 				end = row.bottom
 			}
 		}
 		x := foldLeft + gutterFoldWidth/2
-		d.Canvas.Fill(gfx.Rect{X: x, Y: start + lineHeight/2, Width: 1, Height: max(0, end-start-lineHeight/2)}, lineColor)
+		d.Canvas.Fill(gfx.Rect{X: x, Y: start + lineHeight/2, Width: 2, Height: max(0, end-start-lineHeight/2)}, lineColor)
 	}
 
 	for _, marker := range snapshot.FoldMarkers {
@@ -98,11 +122,21 @@ func (s *EditorSurface) drawGutter(d *ui.DrawContext, snapshot *components.CodeE
 	}
 }
 
-func foldLastLine(ranges []components.CodeEditorFoldRange, header int) int {
-	for _, r := range ranges {
-		if r.Header == header {
-			return r.LastLine
+func foldLastLine(snapshot *components.CodeEditorSnapshot, header int) int {
+	for _, line := range snapshot.FoldedLines {
+		if line.Header == header {
+			return line.LastLine
 		}
+	}
+	if strings.EqualFold(snapshot.Language, "INI") || strings.EqualFold(snapshot.Language, "properties") {
+		last := strings.Count(snapshot.Value, "\n")
+		for _, marker := range snapshot.FoldMarkers {
+			if marker.Line > header && marker.Line-1 < last {
+				last = marker.Line - 1
+				break
+			}
+		}
+		return last
 	}
 	return header
 }

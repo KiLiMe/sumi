@@ -27,6 +27,7 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	snap.LineNumbers = tab.LineNumbers
 	snap.FoldedLines = tab.FoldedLines
 	snap.FoldMarkers = tab.FoldMarkers
+	snap.MarkLayers = nil
 	tab.Surface.showBookmarks(tab.Bookmarks)
 	tab.Surface.setGuides(tab.Guides, tab.Ending)
 	snap.ShowWhitespace = tab.ShowWhitespace
@@ -35,6 +36,11 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	snap.Language = tab.Language
 	if tab.Unlit {
 		snap.Language = ""
+	}
+	value := tab.Doc.String()
+	tab.Surface.iniSectionLines = iniSectionLines(snap.Language, value)
+	if spans := iniSectionSpans(snap.Language, value); len(spans) > 0 {
+		snap.MarkLayers = []components.CodeEditorMarkLayer{{Spans: spans, Color: iniSectionBackground()}}
 	}
 	if tab.FontFamily != "" {
 		snap.MonoFace = gfx.MonoFamily(tab.FontFamily)
@@ -55,10 +61,6 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	}
 	snap.CurrentMark = search.Match{}
 	snap.Marks = nil
-	snap.MarkLayers = nil
-	if spans := iniSectionSpans(tab.Language, snap.Value); len(spans) > 0 {
-		snap.MarkLayers = []components.CodeEditorMarkLayer{{Spans: spans, Color: iniSectionBackground()}}
-	}
 	if tab.Find != nil && tab.Find.Open {
 		snap.Marks = tab.Find.Session.Matches()
 		sel := tab.Doc.Selection()
@@ -123,6 +125,7 @@ type EditorSurface struct {
 	status                             statusCache
 	occurrences                        occurrenceCache
 	bookmarkLane                       bookmarkLane
+	iniSectionLines                    []int
 	spans                              []text.Span
 	extraCarets                        []components.CodeEditorCaret
 }
@@ -297,6 +300,7 @@ func (s *EditorSurface) draw(d *ui.DrawContext) {
 	editor.Code.Paint(d.Canvas, *d.Theme, bounds, snapshot)
 	s.declareFoldLaneHit(d, &snapshot)
 	s.bookmarkRows(d, textStart)
+	s.drawINISectionTail(d, &snapshot, bounds)
 	s.drawGutter(d, &snapshot)
 	s.declareBookmarkLaneHit(d)
 	s.drawGuide(d)

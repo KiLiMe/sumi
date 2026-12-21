@@ -49,6 +49,20 @@ func NewSyntaxDialog(current string, common []string, auto bool, recent ...strin
 	return d
 }
 
+func iniSectionLines(language, value string) []int {
+	if !strings.EqualFold(language, "INI") && !strings.EqualFold(language, "properties") {
+		return nil
+	}
+	var lines []int
+	for line, raw := range strings.Split(value, "\n") {
+		trimmed := strings.TrimSpace(raw)
+		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") && len(trimmed) >= 3 {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
 func iniSectionSpans(language, value string) []text.Span {
 	if !strings.EqualFold(language, "INI") && !strings.EqualFold(language, "properties") {
 		return nil
@@ -67,7 +81,7 @@ func iniSectionSpans(language, value string) []text.Span {
 }
 
 func iniSectionBackground() gfx.Color {
-	return gfx.Color{Red: 1, Green: 0.62, Blue: 0.08, Alpha: 0.28}
+	return gfx.RGBA(255, 176, 32, 0.72)
 }
 
 func searchSyntax(q string) []string {
