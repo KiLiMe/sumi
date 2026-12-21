@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"strings"
-
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -53,11 +51,9 @@ func (styles *SyntaxStyles) Normalize(dark bool) {
 }
 
 func (styles *SyntaxStyles) highlight(language, line string, dst []components.CodeEditorRun) []components.CodeEditorRun {
-	ini := strings.EqualFold(language, "INI") || strings.EqualFold(language, "properties")
+	ini := languages.IsINI(language)
 	if ini {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") && len(trimmed) >= 3 {
-			start := len(line) - len(strings.TrimLeft(line, " \t"))
+		if start, ok := languages.INISectionHeader(line); ok {
 			return append(dst, components.CodeEditorRun{Start: start, End: len(line), Color: gfx.RGB(20, 20, 20), Weight: gfx.WeightBold})
 		}
 	}

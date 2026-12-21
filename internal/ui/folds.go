@@ -15,11 +15,11 @@ func hasFoldLane(snap *components.CodeEditorSnapshot) bool {
 
 func (s *EditorSurface) FoldAt(x, y float32) (int, bool) {
 	snap := &s.view.Snapshot
-	left, right := s.foldLaneLeft, s.foldLaneRight
+	left, right := s.gutter.fold.left, s.gutter.fold.right
 	if x < left || x >= right {
 		return 0, false
 	}
-	line, ok := s.bookmarkLane.lineAt(y)
+	line, ok := s.gutter.lineAt(y)
 	if !snap.LineNumbers {
 		offset, hit := s.view.Code.OffsetAt(gfx.Point{X: x - s.view.Code.ScrollX(), Y: y})
 		value := s.view.Document.String()

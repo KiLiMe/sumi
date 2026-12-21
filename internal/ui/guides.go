@@ -68,7 +68,7 @@ func (s *EditorSurface) drawGuide(d *ui.DrawContext) {
 		return
 	}
 	cell, _ := d.Canvas.MonoCellSize(snap.FontSize, snap.MonoFace)
-	left := s.textLeft
+	left := s.gutter.textLeft
 	x := left + cell*float32(s.guideColumn) - s.view.Code.ScrollX()
 	if x < left || x >= d.Rect.X+d.Rect.Width-14 {
 		return

@@ -4,43 +4,35 @@ import (
 	"strings"
 
 	"github.com/vivaui/viva/components"
+
+	"sumi/internal/languages"
 )
 
-// Keep only nested or disjoint ranges. A closing brace belongs to its
-// opening line even when the indentation would end the block earlier.
 func foldRangesForLanguage(value, language string) []components.CodeEditorFoldRange {
-	if strings.EqualFold(language, "INI") || strings.EqualFold(language, "properties") {
-		return iniFoldRanges(value)
+	if !languages.IsINI(language) {
+		return foldRanges(value)
 	}
-	return foldRanges(value)
-}
-
-func iniFoldRanges(value string) []components.CodeEditorFoldRange {
+	sections := languages.INISections(value)
 	lines := strings.Split(value, "\n")
-	headers := make([]int, 0)
-	for line, raw := range lines {
-		body := strings.TrimSpace(raw)
-		if strings.HasPrefix(body, "[") && strings.HasSuffix(body, "]") && len(body) >= 3 {
-			headers = append(headers, line)
-		}
-	}
 	lastLine := len(lines) - 1
 	for lastLine > 0 && strings.TrimSpace(lines[lastLine]) == "" {
 		lastLine--
 	}
-	ranges := make([]components.CodeEditorFoldRange, 0, len(headers))
-	for i, header := range headers {
+	ranges := make([]components.CodeEditorFoldRange, 0, len(sections))
+	for i, section := range sections {
 		end := lastLine
-		if i+1 < len(headers) {
-			end = headers[i+1] - 1
+		if i+1 < len(sections) {
+			end = sections[i+1].Line - 1
 		}
-		if end > header {
-			ranges = append(ranges, components.CodeEditorFoldRange{Header: header, LastLine: end})
+		if end > section.Line {
+			ranges = append(ranges, components.CodeEditorFoldRange{Header: section.Line, LastLine: end})
 		}
 	}
 	return ranges
 }
 
+// Keep only nested or disjoint ranges. A closing brace belongs to its
+// opening line even when the indentation would end the block earlier.
 func foldRanges(value string) []components.CodeEditorFoldRange {
 	type level struct{ line, indent int }
 	var levels []level

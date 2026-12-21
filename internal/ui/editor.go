@@ -11,6 +11,7 @@ import (
 	"github.com/vivaui/viva/window"
 
 	"sumi/internal/i18n"
+	"sumi/internal/languages"
 	"sumi/internal/search"
 )
 
@@ -27,26 +28,8 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	snap.LineNumbers = tab.LineNumbers
 	snap.FoldedLines = tab.FoldedLines
 	snap.FoldMarkers = tab.FoldMarkers
-	snap.Gutter = nil
-	snap.FoldGutter = false
-	snap.MarkerGutter = false
-	snap.GutterMarkers = snap.GutterMarkers[:0]
-	if tab.LineNumbers {
-		lane := gutterMarkerWidth
-		if len(tab.FoldMarkers) > 0 {
-			lane += gutterFoldWidth
-		}
-		// One reserved lane holds the bookmark strip and the fold lane after
-		// the line numbers, as Notepad4 orders its margins.
-		snap.Gutter = &components.CodeEditorGutter{
-			LineNumberPadding: gutterNumberPadding,
-			Fold:              lane,
-			FoldLast:          true,
-		}
-		snap.FoldGutter = true
-	}
-	snap.MarkLayers = nil
-	tab.Surface.setBookmarks(tab.Bookmarks)
+	configureGutter(snap)
+	tab.Surface.bookmarks = tab.Bookmarks
 	tab.Surface.setGuides(tab.Guides, tab.Ending)
 	snap.ShowWhitespace = tab.ShowWhitespace
 	snap.FontSize = tab.FontSize
@@ -55,11 +38,7 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	if tab.Unlit {
 		snap.Language = ""
 	}
-	value := tab.Doc.String()
-	tab.Surface.iniSectionLines = iniSectionLines(snap.Language, value)
-	if spans := iniSectionSpans(snap.Language, value); len(spans) > 0 {
-		snap.MarkLayers = []components.CodeEditorMarkLayer{{Spans: spans, Color: iniSectionBackground()}}
-	}
+	tab.Surface.setINISections(snap.Language, tab.Doc.String())
 	if tab.FontFamily != "" {
 		snap.MonoFace = gfx.MonoFamily(tab.FontFamily)
 	} else {
@@ -143,10 +122,8 @@ type EditorSurface struct {
 	status                             statusCache
 	occurrences                        occurrenceCache
 	bookmarks                          []int
-	bookmarkLane                       bookmarkLane
-	foldLaneLeft, foldLaneRight        float32
-	textLeft                           float32
-	iniSectionLines                    []int
+	gutter                             gutterLayout
+	iniSections                        []languages.INISection
 	spans                              []text.Span
 	extraCarets                        []components.CodeEditorCaret
 }
@@ -232,7 +209,7 @@ func (s *EditorSurface) declareGutterLaneHit(d *ui.DrawContext, part int, x, wid
 // declareBookmarkLaneHit keeps the cursor consistent with BookmarkAt, which
 // accepts the whole bookmark lane while the code editor marks only existing dots.
 func (s *EditorSurface) declareBookmarkLaneHit(d *ui.DrawContext) {
-	lane := s.bookmarkLane
+	lane := s.gutter.bookmark
 	s.declareGutterLaneHit(d, bookmarkLanePart, lane.left, lane.right-lane.left, "Bookmark lane")
 }
 
@@ -242,7 +219,7 @@ func (s *EditorSurface) declareFoldLaneHit(d *ui.DrawContext, snapshot *componen
 	if !hasFoldLane(snapshot) {
 		return
 	}
-	s.declareGutterLaneHit(d, foldLanePart, s.foldLaneLeft, s.foldLaneRight-s.foldLaneLeft, "Fold gutter")
+	s.declareGutterLaneHit(d, foldLanePart, s.gutter.fold.left, s.gutter.fold.right-s.gutter.fold.left, "Fold gutter")
 }
 
 // An inactive tab may be saved again before its first paint.

@@ -197,3 +197,72 @@ func TestFoldHeadless(t *testing.T) {
 	a.Do("unfoldAll")
 	check()
 }
+
+func TestINISectionFoldBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name, value string
+		want        []components.CodeEditorFoldRange
+	}{
+		{"empty", "", nil},
+		{"empty-sections", "[one]\n[two]\n", nil},
+		{"trailing-space", "[one]\nx=y\n\n \t\r\n", []components.CodeEditorFoldRange{{Header: 0, LastLine: 1}}},
+		{"between-sections", "[one]\nx=y\n\n[two]\nz=w\n", []components.CodeEditorFoldRange{{Header: 0, LastLine: 2}, {Header: 3, LastLine: 4}}},
+		{"crlf-unicode", " \t[中文]\r\nx=y\r\n[末]\r\nz=w\r\n", []components.CodeEditorFoldRange{{Header: 0, LastLine: 1}, {Header: 2, LastLine: 3}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, language := range []string{"INI", "properties", "iNi"} {
+				if got := foldRangesForLanguage(tc.value, language); !slices.Equal(got, tc.want) {
+					t.Fatalf("language %q ranges %+v, want %+v", language, got, tc.want)
+				}
+			}
+		})
+	}
+}
+
+func TestINISectionsHeadless(t *testing.T) {
+	a := testApp(t)
+	a.settings.LineNumbers = true
+	value := " \t[中文]\nx=y\n\n[next]\nz=w\n"
+	tab := a.place("sections.ini", codec.Decoded{Text: value})
+	defer tab.cancelCount()
+	tab.toggleBookmarkAt(1)
+	s := openResizeSession(t, a, 1)
+	frame := func() {
+		t.Helper()
+		if err := s.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		if tab.doc.String() != value || !slices.Equal(tab.bookmarkLines(), []int{1}) {
+			t.Fatal("folding changed the document or bookmarks")
+		}
+	}
+	frame()
+	_, y := bookmarkPoint(t, s, tab, 0)
+	clickFold := func() {
+		t.Helper()
+		for _, hit := range s.Snapshot().Hits {
+			if hit.Label == "Fold gutter" {
+				if err := s.Click(hit.Bounds.X+hit.Bounds.Width/2, y); err != nil {
+					t.Fatal(err)
+				}
+				frame()
+				return
+			}
+		}
+		t.Fatal("fold lane missing")
+	}
+	clickFold()
+	if folded := tab.view.Snapshot.FoldedLines; len(folded) != 1 || folded[0].Header != 0 || folded[0].LastLine != 2 {
+		t.Fatalf("first section folded as %+v", folded)
+	}
+	clickFold()
+	if len(tab.view.Snapshot.FoldedLines) != 0 {
+		t.Fatal("section did not expand")
+	}
+	a.settings.LineNumbers = false
+	frame()
+	clickFold()
+	if len(tab.view.Snapshot.FoldedLines) != 1 {
+		t.Fatal("section did not collapse with hidden line numbers")
+	}
+}
