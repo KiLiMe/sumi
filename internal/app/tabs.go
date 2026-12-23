@@ -19,6 +19,7 @@ import (
 
 	"sumi/internal/codec"
 	"sumi/internal/i18n"
+	"sumi/internal/paged"
 	"sumi/internal/session"
 	"sumi/internal/store"
 	"sumi/internal/sys"
@@ -28,21 +29,25 @@ import (
 // tab is one file the window shows: where it is, what it is called, the
 // text, and the editor state over it.
 type tab struct {
-	changes    changeHistory
-	completion completion
-	key        string
-	lastVisit  uint64
-	path       string
-	title      string
-	doc        *text.Editor
-	view       *codeeditor.Editor
-	surface    *uiw.EditorSurface
-	folds      tabFolds
-	readOnly   bool // Required by the loader or document format.
-	locked     bool // A user lock keeps navigation and draft recovery available.
-	indent     indentStyle
-	preview    bool
-	bookmarks  bookmarkSet
+	changes      changeHistory
+	completion   completion
+	key          string
+	lastVisit    uint64
+	path         string
+	title        string
+	doc          *text.Editor
+	view         *codeeditor.Editor
+	surface      *uiw.EditorSurface
+	pagedSurface *uiw.PagedSurface
+	paged        *paged.Document
+	pagedFile    *sys.RandomFile
+	pagedState   pagedTabState
+	folds        tabFolds
+	readOnly     bool // Required by the loader or document format.
+	locked       bool // A user lock keeps navigation and draft recovery available.
+	indent       indentStyle
+	preview      bool
+	bookmarks    bookmarkSet
 	// drag is the primary-button selection gesture in the editor.
 	drag           editorDrag
 	reloading      bool
@@ -117,6 +122,9 @@ func (t *tab) isReadOnly() bool { return t.readOnly || t.locked }
 // modified tells whether the tab differs from its file, in the text or in
 // the way it is written.
 func (t *tab) modified() bool {
+	if t.paged != nil {
+		return false
+	}
 	if t.recovered || t.encDirty || t.ending != t.savedEnding {
 		return true
 	}
@@ -198,6 +206,21 @@ func (a *App) openInspected(path string, info fs.FileInfo, statErr error, option
 		a.say(i18n.F("openFailed", map[string]any{"path": path}))
 		return -1
 	}
+	if info.Size() > pagedOpenBytes {
+		head, err := sys.ReadHead(path, codec.SniffBytes)
+		if err != nil {
+			a.say(i18n.F("openFailed", map[string]any{"path": path}))
+			return -1
+		}
+		if !codec.BinaryInput(head, options.preferred) {
+			a.message = ""
+			return a.openPaged(path, info, options)
+		}
+		if !options.restoring {
+			a.offerBinaryPreview(path, head)
+		}
+		return -1
+	}
 	data, large, ok := a.prepareRead(path, info.Size())
 	if !ok {
 		return -1
@@ -226,10 +249,12 @@ func (a *App) openInspected(path string, info fs.FileInfo, statErr error, option
 // place puts a tab of doc in front, in place of the empty untitled tab when
 // there is one, and returns it.
 func (a *App) place(path string, doc codec.Decoded) *tab {
-	title := filepath.Base(path)
-	t := a.newTab(path, title, doc)
-	if path != "" {
-		a.closedPaths = slices.DeleteFunc(a.closedPaths, func(p string) bool { return samePath(p, path) })
+	return a.placeTab(a.newTab(path, filepath.Base(path), doc))
+}
+
+func (a *App) placeTab(t *tab) *tab {
+	if t.path != "" {
+		a.closedPaths = slices.DeleteFunc(a.closedPaths, func(p string) bool { return samePath(p, t.path) })
 		a.stamp(t)
 	}
 	if len(a.tabs) == 1 && a.tabs[0].path == "" && !a.tabs[0].modified() {
@@ -377,7 +402,7 @@ func (a *App) makeEditorView(t *tab) *codeeditor.Editor {
 // none yet.
 func (a *App) SaveFile() {
 	t := a.current()
-	if t == nil {
+	if t == nil || t.paged != nil {
 		return
 	}
 	if t.path == "" {
@@ -457,7 +482,7 @@ func (a *App) saveAsync(t *tab, path string, done func(bool)) {
 // writeTab writes the text of t to path, and says what went wrong when it
 // could not.
 func (a *App) writeTab(t *tab, path string) bool {
-	if t.preview {
+	if t.preview || t.paged != nil {
 		return false
 	}
 	clean, edits, options, ok := a.planTabSave(t)
@@ -609,6 +634,7 @@ func (a *App) removeTab(t *tab) {
 	}
 	t.cancelCount()
 	t.folds.cancel()
+	t.closePaged()
 	a.forgetDraft(t)
 	a.rememberClosed(t)
 	a.tabs = slices.Delete(a.tabs, i, i+1)
@@ -824,6 +850,9 @@ func (a *App) reloadAs(t *tab, as codec.Encoding, explicit bool) bool {
 func (a *App) readReload(t *tab, as codec.Encoding, explicit, automatic bool) bool {
 	if t.path == "" || t.loading || t.reloading || !a.isOpen(t) {
 		return false
+	}
+	if t.paged != nil {
+		return a.reloadPaged(t, automatic)
 	}
 	st, err := sys.Stat(t.path)
 	if err != nil {

@@ -31,6 +31,8 @@ func (a *App) Do(id string) {
 		return
 	}
 	switch prefix {
+	case "pagedScroll", "pagedTop", "pagedClick", "pagedKey":
+		a.pagedAction(prefix, arg)
 	case "dialog":
 		if arg == "keepDrafts" && a.dialog.active && a.dialog.keepDrafts != nil {
 			a.finishDialog(a.dialog.keepDrafts)
@@ -503,7 +505,7 @@ func (a *App) enabled(id string) bool {
 	case "toggleMonitor", "toggleFollow", "toggleAutoReload":
 		return a.monitorTarget() != nil
 	case "saveCopy", "printFile":
-		return ready && !t.preview && !t.reloading
+		return ready && !t.preview && !t.reloading && t.paged == nil
 	case "openNewWindow", "toggleFavorite", "launchFile", "fileProperties", "copyDirectory":
 		return ready && t.path != "" && !t.preview
 	case "openSelection":
@@ -513,7 +515,7 @@ func (a *App) enabled(id string) bool {
 	case "completeWord":
 		return t.canComplete()
 	case "toggleFold", "foldAll", "unfoldAll":
-		return ready && !t.preview
+		return ready && !t.preview && t.paged == nil
 	case "clearRecentFiles":
 		return len(a.settings.RecentFiles) > 0
 	case "toggleReadOnly":
@@ -521,7 +523,7 @@ func (a *App) enabled(id string) bool {
 	case "toggleBlockComment":
 		return canBlockComment(t)
 	case "jumpBracket", "selectBracket", "toggleBookmark":
-		return ready
+		return ready && t.paged == nil
 	case "clearBookmarks", "nextBookmark", "previousBookmark":
 		return ready && len(t.bookmarkLines()) != 0
 	case "undo":
@@ -529,12 +531,14 @@ func (a *App) enabled(id string) bool {
 	case "redo":
 		return editable && t.doc.CanRedo()
 	case "replace":
-		return ready
+		return ready && t.paged == nil
 	case "cut", "paste", "moveLineUp", "moveLineDown", "duplicateLine", "toggleComment", "lineEndingCrLf", "lineEndingLf":
 		return editable
 	case "saveFile", "saveFileAs":
-		return ready && !t.preview
-	case "copy", "selectAll", "zoomIn", "zoomOut", "zoomReset", "language", "find", "findNext", "findPrevious", "goToLine",
+		return ready && !t.preview && t.paged == nil
+	case "copy", "selectAll":
+		return ready && t.paged == nil
+	case "zoomIn", "zoomOut", "zoomReset", "language", "find", "findNext", "findPrevious", "goToLine",
 		"replaceNext", "saveFindText", "findNextSelection", "findPreviousSelection":
 		return ready
 	case "encoding":

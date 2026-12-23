@@ -48,6 +48,10 @@ func (a *App) toggleFollow() {
 }
 
 func (t *tab) followEnd() {
+	if t.paged != nil {
+		t.pagedFollowEnd()
+		return
+	}
 	end := t.doc.RuneCount()
 	t.doc.SetSelection(text.Range{Start: end, End: end})
 	t.view.Code.Reveal(t.doc.ByteOffset(end))

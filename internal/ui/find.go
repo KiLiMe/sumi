@@ -451,7 +451,7 @@ func findButtons(f *FindState, tab Tab, acts Actions) {
 		if ui.Button(i18n.T("findPrevious")).Outline().FillWidth().PadX(4).Disabled(!canFind).Clicked() {
 			acts.Do("findPrevious")
 		}
-		if ui.Button(i18n.T("searchFindAll")).Outline().FillWidth().PadX(4).Disabled(!canFind).Clicked() {
+		if ui.Button(i18n.T("searchFindAll")).Outline().FillWidth().PadX(4).Disabled(!canFind || tab.PagedMode || tab.Paged != nil).Clicked() {
 			acts.Do("findAll")
 		}
 		if f.Replacing {

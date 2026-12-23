@@ -457,5 +457,7 @@
   "syntaxHeading": "Heading",
   "syntaxAdd": "Addition",
   "syntaxRemove": "Deletion",
-  "syntaxMeta": "Metadata"
+  "syntaxMeta": "Metadata",
+  "statusLargeMode": "Large file mode",
+  "statusIndexing": "Indexing {percent}"
 }

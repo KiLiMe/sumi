@@ -457,5 +457,7 @@
   "syntaxHeading": "标题",
   "syntaxAdd": "新增",
   "syntaxRemove": "删除",
-  "syntaxMeta": "元信息"
+  "syntaxMeta": "元信息",
+  "statusLargeMode": "大文件模式",
+  "statusIndexing": "索引中 {percent}"
 }

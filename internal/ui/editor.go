@@ -19,6 +19,10 @@ import (
 // editorView declares the editor of the tab in front: its text, selection,
 // caret, options and syntax colors come from the tab the app keeps.
 func editorView(m *Model, s State, tab Tab, acts Actions) {
+	if tab.Paged != nil && tab.PagedSurface != nil {
+		pagedEditorView(m, s, tab, acts)
+		return
+	}
 	if tab.View == nil || tab.Doc == nil {
 		return
 	}
@@ -100,6 +104,38 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 		item("find")
 		item("replace")
 		item("goToLine")
+	})
+}
+
+// pagedEditorView declares the read-only paged viewer of a large file.
+func pagedEditorView(m *Model, s State, tab Tab, acts Actions) {
+	surface := tab.PagedSurface
+	surface.view = tab.Paged
+	surface.Act = acts.Do
+	view := surface.Box().Fill().Grow(1)
+	if s.FocusToken != m.lastFocusToken || !m.hasFocusToken || m.focusPending {
+		view = view.RequestFocus()
+		m.lastFocusToken = s.FocusToken
+		m.hasFocusToken = true
+		m.focusPending = false
+	}
+	ui.ContextMenu(view, func(menu *ui.MenuItems) {
+		item := func(id string) {
+			it := menu.Item(i18n.T(id))
+			if !enabled(s, id) {
+				it = it.Disabled(true)
+			}
+			if it.Clicked() {
+				acts.Do(id)
+			}
+		}
+		item("find")
+		item("findNext")
+		item("goToLine")
+		menu.Separator()
+		item("reloadFile")
+		item("copyPath")
+		item("revealFile")
 	})
 }
 

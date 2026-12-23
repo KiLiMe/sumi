@@ -16,7 +16,8 @@ import (
 // loadLimit is the size past which a file is read off the thread that draws.
 const loadLimit = 4 << 20
 
-// maxOpenBytes is the largest file the window opens.
+// maxOpenBytes is the largest file the whole-text editor opens; files over
+// pagedOpenBytes take the paged viewer before reaching this limit.
 const maxOpenBytes = 200 << 20
 
 // highlightLineLimit is the longest line worth laying out in colors.

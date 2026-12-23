@@ -36,7 +36,13 @@ func (a *App) sessionFiles() (files []session.File, active int) {
 			files = append(files, f)
 			continue
 		}
-		f := session.File{Path: t.path, Caret: t.doc.Caret(), View: t.sessionView(), Encoding: string(t.savedEnc)}
+		f := session.File{Path: t.path, Encoding: string(t.savedEnc)}
+		if t.paged != nil {
+			f.Caret = t.pagedState.caretLine
+		} else {
+			f.Caret = t.doc.Caret()
+			f.View = t.sessionView()
+		}
 		if t.langChosen {
 			f.Language = t.savedSyntax()
 		}
@@ -183,6 +189,15 @@ func (a *App) restoreTab(t *tab, f session.File) {
 		t.pendingSession = &f
 		return
 	}
+	if t.paged != nil {
+		if f.Zoom > 0 && f.Zoom != t.zoomOf() {
+			t.zoom = f.Zoom
+		}
+		if f.Caret > 0 {
+			a.pagedGoToLine(t, f.Caret, 1)
+		}
+		return
+	}
 	if f.Language != "" {
 		a.setTabLanguage(t, languages.Named(f.Language))
 		t.langChosen = true
@@ -194,7 +209,9 @@ func (a *App) restoreTab(t *tab, f session.File) {
 }
 
 func (t *tab) sessionView() *session.View {
-
+	if t.paged != nil {
+		return nil
+	}
 	sel := t.doc.Selection()
 	anchor := sel.Start
 	if t.doc.Caret() == sel.Start {

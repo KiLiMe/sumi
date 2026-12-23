@@ -92,8 +92,10 @@ func (a *App) findPage() {
 		uiw.ToolWaiting(t.loading)
 		return
 	}
-	a.syncFind(t)
-	tab := uiw.Tab{Key: t.key, Find: &t.find, Doc: t.doc, ReadOnly: t.isReadOnly()}
+	if t.paged == nil {
+		a.syncFind(t)
+	}
+	tab := uiw.Tab{Key: t.key, Find: &t.find, Doc: t.doc, ReadOnly: t.isReadOnly(), PagedMode: t.paged != nil}
 	history := uiw.FindHistory{Queries: a.settings.SearchFindHistory, Replacements: a.settings.SearchReplaceHistory}
 	uiw.FindPage(tab, history, a)
 }

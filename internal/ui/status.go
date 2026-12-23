@@ -41,7 +41,15 @@ func statusBar(m *Model, s State, tab Tab, acts Actions) {
 		rule(t)
 		cell(i18n.F("statusColumn", map[string]any{"col": info.column}), t.MutedForeground).Shrink(0)
 		rule(t)
-		if detailed && tab.Doc != nil {
+		if tab.Paged != nil {
+			cell(i18n.T("statusLargeMode"), t.MutedForeground)
+			rule(t)
+			if !tab.Paged.Indexed {
+				cell(i18n.F("statusIndexing", map[string]any{"percent": pagedStatus(tab.Paged)}), t.MutedForeground)
+				rule(t)
+			}
+		}
+		if detailed && tab.Doc != nil && tab.Paged == nil {
 			stats := info.detail
 			cell(i18n.F("statusChars", map[string]any{
 				"chars":    number(stats.chars, stats.known),
@@ -257,6 +265,15 @@ type statusCache struct {
 }
 
 func statusFor(tab Tab, detailed bool) statusCache {
+	if tab.Paged != nil {
+		bytes := int(min(tab.Paged.TotalBytes, int64(^uint(0)>>1)))
+		return statusCache{
+			line:   tab.Paged.CaretLine + 1,
+			column: max(1, tab.Paged.CaretColumn),
+			lines:  max(1, tab.Paged.TotalLines),
+			bytes:  bytes,
+		}
+	}
 	doc := tab.Doc
 	if doc == nil {
 		return statusCache{line: 1, column: 1, lines: 1}

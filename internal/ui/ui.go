@@ -47,6 +47,9 @@ type Tab struct {
 	FoldedLines    []components.CodeEditorFoldRange
 	FoldMarkers    []components.CodeEditorFoldMarker
 	FoldLines      []folding.Line
+	Paged          *PagedView
+	PagedSurface   *PagedSurface
+	PagedMode      bool
 	ShowWhitespace bool
 	FontFamily     string
 	FontSize       float32

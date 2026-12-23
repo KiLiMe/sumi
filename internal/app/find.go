@@ -154,6 +154,10 @@ func (a *App) findStep(t *tab, forward bool) {
 	if t == nil || t.loading {
 		return
 	}
+	if t.paged != nil {
+		a.findPagedStep(t, forward)
+		return
+	}
 	if !t.find.Open {
 		if t.find.Session.Empty() {
 			a.openFind(false)
@@ -200,7 +204,7 @@ func (a *App) findStep(t *tab, forward bool) {
 // dialog is open, and says how many there are.
 func (a *App) FindAll() {
 	t := a.current()
-	if t == nil || t.loading || !t.find.Open {
+	if t == nil || t.loading || !t.find.Open || t.paged != nil {
 		return
 	}
 	t.find.Search(t.doc)
@@ -497,6 +501,22 @@ func (a *App) GoToLine() {
 	if t.find.Open {
 		a.FindClose()
 	}
+	if t.paged != nil {
+		progress := t.paged.Progress()
+		t.find.GotoOpen = true
+		t.find.GotoInline = a.app == nil
+		t.find.Goto = strconv.Itoa(t.pagedState.caretLine + 1)
+		t.find.GotoColumn = strconv.Itoa(max(1, t.pagedState.caretColumn))
+		t.find.GotoLines = max(1, progress.Lines)
+		t.find.GotoInvalid = false
+		t.find.FocusGoto = true
+		if a.app != nil {
+			a.showGotoWindow(t)
+		} else {
+			a.redraw()
+		}
+		return
+	}
 	value := t.doc.String()
 	position := text.PositionAt(value, t.doc.ByteOffset(t.doc.Caret()))
 	t.find.GotoOpen = true
@@ -523,6 +543,25 @@ func (a *App) GoToLineApply() {
 		return
 	}
 	line, column, ok := parseGotoFields(t.find.Goto, t.find.GotoColumn)
+	if t.paged != nil {
+		lines := max(1, t.paged.Progress().Lines)
+		if !ok || line < 1 || line > lines || !a.pagedGoToLine(t, line-1, column) {
+			t.find.GotoInvalid = true
+			t.find.FocusGoto = true
+			a.redraw()
+			return
+		}
+		t.find.GotoInvalid = false
+		if a.gotoWindow.win != nil {
+			a.closeGotoDialog()
+		} else {
+			t.find.GotoOpen = false
+			t.find.GotoInline = false
+			a.takeFocus()
+			a.redraw()
+		}
+		return
+	}
 	value := t.doc.String()
 	lines := t.view.Code.LineCount()
 	if lines <= 0 {

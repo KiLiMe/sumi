@@ -285,6 +285,7 @@ func (a *App) page() {
 // state is what the view draws this frame.
 func (a *App) state() uiw.State {
 	a.pollSaves()
+	a.pollPaged()
 	a.countStats()
 	a.trackSideWidth()
 	if a.win != nil {
@@ -296,7 +297,11 @@ func (a *App) state() uiw.State {
 		var suggestion string
 		var bookmarks []int
 		var folds foldSnapshot
-		if i == a.active {
+		var pagedView *uiw.PagedView
+		if i == a.active && t.paged != nil {
+			pagedView = a.pagedPage(t)
+		}
+		if i == a.active && t.paged == nil {
 			guides = uiw.Guides{Indent: a.settings.IndentGuides, EOL: a.settings.ShowEOL, WrapSymbols: a.settings.WrapSymbols, History: a.settings.ChangeHistory}
 			if a.settings.ColumnGuide {
 				guides.Column = a.settings.GuideColumn
@@ -333,6 +338,9 @@ func (a *App) state() uiw.State {
 			FoldedLines:    folds.lines,
 			FoldMarkers:    folds.markers,
 			FoldLines:      folds.levels,
+			Paged:          pagedView,
+			PagedSurface:   t.pagedSurface,
+			PagedMode:      t.paged != nil,
 			ShowWhitespace: a.settings.ShowWhitespace,
 			FontFamily:     a.settings.FontFamily,
 			FontSize:       t.fontSize(a.settings),
@@ -459,6 +467,9 @@ func (a *App) finishClose(keep bool) {
 	a.stopMonitor()
 	a.closeTools()
 	a.diskChecks = nil
+	for _, t := range a.tabs {
+		t.closePaged()
+	}
 	if a.independent {
 		return
 	}

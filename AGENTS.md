@@ -22,6 +22,7 @@
 - [`internal/action/`](internal/action/) 动作目录：id、分组、默认键位（纯函数，id 就是文案 key）。
 - [`internal/languages/`](internal/languages/) 语言表：mygo 的，加上 INI（纯函数）。
 - [`internal/folding/`](internal/folding/) 每行折叠层级与折叠范围：JSON/INI 按 Notepad4 规则，其他按缩进与括号（纯函数）。
+- [`internal/paged/`](internal/paged/) 大文件分页读取：页缓存、稀疏行索引、视口行窗口与按行流式搜索（纯逻辑）。
 - [`internal/palette/`](internal/palette/) 命令面板的匹配与排序（纯函数）。
 - [`internal/symbols/`](internal/symbols/) 一个文本里的符号：Go 的声明、Markdown 的标题（纯函数）。
 - [`internal/session/`](internal/session/) 会话文件 `.sumisession` 的解析与序列化（纯函数）。
