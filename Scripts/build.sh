@@ -89,6 +89,20 @@ if ! printf '%s' "$target" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
     printf '  [ERR] viva.toml 的 version 要是不带 v 的三段数字（tag 去掉 v）：%s\n' "$target" >&2
     exit 1
 fi
+app_id=$(awk '
+    /^\[/ { inapp = ($0 == "[app]") ; next }
+    inapp && /^[[:space:]]*id[[:space:]]*=/ {
+        line = $0
+        sub(/^[^"]*"/, "", line)
+        sub(/".*$/, "", line)
+        print line
+        exit
+    }
+' "$root/viva.toml")
+if [ -z "$app_id" ]; then
+    printf '  [ERR] viva.toml 的 [app] 里找不到 id。\n' >&2
+    exit 1
+fi
 if [ -n "$expect" ] && [ "$expect" != "$target" ]; then
     printf '  [ERR] 版本对不上：--expect 是 %s，viva.toml 里是 %s。\n' "$expect" "$target" >&2
     exit 1
@@ -220,7 +234,11 @@ if [ "$install" -eq 1 ]; then
     if [ "$backend" = gtk ]; then
         launcher='/usr/bin/env GDK_BACKEND=x11,wayland '
     fi
-    cat >"$app_dir/sumi.desktop" <<EOF
+    # The Wayland shell sends viva.toml's app id as xdg_toplevel app_id.
+    # KDE resolves a Wayland window's desktop entry and icon by that id, so
+    # the menu file must be named <id>.desktop rather than after the binary.
+    desktop_name="$app_id.desktop"
+    cat >"$app_dir/$desktop_name" <<EOF
 [Desktop Entry]
 Type=Application
 Name=sumi
@@ -231,9 +249,13 @@ Icon=$app_dir/icon.png
 Terminal=false
 Categories=Utility;TextEditor;
 MimeType=text/plain;text/x-go;text/x-python;text/x-shellscript;text/markdown;application/json;text/x-log;
-StartupWMClass=com.sumi.desktop
+StartupWMClass=$app_id
 EOF
-    cp -f -- "$app_dir/sumi.desktop" "$menu_dir/sumi.desktop"
+    cp -f -- "$app_dir/$desktop_name" "$menu_dir/$desktop_name"
+    # Drop the old name so the desktop does not list the editor twice.
+    if [ "$desktop_name" != sumi.desktop ]; then
+        rm -f -- "$app_dir/sumi.desktop" "$menu_dir/sumi.desktop"
+    fi
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database "$menu_dir" >/dev/null 2>&1 || true
     fi
@@ -242,5 +264,5 @@ EOF
     elif command -v kbuildsycoca5 >/dev/null 2>&1; then
         kbuildsycoca5 --noincremental >/dev/null 2>&1 || true
     fi
-    printf '  [OK] 已装 v%s 到 %s（菜单项 %s）\n' "$target" "$app_dir" "$menu_dir/sumi.desktop"
+    printf '  [OK] 已装 v%s 到 %s（菜单项 %s）\n' "$target" "$app_dir" "$menu_dir/$desktop_name"
 fi
