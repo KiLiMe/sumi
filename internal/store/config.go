@@ -36,7 +36,7 @@ type config struct {
 		GuideColumn     int  `toml:"guide_column" comment:"Guide position, 1 to 1000 columns."`
 
 		DefaultSyntax  string `toml:"default_syntax" comment:"New documents. Leave empty for plain text."`
-		AutoSyntax     bool   `toml:"auto_syntax" comment:"Detect syntax by filename and shebang."`
+		AutoSyntax     bool   `toml:"auto_syntax" comment:"Detect syntax by filename, shebang and content."`
 		TabSize        int    `toml:"tab_size" comment:"1 to 16 columns"`
 		HardTabs       bool   `toml:"hard_tabs" comment:"Insert a tab instead of spaces."`
 		DetectIndent   bool   `toml:"detect_indent" comment:"Use indentation detected in existing files."`

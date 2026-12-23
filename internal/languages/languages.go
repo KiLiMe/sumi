@@ -270,9 +270,14 @@ func All() []*Language {
 }
 
 // For returns the language of a file by its name, nil when sumi knows none.
+// Its special names and extension rules follow Notepad4's Style_GetLexerFromFile.
 func For(filename string) *Language {
 	base := path.Base(strings.ReplaceAll(filename, "\\", "/"))
 	ext := strings.ToLower(path.Ext(base))
+	// Autoconf/automake templates: config.ini.in is an INI file.
+	if ext == ".in" {
+		return For(filename[:len(filename)-len(ext)])
+	}
 	for _, l := range registry() {
 		for _, f := range l.Filenames {
 			if f == base {
@@ -287,55 +292,24 @@ func For(filename string) *Language {
 			}
 		}
 	}
-	return nil
-}
-
-// ForText returns the language of a file by its name, else by the
-// interpreter its first line names.
-func ForText(filename, text string) *Language {
-	if l := For(filename); l != nil {
-		return l
-	}
-	name := shebang(text)
-	if name == "" {
-		return nil
-	}
-	for _, l := range registry() {
-		for _, i := range l.Interpreters {
-			if i == name {
-				return l
-			}
-		}
+	lower := strings.ToLower(base)
+	switch {
+	case strings.HasPrefix(lower, "makefile") || strings.HasPrefix(lower, "kbuild"):
+		return Named("Makefile")
+	case strings.HasPrefix(lower, "kconfig") || strings.HasPrefix(lower, "doxyfile"):
+		return Named("INI")
+	case strings.HasPrefix(lower, "my") && (ext == ".ini" || ext == ".cnf"):
+		return Named("INI")
+	case strings.HasPrefix(lower, ".bash") || ext == ".profile":
+		return Named("Shell")
+	case lower == ".htaccess":
+		return Named("INI")
+	case lower == "mozconfig" || lower == "apkbuild" || lower == "pkgbuild":
+		return Named("Shell")
+	case lower == "steepfile":
+		return Named("Ruby")
 	}
 	return nil
-}
-
-func shebang(text string) string {
-	line, _, _ := strings.Cut(text, "\n")
-	if !strings.HasPrefix(line, "#!") {
-		return ""
-	}
-	fields := strings.Fields(strings.TrimSpace(line[2:]))
-	if len(fields) == 0 {
-		return ""
-	}
-	program := path.Base(fields[0])
-	if program == "env" {
-		for _, arg := range fields[1:] {
-			if strings.HasPrefix(arg, "-") || strings.Contains(arg, "=") {
-				continue
-			}
-			program = path.Base(arg)
-			break
-		}
-	}
-	for i, r := range program {
-		if r >= '0' && r <= '9' {
-			program = program[:i]
-			break
-		}
-	}
-	return program
 }
 
 // Named returns the language named name, ignoring case and the usual
