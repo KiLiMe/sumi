@@ -5,27 +5,10 @@ import (
 	"testing"
 
 	vapp "github.com/vivaui/viva/app"
-	"github.com/vivaui/viva/components"
 	vgfx "github.com/vivaui/viva/gfx"
 
 	"sumi/internal/codec"
 )
-
-func TestFoldRanges(t *testing.T) {
-	value := "outer {\n  inner:\n    print(\"}\") // }\n\n  next\n}\nroot:\n\tchild\n\n"
-	want := []components.CodeEditorFoldRange{{Header: 0, LastLine: 5}, {Header: 1, LastLine: 2}, {Header: 6, LastLine: 7}}
-	if got := foldRanges(value); !slices.Equal(got, want) {
-		t.Fatalf("ranges %v", got)
-	}
-}
-
-func TestINIFoldRanges(t *testing.T) {
-	value := "[Custom Colors]\n01=#A349A4\n07=#00B050\n\n[Global Styles]\nDefault=font:$(Code)\n"
-	want := []components.CodeEditorFoldRange{{Header: 0, LastLine: 3}, {Header: 4, LastLine: 5}}
-	if got := foldRangesForLanguage(value, "INI"); !slices.Equal(got, want) {
-		t.Fatalf("ranges %v", got)
-	}
-}
 
 func TestFoldGutterLanes(t *testing.T) {
 	a := testApp(t)
@@ -90,6 +73,43 @@ func absFloat(v float32) float32 {
 		return -v
 	}
 	return v
+}
+
+func TestExpandedJSONFoldGuideHeadless(t *testing.T) {
+	a := testApp(t)
+	a.settings.LineNumbers = true
+	tab := a.place("nested.json", codec.Decoded{Text: "{\n  \"a\": [\n    1\n  ]\n}\n"})
+	defer tab.cancelCount()
+	s := openResizeSession(t, a, 1)
+	if err := s.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	img, err := s.Image()
+	if err != nil {
+		t.Skipf("no offscreen renderer: %v", err)
+	}
+	var fold vgfx.Rect
+	for _, hit := range s.Snapshot().Hits {
+		if hit.Label == "Fold gutter" {
+			fold = hit.Bounds
+			break
+		}
+	}
+	if fold.Width == 0 {
+		t.Fatal("fold gutter hit missing")
+	}
+	_, y := bookmarkPoint(t, s, tab, 2)
+	found := false
+	for x := int(fold.X); x < int(fold.X+fold.Width); x++ {
+		r, g, b, _ := img.At(x, int(y)).RGBA()
+		if r>>8 == 122 && g>>8 == 122 && b>>8 == 122 {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expanded JSON guide missing on line 3 at y %v in %+v", y, fold)
+	}
 }
 
 func TestFoldHeadless(t *testing.T) {
@@ -196,27 +216,6 @@ func TestFoldHeadless(t *testing.T) {
 	check(1)
 	a.Do("unfoldAll")
 	check()
-}
-
-func TestINISectionFoldBoundaries(t *testing.T) {
-	for _, tc := range []struct {
-		name, value string
-		want        []components.CodeEditorFoldRange
-	}{
-		{"empty", "", nil},
-		{"empty-sections", "[one]\n[two]\n", nil},
-		{"trailing-space", "[one]\nx=y\n\n \t\r\n", []components.CodeEditorFoldRange{{Header: 0, LastLine: 1}}},
-		{"between-sections", "[one]\nx=y\n\n[two]\nz=w\n", []components.CodeEditorFoldRange{{Header: 0, LastLine: 2}, {Header: 3, LastLine: 4}}},
-		{"crlf-unicode", " \t[中文]\r\nx=y\r\n[末]\r\nz=w\r\n", []components.CodeEditorFoldRange{{Header: 0, LastLine: 1}, {Header: 2, LastLine: 3}}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			for _, language := range []string{"INI", "properties", "iNi"} {
-				if got := foldRangesForLanguage(tc.value, language); !slices.Equal(got, tc.want) {
-					t.Fatalf("language %q ranges %+v, want %+v", language, got, tc.want)
-				}
-			}
-		})
-	}
 }
 
 func TestINISectionsHeadless(t *testing.T) {

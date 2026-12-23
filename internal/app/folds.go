@@ -5,15 +5,19 @@ import (
 
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/text"
+
+	"sumi/internal/folding"
 )
 
 type foldSnapshot struct {
 	lines   []components.CodeEditorFoldRange
 	markers []components.CodeEditorFoldMarker
+	levels  []folding.Line
 }
 
 type tabFolds struct {
 	doc       *text.Editor
+	lang      string
 	state     components.CodeEditorFoldState
 	snapshot  foldSnapshot
 	selection text.Range
@@ -31,11 +35,27 @@ func (t *tab) syncFolds() foldSnapshot {
 		return foldSnapshot{}
 	}
 	if f.doc != t.doc {
-		*f = tabFolds{doc: t.doc}
+		*f = tabFolds{doc: t.doc, lang: t.lang}
+	} else if f.lang != t.lang {
+		// Changing the scheme changes the fold rules without changing the text.
+		f.lang = t.lang
+		f.state.Reset()
+		f.snapshot = foldSnapshot{}
+		f.selection = text.Range{}
 	}
 	value := t.doc.String()
-	changed := f.state.Sync(value, func(text string) []components.CodeEditorFoldRange {
-		return foldRangesForLanguage(text, t.lang)
+	changed := f.state.Sync(value, func(source string) []components.CodeEditorFoldRange {
+		result := folding.Compute(source, t.lang)
+		if len(result.Ranges) > 0 {
+			f.snapshot.levels = result.Lines
+		} else {
+			f.snapshot.levels = nil
+		}
+		ranges := make([]components.CodeEditorFoldRange, len(result.Ranges))
+		for i, r := range result.Ranges {
+			ranges[i] = components.CodeEditorFoldRange{Header: r.Header, LastLine: r.LastLine}
+		}
+		return ranges
 	})
 	sel := t.doc.Selection()
 	if (changed || sel != f.selection) && len(f.snapshot.lines) > 0 {

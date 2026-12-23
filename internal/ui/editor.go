@@ -10,6 +10,7 @@ import (
 	"github.com/vivaui/viva/ui/codeeditor"
 	"github.com/vivaui/viva/window"
 
+	"sumi/internal/folding"
 	"sumi/internal/i18n"
 	"sumi/internal/languages"
 	"sumi/internal/search"
@@ -28,6 +29,7 @@ func editorView(m *Model, s State, tab Tab, acts Actions) {
 	snap.LineNumbers = tab.LineNumbers
 	snap.FoldedLines = tab.FoldedLines
 	snap.FoldMarkers = tab.FoldMarkers
+	tab.Surface.foldLines = tab.FoldLines
 	configureGutter(snap)
 	tab.Surface.bookmarks = tab.Bookmarks
 	tab.Surface.setGuides(tab.Guides, tab.Ending)
@@ -123,6 +125,7 @@ type EditorSurface struct {
 	occurrences                        occurrenceCache
 	bookmarks                          []int
 	gutter                             gutterLayout
+	foldLines                          []folding.Line
 	iniSections                        []languages.INISection
 	spans                              []text.Span
 	extraCarets                        []components.CodeEditorCaret

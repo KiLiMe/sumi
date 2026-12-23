@@ -14,6 +14,7 @@ import (
 	"github.com/vivaui/viva/ui/codeeditor"
 
 	"sumi/internal/action"
+	"sumi/internal/folding"
 	"sumi/internal/i18n"
 	"sumi/internal/languages"
 	"sumi/internal/store"
@@ -45,6 +46,7 @@ type Tab struct {
 	Bookmarks      []int
 	FoldedLines    []components.CodeEditorFoldRange
 	FoldMarkers    []components.CodeEditorFoldMarker
+	FoldLines      []folding.Line
 	ShowWhitespace bool
 	FontFamily     string
 	FontSize       float32

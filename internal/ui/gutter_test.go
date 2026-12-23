@@ -3,28 +3,52 @@ package ui
 import (
 	"testing"
 
-	"github.com/vivaui/viva/components"
+	"sumi/internal/folding"
 )
 
-func TestGutterFoldGuidesKeepExistingExpandedRanges(t *testing.T) {
-	snapshot := components.CodeEditorSnapshot{
-		Language: "Go", Value: "head\nbody\nend\n",
-		FoldMarkers: []components.CodeEditorFoldMarker{{Line: 0, LastLine: 2}},
+func TestFoldMarksFollowNotepad4(t *testing.T) {
+	json := []folding.Line{
+		{Level: 0, Header: true},
+		{Level: 1, Header: true},
+		{Level: 2},
+		{Level: 2},
+		{Level: 1},
+		{Level: 0},
 	}
-	if got := foldLastLine(&snapshot, 0); got != 0 {
-		t.Fatalf("expanded Go guide ends at %d, want header only", got)
+	want := []foldMark{
+		foldMarkBoxMinus,
+		foldMarkBoxMinusConnected,
+		foldMarkVLine,
+		foldMarkTCorner,
+		foldMarkLCorner,
+		foldMarkNone,
 	}
-	snapshot.Language = "INI"
-	snapshot.FoldMarkers = append(snapshot.FoldMarkers, components.CodeEditorFoldMarker{Line: 2, LastLine: 2})
-	if got := foldLastLine(&snapshot, 0); got != 1 {
-		t.Fatalf("INI guide ends at %d, want line before the next section", got)
+	for line, mark := range want {
+		if got := foldMarkAt(json, line, false); got != mark {
+			t.Fatalf("JSON line %d mark = %v, want %v", line, got, mark)
+		}
 	}
-	if got := foldLastLine(&snapshot, 2); got != 3 {
-		t.Fatalf("last expanded INI guide ends at %d, want document end", got)
+	if got := foldMarkAt(json, 1, true); got != foldMarkBoxPlusConnected {
+		t.Fatalf("collapsed nested JSON header mark = %v, want %v", got, foldMarkBoxPlusConnected)
 	}
-	snapshot.FoldedLines = []components.CodeEditorFoldRange{{Header: 2, LastLine: 2}}
-	if got := foldLastLine(&snapshot, 2); got != 2 {
-		t.Fatalf("collapsed INI guide ends at %d, want collapsed range end", got)
+	ini := []folding.Line{
+		{Level: 0, Header: true},
+		{Level: 1, Header: true},
+		{Level: 2},
+		{Level: 1},
+		{Level: 1},
+	}
+	iniWant := []foldMark{
+		foldMarkBoxMinus,
+		foldMarkBoxMinusConnected,
+		foldMarkTCorner,
+		foldMarkVLine,
+		foldMarkLCorner,
+	}
+	for line, mark := range iniWant {
+		if got := foldMarkAt(ini, line, false); got != mark {
+			t.Fatalf("INI line %d mark = %v, want %v", line, got, mark)
+		}
 	}
 }
 

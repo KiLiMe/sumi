@@ -1,39 +1,43 @@
-package app
+package folding
 
-import (
-	"strings"
+import "strings"
 
-	"github.com/vivaui/viva/components"
-
-	"sumi/internal/languages"
-)
-
-func foldRangesForLanguage(value, language string) []components.CodeEditorFoldRange {
-	if !languages.IsINI(language) {
-		return foldRanges(value)
+// indentLines keeps sumi's brace and indentation folding for languages whose
+// lexer folding is not ported yet.
+func indentLines(value string) []Line {
+	lineCount := strings.Count(value, "\n") + 1
+	ranges := indentRanges(value)
+	if len(ranges) == 0 {
+		return make([]Line, lineCount)
 	}
-	sections := languages.INISections(value)
-	lines := strings.Split(value, "\n")
-	lastLine := len(lines) - 1
-	for lastLine > 0 && strings.TrimSpace(lines[lastLine]) == "" {
-		lastLine--
-	}
-	ranges := make([]components.CodeEditorFoldRange, 0, len(sections))
-	for i, section := range sections {
-		end := lastLine
-		if i+1 < len(sections) {
-			end = sections[i+1].Line - 1
+	return linesFromRanges(lineCount, ranges)
+}
+
+func linesFromRanges(lineCount int, ranges []Range) []Line {
+	lines := make([]Line, lineCount)
+	delta := make([]int, lineCount+1)
+	for _, r := range ranges {
+		if r.Header < 0 || r.Header >= lineCount {
+			continue
 		}
-		if end > section.Line {
-			ranges = append(ranges, components.CodeEditorFoldRange{Header: section.Line, LastLine: end})
+		lines[r.Header].Header = true
+		start, end := r.Header+1, min(r.LastLine, lineCount-1)
+		if start <= end {
+			delta[start]++
+			delta[end+1]--
 		}
 	}
-	return ranges
+	level := 0
+	for i := range lines {
+		level += delta[i]
+		lines[i].Level = level
+	}
+	return lines
 }
 
 // Keep only nested or disjoint ranges. A closing brace belongs to its
 // opening line even when the indentation would end the block earlier.
-func foldRanges(value string) []components.CodeEditorFoldRange {
+func indentRanges(value string) []Range {
 	type level struct{ line, indent int }
 	var levels []level
 	var braces braceScanner
@@ -65,7 +69,7 @@ func foldRanges(value string) []components.CodeEditorFoldRange {
 			ends[l.line] = previous
 		}
 	}
-	var ranges []components.CodeEditorFoldRange
+	var ranges []Range
 	var parents []int
 	for line, end := range ends {
 		if end <= line {
@@ -82,7 +86,7 @@ func foldRanges(value string) []components.CodeEditorFoldRange {
 		if len(ranges) == 8192 {
 			return nil
 		}
-		ranges = append(ranges, components.CodeEditorFoldRange{Header: line, LastLine: end})
+		ranges = append(ranges, Range{Header: line, LastLine: end})
 		parents = append(parents, end)
 	}
 	return ranges

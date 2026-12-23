@@ -331,6 +331,7 @@ func (a *App) state() uiw.State {
 			Bookmarks:      bookmarks,
 			FoldedLines:    folds.lines,
 			FoldMarkers:    folds.markers,
+			FoldLines:      folds.levels,
 			ShowWhitespace: a.settings.ShowWhitespace,
 			FontFamily:     a.settings.FontFamily,
 			FontSize:       t.fontSize(a.settings),
