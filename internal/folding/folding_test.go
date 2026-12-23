@@ -100,7 +100,10 @@ func TestINIFolding(t *testing.T) {
 		{"inline comment is not a comment line", "[s]\nkey=1 ; c\n; c2\n[t]\n", []Range{{0, 2}, {3, 4}}},
 		{"empty section first", "[one]\n[two]\nx=y\n", []Range{{1, 3}}},
 		{"comments at eof", "; a\n; b\n", []Range{{0, 1}}},
-		{"section with comment at eof", "[s]\n; c1\n; c2\n", []Range{{0, 3}, {1, 2}}},
+		{"section with comment at eof", "[s]\n; c1\n; c2\n", []Range{{0, 3}}},
+		{"comment-only section before next section", "[Settings2]\n;UILanguage=\n;SingleInstance=1\n[Recent Files]\n", []Range{{0, 2}, {3, 4}}},
+		{"comment-only section after blank", "[s]\n\n; c1\n; c2\n", []Range{{0, 4}}},
+		{"comment block after key keeps fold", "[s]\nkey=1\n; c1\n; c2\n", []Range{{0, 4}, {2, 3}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, language := range []string{"INI", "properties", "iNi"} {
@@ -120,6 +123,20 @@ func TestINIFoldLevels(t *testing.T) {
 		{Level: 1, Header: true},
 		{Level: 2},
 		{Level: 1},
+		{Level: 1},
+	}
+	if !slices.Equal(got.Lines, want) {
+		t.Fatalf("lines %+v, want %+v", got.Lines, want)
+	}
+}
+
+func TestINISuppressesDuplicateCommentFold(t *testing.T) {
+	got := Compute("[Settings2]\n;UILanguage=\n;SingleInstance=1\n[Recent Files]\n", "INI")
+	want := []Line{
+		{Level: 0, Header: true},
+		{Level: 1},
+		{Level: 1},
+		{Level: 0, Header: true},
 		{Level: 1},
 	}
 	if !slices.Equal(got.Lines, want) {

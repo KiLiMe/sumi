@@ -79,7 +79,59 @@ func iniLines(value string) []Line {
 		}
 		lines[i] = Line{Level: number, Header: level&foldLevelHeader != 0}
 	}
+	suppressDuplicateCommentFolds(lines, states, raws)
 	return lines
+}
+
+// suppressDuplicateCommentFolds drops a comment block fold when it already is
+// the whole body of its section: Notepad4 would put a nested fold box on the
+// first comment line and another box on the section line over the same lines.
+// Comment blocks beside real keys keep their own fold.
+func suppressDuplicateCommentFolds(lines []Line, states []iniState, raws []string) {
+	for i := 1; i < len(lines); i++ {
+		if states[i] != iniComment || !lines[i].Header {
+			continue
+		}
+		parent := -1
+		for j := i - 1; j >= 0; j-- {
+			if lines[j].Header && lines[j].Level+1 == lines[i].Level && states[j] == iniSection {
+				parent = j
+				break
+			}
+		}
+		if parent < 0 || !onlyBlank(raws, parent+1, i-1) {
+			continue
+		}
+		commentEnd := foldEnd(lines, i, lines[i].Level)
+		sectionEnd := foldEnd(lines, parent, lines[parent].Level)
+		if commentEnd <= i || !onlyBlank(raws, commentEnd+1, sectionEnd) {
+			continue
+		}
+		lines[i].Header = false
+		for j := i + 1; j <= commentEnd; j++ {
+			lines[j].Level--
+		}
+	}
+}
+
+func foldEnd(lines []Line, header, level int) int {
+	end := header
+	for j := header + 1; j < len(lines) && lines[j].Level > level; j++ {
+		end = j
+	}
+	return end
+}
+
+func onlyBlank(raws []string, from, to int) bool {
+	for i := from; i <= to && i < len(raws); i++ {
+		if i < 0 {
+			continue
+		}
+		if strings.Trim(raws[i], " \t\v\f\r") != "" {
+			return false
+		}
+	}
+	return true
 }
 
 // iniLineState mirrors the line state ColourisePropsDoc stores for
