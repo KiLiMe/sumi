@@ -94,6 +94,8 @@ type tab struct {
 	trackText    bool
 	// A recovered buffer has no shared edit journal with the previous document.
 	recovered bool
+	saving    bool
+	saveJob   *saveJob
 
 	// find is the tab's find, replace and go-to-line bars.
 	find uiw.FindState
@@ -254,6 +256,7 @@ func newEditor(textValue string) *text.Editor {
 // setDoc gives the tab a new text and keeps its editor view over it.
 func (a *App) setDoc(t *tab, d *text.Editor) {
 	t.cancelCount()
+	t.folds.cancel()
 	t.stats = nil
 	t.bookmarks = bookmarkSet{}
 	t.changes = changeHistory{}
@@ -378,14 +381,14 @@ func (a *App) SaveFile() {
 		return
 	}
 	if t.path == "" {
-		a.saveAs(t)
+		a.saveAs(t, nil)
 		return
 	}
 	a.saveAsync(t, t.path, nil)
 }
 
 // SaveFileAs asks where to write the tab in front, and writes it there.
-func (a *App) SaveFileAs() { a.saveAs(a.current()) }
+func (a *App) SaveFileAs() { a.saveAs(a.current(), nil) }
 
 // suggestedName is the name the save dialog starts with.
 func suggestedName(t *tab) string {
@@ -399,11 +402,14 @@ func suggestedName(t *tab) string {
 }
 
 // saveAs asks where to write the tab and writes it there. The file chosen is
-// a new name, so there is no stamp to conflict with, and the write is done
-// before returning.
-func (a *App) saveAs(t *tab) bool {
-	if t == nil || t.loading || t.preview {
-		return false
+// a new name, so there is no stamp to conflict with. done hears whether the
+// write happened, after an asynchronous large-file save or immediately.
+func (a *App) saveAs(t *tab, done func(bool)) {
+	if t == nil || t.loading || t.preview || t.saving {
+		if done != nil {
+			done(false)
+		}
+		return
 	}
 	path, err := saveFileDialog(vapp.SaveFileOptions{
 		Title:         i18n.T("saveFileAs"),
@@ -413,40 +419,32 @@ func (a *App) saveAs(t *tab) bool {
 		if !errors.Is(err, vapp.ErrCanceled) {
 			a.say(err.Error())
 		}
-		return false
+		if done != nil {
+			done(false)
+		}
+		return
 	}
 	if path == "" {
-		return false
+		if done != nil {
+			done(false)
+		}
+		return
 	}
-	if !a.writeTab(t, path) {
-		return false
-	}
-	t.path = path
-	a.rememberFile(path)
-	a.stamp(t)
-	t.title = filepath.Base(path)
-	if !t.langChosen {
-		a.longLine(t, t.doc.String())
-	}
-	a.redraw()
-	return true
+	a.saveTabAsync(t, path, true, done)
 }
 
 // saveAsync writes the tab to path. A file another program changed since
 // this window read it is written over only after a yes; done hears whether
 // the write happened, and is not called when the user says no.
 func (a *App) saveAsync(t *tab, path string, done func(bool)) {
-	if t == nil || t.loading {
+	if t == nil || t.loading || t.saving {
 		if done != nil {
 			done(false)
 		}
 		return
 	}
 	write := func() {
-		ok := a.writeTab(t, path)
-		if done != nil {
-			done(ok)
-		}
+		a.saveTabAsync(t, path, false, done)
 	}
 	if path == t.path && a.fileMoved(t) {
 		a.ask("overwriteTitle", "overwriteAsk", "overwrite", true,
@@ -462,14 +460,8 @@ func (a *App) writeTab(t *tab, path string) bool {
 	if t.preview {
 		return false
 	}
-	editable := !t.isReadOnly()
-	clean, edits, options := planSaveCleanup(t.doc, editable && a.settings.TrimTrailingWhitespace, editable && a.settings.InsertFinalNewline)
-	if err := t.doc.ValidateReplaceRanges(edits, options); err != nil {
-		if errors.Is(err, text.ErrUndoBudget) {
-			a.sayError(i18n.T("cleanupTooLarge"))
-		} else {
-			a.sayError(err.Error())
-		}
+	clean, edits, options, ok := a.planTabSave(t)
+	if !ok {
 		return false
 	}
 	value := withEnding(clean, t.ending)
@@ -587,9 +579,11 @@ func (a *App) confirmClose(t *tab, then func()) {
 		{label: i18n.T("cancel")},
 		{label: i18n.T("saveFile"), primary: true, run: func() {
 			if t.path == "" {
-				if a.saveAs(t) {
-					then()
-				}
+				a.saveAs(t, func(ok bool) {
+					if ok {
+						then()
+					}
+				})
 				return
 			}
 			a.saveAsync(t, t.path, func(ok bool) {
@@ -614,6 +608,7 @@ func (a *App) removeTab(t *tab) {
 		a.closeSyntax()
 	}
 	t.cancelCount()
+	t.folds.cancel()
 	a.forgetDraft(t)
 	a.rememberClosed(t)
 	a.tabs = slices.Delete(a.tabs, i, i+1)
@@ -680,10 +675,12 @@ func (a *App) saveTabs(tabs []*tab, then func()) {
 			}
 			if t.path == "" {
 				a.SelectTab(slices.Index(a.tabs, t))
-				if !a.saveAs(t) {
-					return
-				}
-				continue
+				a.saveAs(t, func(ok bool) {
+					if ok {
+						next()
+					}
+				})
+				return
 			}
 			a.saveAsync(t, t.path, func(ok bool) {
 				if ok {
@@ -863,7 +860,7 @@ func (a *App) readReload(t *tab, as codec.Encoding, explicit, automatic bool) bo
 		a.say(i18n.F("openFailed", map[string]any{"path": t.path}))
 		return false
 	}
-	a.putReload(t, doc, st, automatic)
+	a.putReload(t, doc, prepareLoaded(&doc), st, automatic)
 	if a.settingsFile != "" && samePath(t.path, a.settingsFile) {
 		next, err := store.ParseConfig(data, a.settings)
 		if err != nil {

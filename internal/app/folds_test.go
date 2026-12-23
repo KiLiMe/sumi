@@ -2,7 +2,9 @@ package app
 
 import (
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	vapp "github.com/vivaui/viva/app"
 	vgfx "github.com/vivaui/viva/gfx"
@@ -73,6 +75,33 @@ func absFloat(v float32) float32 {
 		return -v
 	}
 	return v
+}
+
+func TestLargeFoldRefreshesInBackground(t *testing.T) {
+	a := testApp(t)
+	value := "outer {\n" + strings.Repeat("\t"+strings.Repeat("x", 300)+"\n", 2000) + "}\n"
+	if len(value) <= foldSyncLimit || len(value) > foldMaxBytes {
+		t.Fatalf("fixture size %d outside async range", len(value))
+	}
+	tab := a.place("big.go", codec.Decoded{Text: value})
+	defer tab.cancelCount()
+	defer tab.folds.cancel()
+	if got := tab.syncFolds(nil); len(got.markers) != 0 {
+		t.Fatal("large fold was computed synchronously")
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if got := tab.syncFolds(nil); len(got.markers) > 0 {
+			if len(got.levels) == 0 {
+				t.Fatal("async fold has no line levels")
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("large fold did not arrive")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func TestExpandedJSONFoldGuideHeadless(t *testing.T) {

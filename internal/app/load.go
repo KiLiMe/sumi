@@ -112,18 +112,46 @@ func decodeFile(data []byte, as codec.Encoding, reload bool) (codec.Decoded, err
 	return doc, err
 }
 
+// loadedText is the normalized text, its editor and its longest line length,
+// all prepared on the reader goroutine so the window thread only swaps a
+// buffer instead of walking every byte of a large file.
+type loadedText struct {
+	value   string
+	ending  string
+	longest int
+	editor  *text.Editor
+}
+
+type readResult struct {
+	doc    codec.Decoded
+	loaded loadedText
+	err    error
+}
+
+func prepareLoaded(doc *codec.Decoded) loadedText {
+	value, ending := normalizeText(doc.Text)
+	doc.Text = value
+	return loadedText{value: value, ending: ending, longest: longestLine(value), editor: newEditor(value)}
+}
+
 // readFile reads the file of head off the thread that draws, and hands the
 // text back to the window thread.
 func (a *App) readFile(head pendingRead) {
 	delivery := a.delivery
 	go func() {
+		var result readResult
 		data, err := sys.ReadBytes(head.path)
-		var doc codec.Decoded
 		if err == nil {
-			doc, err = decodeFile(data, head.as, head.reload)
+			result.doc, result.err = decodeFile(data, head.as, head.reload)
+		} else {
+			result.err = err
+		}
+		data = nil
+		if result.err == nil {
+			result.loaded = prepareLoaded(&result.doc)
 		}
 		if delivery == nil {
-			a.finishRead(head, doc, err)
+			a.finishReadResult(head, result)
 			return
 		}
 		// A full delivery queue must never move a buffer swap onto the reader.
@@ -132,13 +160,24 @@ func (a *App) readFile(head pendingRead) {
 		delivery.PostLatest(slot, func() {
 			slot.Release()
 			if !a.closing {
-				a.finishRead(head, doc, err)
+				a.finishReadResult(head, result)
 			}
 		})
 	}()
 }
 
+// finishRead keeps the synchronous path used by tests and callers that already
+// hold a decoded document.
 func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
+	var loaded loadedText
+	if err == nil {
+		loaded = prepareLoaded(&doc)
+	}
+	a.finishReadResult(r, readResult{doc: doc, loaded: loaded, err: err})
+}
+
+func (a *App) finishReadResult(r pendingRead, result readResult) {
+	doc, loaded, err := result.doc, result.loaded, result.err
 	t, version := r.tab, r.version
 	defer func() {
 		a.reading = false
@@ -173,7 +212,7 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 			a.say(i18n.F("openFailed", map[string]any{"path": r.path}))
 			return
 		}
-		a.putReload(t, doc, r.disk, r.automatic)
+		a.putReload(t, doc, loaded, r.disk, r.automatic)
 		if r.explicit {
 			a.rememberEncoding(r.as)
 		}
@@ -204,7 +243,7 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 		a.redraw()
 		return
 	}
-	a.put(t, doc)
+	a.putLoaded(t, doc, loaded)
 	if r.remember {
 		a.rememberFile(t.path)
 	}
@@ -220,24 +259,31 @@ func (a *App) finishRead(r pendingRead, doc codec.Decoded, err error) {
 // put puts a text read from the file of t into the tab: the text, the scheme,
 // the encoding and the ending, and the stamp it had when it was read.
 func (a *App) put(t *tab, doc codec.Decoded) {
-	st, _ := sys.Stat(t.path)
-	a.putReload(t, doc, st, false)
+	a.putLoaded(t, doc, prepareLoaded(&doc))
 }
 
-func (a *App) putReload(t *tab, doc codec.Decoded, st sys.Stamp, automatic bool) {
+func (a *App) putLoaded(t *tab, doc codec.Decoded, loaded loadedText) {
+	st, _ := sys.Stat(t.path)
+	a.putReload(t, doc, loaded, st, false)
+}
+
+func (a *App) putReload(t *tab, doc codec.Decoded, loaded loadedText, st sys.Stamp, automatic bool) {
 	selection := t.doc.Selection()
 	a.forgetDraft(t)
 	t.preview = false
-	textValue, ending := normalizeText(doc.Text)
-	a.setDoc(t, newEditor(textValue))
+	editor := loaded.editor
+	if editor == nil {
+		editor = newEditor(loaded.value)
+	}
+	a.setDoc(t, editor)
 	t.enc = doc.Encoding
 	if t.enc == "" {
 		t.enc = codec.UTF8
 	}
-	t.ending = ending
-	t.savedEnding = ending
+	t.ending = loaded.ending
+	t.savedEnding = loaded.ending
 	t.encDirty = false
-	a.longLine(t, textValue)
+	a.longLineKnown(t, loaded.value, loaded.longest)
 	t.markSaved()
 	// A later stat could acknowledge a write that arrived during layout.
 	t.stamp, t.notified, t.missing = st, sys.Stamp{}, false
@@ -268,22 +314,32 @@ func longestLine(text string) int {
 // line too long to lay out in colors is read as plain text, and one too long
 // to walk is not edited at all.
 func (a *App) longLine(t *tab, text string) {
-	longest := longestLine(text)
+	a.longLineKnown(t, text, longestLine(text))
+}
+
+func (a *App) longLineKnown(t *tab, text string, longest int) {
 	t.readOnly = longest > readOnlyLineLimit
-	var l *languages.Language
-	switch {
-	case t.langChosen:
-		l = languages.Named(t.lang)
-	case t.path == "" || !a.settings.AutoSyntax:
-		l = languages.Named(a.settings.DefaultSyntax)
-	default:
-		l = languages.ForText(t.path, text)
-	}
 	t.unlit = longest > highlightLineLimit
-	a.setTabLanguage(t, l)
+	a.setTabLanguage(t, a.chooseLanguage(t, text))
 	if t.readOnly {
 		a.say(i18n.F("hugeLineReadOnly", map[string]any{"limit": megabytes(readOnlyLineLimit)}))
 	}
+}
+
+func (a *App) chooseLanguage(t *tab, text string) *languages.Language {
+	switch {
+	case t.langChosen:
+		return languages.Named(t.lang)
+	case t.path == "" || !a.settings.AutoSyntax:
+		return languages.Named(a.settings.DefaultSyntax)
+	default:
+		return languages.ForText(t.path, text)
+	}
+}
+
+// refreshLanguage re-runs auto-detection without re-walking the text's lines.
+func (a *App) refreshLanguage(t *tab, text string) {
+	a.setTabLanguage(t, a.chooseLanguage(t, text))
 }
 
 // setTabLanguage reads the tab with l: the buffer highlights it unless the

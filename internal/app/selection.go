@@ -34,7 +34,7 @@ func (a *App) editorPointer(t *tab) func(gfx.PointerEvent) gfx.EventResult {
 	return func(ev gfx.PointerEvent) gfx.EventResult {
 		if !t.loading && ev.Kind == gfx.PointerDown && ev.Button == gfx.PointerButtonPrimary && t.surface != nil {
 			if line, ok := t.surface.FoldAt(ev.X, ev.Y); ok {
-				t.toggleFoldAt(line)
+				t.toggleFoldAt(line, a.invalid)
 				a.takeFocus()
 				return gfx.EventResult{Handled: true, Repaint: true}
 			}

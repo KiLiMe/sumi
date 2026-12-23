@@ -284,6 +284,7 @@ func (a *App) page() {
 
 // state is what the view draws this frame.
 func (a *App) state() uiw.State {
+	a.pollSaves()
 	a.countStats()
 	a.trackSideWidth()
 	if a.win != nil {
@@ -309,7 +310,7 @@ func (a *App) state() uiw.State {
 			if t.find.Open {
 				a.syncFind(t)
 			}
-			folds = t.syncFolds()
+			folds = t.syncFolds(a.invalid)
 		}
 		enc := t.enc.Label()
 		if t.preview {
