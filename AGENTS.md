@@ -33,3 +33,4 @@
 - [`locales/`](locales/) `en.json` / `zh-Hans.json` 与 `mygo generate` 写出的 `catalog_gen.go`。
 - [`Scripts/`](Scripts/) 构建与打包脚本：`build.sh`、`build.ps1`；`dolphin-menu.sh` 装/卸 KDE 的右键项。
 - [`docs/`](docs/) 使用与开发文档：[使用说明](docs/使用说明.md)、[配置参考](docs/配置参考.md)、[故障排查](docs/故障排查.md)、[代码导读](docs/代码导读.md)、[决策记录](docs/decisions.md)。
+- [vivapad](https://github.com/caichangqing1120/vivapad) 另一个基于 Viva 的跨平台 Go 文本编辑器参考实现。
