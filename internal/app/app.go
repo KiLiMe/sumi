@@ -30,7 +30,7 @@ import (
 
 // version is the application's version, as the About dialog names it. The
 // release build keeps it in step with viva.toml.
-var version = "0.2.1"
+var version = "0.2.2"
 
 // App is the window's state, kept across frames.
 type App struct {
