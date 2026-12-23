@@ -20,7 +20,7 @@ usage() {
   ./Scripts/build.sh            用 viva build 编译到 build/<os>-<arch>/sumi
   ./Scripts/build.sh --test     编译前先跑 gofmt -l、go vet 与 go test
   ./Scripts/build.sh --clean    先删掉 build 目录再编译
-  ./Scripts/build.sh --package  只出分发包到 dist/（不装到本机）
+  ./Scripts/build.sh --package  只出分发包到 dist/（Linux：tar.gz、deb、rpm）
   ./Scripts/build.sh --install  再装到本机（Linux 桌面）：~/.local/opt/sumi 与菜单项
   ./Scripts/build.sh --expect 0.1.0
                                 断言 viva.toml 里的版本就是这一串
@@ -160,7 +160,7 @@ if [ "$package" -eq 1 ]; then
     case "$goos" in
         darwin) formats="app,zip,dmg" ;;
         windows) formats="nsis,zip" ;;
-        linux) formats="tar.gz,deb" ;;
+        linux) formats="tar.gz,deb,rpm" ;;
         *)
             printf '  [ERR] 不认识的目标：%s\n' "$goos" >&2
             exit 1
