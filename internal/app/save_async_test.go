@@ -128,3 +128,68 @@ func TestLargeSaveKeepsEditsMadeWhileWriting(t *testing.T) {
 		t.Fatal("edit made during save was marked clean")
 	}
 }
+
+func TestCloseAfterLargeSaveKeepsEditsMadeWhileWriting(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "big.txt")
+	a := testApp(t)
+	a.settings.BackupOnSave = false
+	big := strings.Repeat("0123456789abcdef\n", (saveAsyncBytes/17)+1)
+	tab := a.place(path, codec.Decoded{Text: big, Encoding: codec.UTF8})
+	defer tab.cancelCount()
+	tab.doc.Insert("first ")
+	a.CloseTab(0)
+	if !a.dialog.active {
+		t.Fatal("close dialog missing")
+	}
+	a.answerDialog(2) // Save
+	if tab.saveJob == nil {
+		t.Fatal("large save ran synchronously")
+	}
+	tab.doc.Insert("second ")
+	deadline := time.Now().Add(10 * time.Second)
+	for tab.saveJob != nil {
+		a.pollSaves()
+		if time.Now().After(deadline) {
+			t.Fatal("large save did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !a.isOpen(tab) {
+		t.Fatal("tab closed with an edit made during the save")
+	}
+	if !strings.Contains(tab.doc.String(), "second ") || !tab.modified() {
+		t.Fatal("edit made during save was not kept")
+	}
+}
+
+func TestSaveTabsDoesNotApproveCloseAfterEditDuringSave(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "big.txt")
+	a := testApp(t)
+	a.settings.BackupOnSave = false
+	big := strings.Repeat("0123456789abcdef\n", (saveAsyncBytes/17)+1)
+	tb := a.place(path, codec.Decoded{Text: big, Encoding: codec.UTF8})
+	defer tb.cancelCount()
+	tb.doc.Insert("first ")
+	approved := false
+	a.saveTabs([]*tab{tb}, func() { approved = true })
+	if tb.saveJob == nil {
+		t.Fatal("large save ran synchronously")
+	}
+	tb.doc.Insert("second ")
+	deadline := time.Now().Add(10 * time.Second)
+	for tb.saveJob != nil {
+		a.pollSaves()
+		if time.Now().After(deadline) {
+			t.Fatal("large save did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if approved {
+		t.Fatal("save completion approved closing after a new edit")
+	}
+	if !a.isOpen(tb) || !tb.modified() {
+		t.Fatal("tab edit was lost")
+	}
+}

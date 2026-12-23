@@ -114,8 +114,10 @@ func (a *App) requestClose(allow func()) {
 		return
 	}
 	choices := make([]uiw.SaveChoice, len(changed))
+	dirty := make(map[*tab]bool, len(changed))
 	for i, t := range changed {
 		choices[i] = uiw.SaveChoice{Title: t.title, Path: t.path, Save: true}
+		dirty[t] = true
 	}
 	message := i18n.F("closeTabAsk", map[string]any{"name": changed[0].title})
 	save, discard := "saveFile", "discard"
@@ -133,7 +135,18 @@ func (a *App) requestClose(allow func()) {
 		if len(selected) == 0 {
 			return
 		}
-		a.saveTabs(selected, func() { finish(false) })
+		a.saveTabs(selected, func() {
+			// Tabs already chosen to discard may stay dirty; a tab that was
+			// clean when the dialog opened and got edited while a save was
+			// writing must not be closed with that edit lost.
+			for _, t := range a.tabs {
+				if t.modified() && !dirty[t] {
+					a.redraw()
+					return
+				}
+			}
+			finish(false)
+		})
 	}
 	a.showDialog(i18n.T("quit"), message, []dialogButton{
 		{label: i18n.T(discard), run: func() { finish(false) }},

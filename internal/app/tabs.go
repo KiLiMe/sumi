@@ -605,14 +605,14 @@ func (a *App) confirmClose(t *tab, then func()) {
 		{label: i18n.T("saveFile"), primary: true, run: func() {
 			if t.path == "" {
 				a.saveAs(t, func(ok bool) {
-					if ok {
+					if ok && !t.modified() {
 						then()
 					}
 				})
 				return
 			}
 			a.saveAsync(t, t.path, func(ok bool) {
-				if ok {
+				if ok && !t.modified() {
 					then()
 				}
 			})
@@ -691,6 +691,7 @@ func (a *App) SaveAllFiles() { a.saveTabs(slices.Clone(a.tabs), a.redraw) }
 // Keep the selection stable across save pickers and overwrite questions.
 // Only the final successful save may approve closing the window.
 func (a *App) saveTabs(tabs []*tab, then func()) {
+	original := slices.Clone(tabs)
 	var next func()
 	next = func() {
 		for len(tabs) > 0 {
@@ -714,6 +715,14 @@ func (a *App) saveTabs(tabs []*tab, then func()) {
 				}
 			})
 			return
+		}
+		for _, t := range original {
+			if t.modified() {
+				// An edit landed while an earlier save was writing; keep the
+				// window/tab open so it is not discarded.
+				a.redraw()
+				return
+			}
 		}
 		then()
 	}
