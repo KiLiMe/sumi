@@ -32,7 +32,7 @@ func (a *App) armAutoSave() {
 // is left alone.
 func (a *App) autoSave() {
 	for _, t := range a.tabs {
-		if !t.modified() || t.path == "" || t.loading || t.isReadOnly() {
+		if !t.modified() || t.path == "" || t.loading || t.saving || t.isReadOnly() {
 			continue
 		}
 		if st, err := sys.Stat(t.path); err != nil || st != t.stamp {
