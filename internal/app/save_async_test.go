@@ -10,6 +10,7 @@ import (
 	vapp "github.com/vivaui/viva/app"
 
 	"sumi/internal/codec"
+	"sumi/internal/sys"
 )
 
 func TestPrepareLoaded(t *testing.T) {
@@ -126,6 +127,54 @@ func TestLargeSaveKeepsEditsMadeWhileWriting(t *testing.T) {
 	}
 	if !tab.modified() {
 		t.Fatal("edit made during save was marked clean")
+	}
+}
+
+func TestAutoSaveWaitsForPendingLargeSave(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "big.txt")
+	big := strings.Repeat("0123456789abcdef\n", (saveAsyncBytes/17)+1)
+	if err := os.WriteFile(path, []byte(big), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := testApp(t)
+	a.settings.BackupOnSave = false
+	tab := a.place(path, codec.Decoded{Text: big, Encoding: codec.UTF8})
+	defer tab.cancelCount()
+	tab.doc.Insert("first ")
+	clean, edits, options, ok := a.planTabSave(tab)
+	if !ok {
+		t.Fatal("could not prepare manual save")
+	}
+
+	// Hold the worker before it writes the snapshot so autosave always
+	// runs during the pending manual save, independent of disk speed.
+	job := &saveJob{req: saveRequest{
+		tab: tab, path: path, clean: clean, ending: tab.ending, enc: tab.enc,
+		version: tab.doc.TrackEdits(), edits: edits, options: options,
+	}}
+	tab.saving = true
+	tab.saveJob = job
+	tab.doc.Insert("second ")
+	want := tab.doc.String()
+	a.autoSave()
+	if configBytes(t, path) != big || !tab.modified() {
+		t.Fatal("autosave wrote or marked clean a tab with a pending save")
+	}
+
+	// Publish the older manual snapshot, as the worker would, and finish it.
+	job.err = sys.WriteText(job.req.path, withEnding(job.req.clean, job.req.ending), job.req.enc)
+	job.done = true
+	a.finishSave(job)
+	if job.err != nil {
+		t.Fatal(job.err)
+	}
+	if configBytes(t, path) != clean || !tab.modified() || tab.saving {
+		t.Fatal("manual save completion did not keep the later edit dirty")
+	}
+
+	a.autoSave()
+	if configBytes(t, path) != want || tab.modified() {
+		t.Fatal("autosave did not persist the later edit after manual save completed")
 	}
 }
 
