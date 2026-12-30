@@ -16,6 +16,9 @@ out = "build"
 [linux]
 comment = "A lightweight native text editor with tabs, syntax highlighting, and a file tree"
 
+[linux.locales.zh_CN]
+comment = "支持多标签、语法高亮和文件树的轻量原生文本编辑器"
+
 [[app.file_types]]
 name = "Text Document"
 extensions = ["txt", "ini", "conf", "cfg"]

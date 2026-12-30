@@ -213,48 +213,31 @@ if [ "$install" -eq 1 ]; then
             cp -p -- "$user_config/$file" "$data_dir/config/$file"
         fi
     done
-    # viva's packaging only writes the English Comment, so the installed menu
-    # entry takes its translation from the catalog the window already reads.
-    comment_zh=$(awk '
-        /^[[:space:]]*"mygo\.appDescription"[[:space:]]*:/ {
-            line = $0
-            sub(/^[^"]*"[^"]*"[^:]*:[[:space:]]*"/, "", line)
-            sub(/"[[:space:]]*,?[[:space:]]*$/, "", line)
-            print line
-            exit
-        }
-    ' "$root/locales/zh-Hans.json")
-    if [ -z "$comment_zh" ]; then
-        printf '  [ERR] locales/zh-Hans.json 里找不到 mygo.appDescription。\n' >&2
-        exit 1
-    fi
     # GTK on XWayland handled live resizing better in our KWin tests.
     # Let GDK fall back when the session has no X server.
     launcher=''
     if [ "$backend" = gtk ]; then
-        launcher='/usr/bin/env GDK_BACKEND=x11,wayland '
+        launcher='/usr/bin/env GDK_BACKEND=x11,wayland'
     fi
     # The Wayland shell sends viva.toml's app id as xdg_toplevel app_id.
     # KDE resolves a Wayland window's desktop entry and icon by that id, so
     # the menu file must be named <id>.desktop rather than after the binary.
     desktop_name="$app_id.desktop"
-    cat >"$app_dir/$desktop_name" <<EOF
-[Desktop Entry]
-Type=Application
-Name=sumi
-Comment=A lightweight native text editor with tabs, syntax highlighting, and a file tree
-Comment[zh_CN]=$comment_zh
-Exec=${launcher}"$app_dir/sumi" %U
-Icon=$app_dir/icon.png
-Terminal=false
-Categories=Utility;TextEditor;
-MimeType=text/plain;text/x-go;text/x-python;text/x-shellscript;text/markdown;application/json;text/x-log;
-StartupWMClass=$app_id
-EOF
-    cp -f -- "$app_dir/$desktop_name" "$menu_dir/$desktop_name"
-    # Drop the old name so the desktop does not list the editor twice.
+    # Build the menu entry through Viva's desktopentry package so its text and
+    # translations stay in viva.toml instead of being duplicated here.
+    desktop_new="$menu_dir/.$desktop_name.new"
+    go run ./tools/desktopfile \
+        -C "$root" \
+        -program "$app_dir/sumi" \
+        -launcher "$launcher" \
+        -icon "$app_dir/icon.png" \
+        -wmclass "$app_id" >"$desktop_new"
+    chmod 644 "$desktop_new"
+    mv -f -- "$desktop_new" "$menu_dir/$desktop_name"
+    # Drop stale names and the old app-dir copy so the desktop lists the editor once.
+    rm -f -- "$app_dir/$desktop_name" "$app_dir/sumi.desktop"
     if [ "$desktop_name" != sumi.desktop ]; then
-        rm -f -- "$app_dir/sumi.desktop" "$menu_dir/sumi.desktop"
+        rm -f -- "$menu_dir/sumi.desktop"
     fi
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database "$menu_dir" >/dev/null 2>&1 || true
