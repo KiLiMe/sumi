@@ -14,11 +14,10 @@ require (
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/dsnet/compress v0.0.0-20171208185109-cc9eb1d7ad76 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect
-	github.com/gabstv/go-bsdiff v1.0.5 // indirect
 	github.com/liuzl/cedar-go v0.0.0-20170805034717-80a9c64b256d // indirect
 	github.com/liuzl/da v0.0.0-20180704015230-14771aad5b1d // indirect
 )
 
 tool github.com/vivaui/viva/cmd/viva
 
-replace github.com/vivaui/viva => github.com/KiLiMe/viva v0.0.0-20261223024812-f7cf1186119c
+replace github.com/vivaui/viva => github.com/KiLiMe/viva v0.0.0-20270102082924-215097ab9644
