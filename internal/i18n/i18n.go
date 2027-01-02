@@ -4,10 +4,9 @@
 package i18n
 
 import (
-	"os"
-	"strings"
 	"sync/atomic"
 
+	"sumi/internal/sys"
 	"sumi/locales"
 )
 
@@ -30,19 +29,11 @@ func Locale() string {
 	return systemLocale()
 }
 
-// systemLocale reads the desktop's preferred language from the environment.
+// systemLocale is the desktop's preferred language, "en" when the system
+// names none the catalogs can use.
 func systemLocale() string {
-	for _, name := range []string{"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"} {
-		value := os.Getenv(name)
-		if value == "" {
-			continue
-		}
-		// LANGUAGE may hold a colon-separated preference list.
-		for _, tag := range strings.Split(value, ":") {
-			if tag = locales.Normalize(tag); tag != "" && tag != "C" && tag != "POSIX" {
-				return tag
-			}
-		}
+	if tag := sys.UserLocale(); tag != "" {
+		return tag
 	}
 	return "en"
 }
