@@ -18,13 +18,46 @@ import (
 	"sumi/internal/fault"
 )
 
-// ConfigureRenderer avoids Vulkan swapchain recreation during XCB resize.
-// Keep explicit renderer choices intact for driver troubleshooting.
+// ConfigureRenderer picks the renderer before the window opens. X11/XCB still
+// forces software rendering: there Vulkan has to recreate its swapchain on
+// every configure during a resize. Wayland keeps Viva's default hardware Vulkan
+// (Viva falls back to the CPU renderer by itself when Vulkan is unavailable).
+// Explicit renderer choices stay intact for driver troubleshooting.
 func ConfigureRenderer() error {
 	if runtime.GOOS != "linux" || os.Getenv("VIVA_LINUX_RENDERER") != "" || os.Getenv("VIVA_SOFTWARE_RENDERING") != "" {
 		return nil
 	}
+	if usesWayland(os.Getenv) {
+		return nil
+	}
 	return os.Setenv("VIVA_SOFTWARE_RENDERING", "1")
+}
+
+// usesWayland mirrors Viva's Linux runtime backend choice (tryWayland in
+// internal/platform/linux/desktop_linux.go), so sumi forces the CPU renderer
+// exactly when the window will run on XCB.
+func usesWayland(getenv func(string) string) bool {
+	if strings.EqualFold(getenv("XDG_SESSION_TYPE"), "x11") && getenv("DISPLAY") != "" {
+		return false
+	}
+	for backend := range strings.SplitSeq(getenv("GDK_BACKEND"), ",") {
+		switch strings.TrimSpace(backend) {
+		case "x11":
+			return false
+		case "wayland":
+			return true
+		case "*":
+			return hasWaylandDisplay(getenv)
+		}
+	}
+	return hasWaylandDisplay(getenv)
+}
+
+// hasWaylandDisplay reports whether a session names a Wayland display, or has
+// no DISPLAY an X server could be reached at.
+func hasWaylandDisplay(getenv func(string) string) bool {
+	return strings.EqualFold(getenv("XDG_SESSION_TYPE"), "wayland") ||
+		getenv("WAYLAND_DISPLAY") != "" || getenv("WAYLAND_SOCKET") != "" || getenv("DISPLAY") == ""
 }
 
 // Name is the directory of the settings, under the user's configuration
